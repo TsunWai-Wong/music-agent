@@ -1,28 +1,13 @@
 """The Strands decider: its wire format and a client for it.
 
-The decider reads a ``state`` and answers a set of named questions. Two kinds
-of question are modelled here:
+Two kinds of question are modelled:
 
 * ``noul``: a yes/no question, answered with the probability of yes.
-* ``score``: a rating against an ordered list of levels (from the lowest to
-  the highest), answered with the expected level, counted from 0.
+* ``score``: a rating against ordered levels, answered with the expected level.
 
-The request and response types know nothing about playlists; they follow the
-shape of the decider's own schema (``strands_decider.schema``) without
-importing it, so using them never depends on that package. The decider also has
-``choice`` questions, which are not modelled because nothing uses them yet.
-
-``HttpDecider`` sends a request to the decider's ``POST /v1/systemone``, the
-same path whether the decider is a local ``strands-decider serve`` or a hosted
-service that follows the Jev API. A decider model on Cloudflare Workers AI
-(Clef) is reached with ``DeciderApi.CLOUDFLARE``: the URL is the model's whole
-``/ai/run/...`` endpoint and the answer comes wrapped in a ``result`` field.
-Every way a call can fail is raised as a
-``DeciderError`` with fixed text, so no URL, key or response body reaches a log
-or a person. ``RetryingDecider`` wraps any decider and asks again, after a wait,
-when the answer was a rate limit.
-
-Like ``models.py`` beside it, this module loads no vendor SDK.
+``HttpDecider`` posts to ``/v1/systemone``, or to a Cloudflare model URL with
+``DeciderApi.CLOUDFLARE``. Every failure is a ``DeciderError`` with fixed text, so
+no URL, key or body reaches a log. ``RetryingDecider`` retries on a rate limit.
 """
 
 import random
@@ -42,8 +27,9 @@ from pydantic import (
     model_validator,
 )
 
-from pop_can.agent.providers.errors import ErrorClass, classify_error
-from pop_can.config import DeciderApi, NonBlankStr, Settings
+from src.config import DeciderApi, NonBlankStr, Settings
+
+from .providers.errors import ErrorClass, classify_error
 
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -129,7 +115,7 @@ class ScoreAnswer(BaseModel):
     legend: dict[str, str] = Field(min_length=2)
 
     @model_validator(mode="after")
-    def check_score_is_within_the_levels(self) -> Self:
+    def check_score(self) -> Self:
         """Reject a score above the highest level.
 
         Returns:
@@ -202,7 +188,7 @@ class CloudflareEnvelope(BaseModel):
 class Decider(Protocol):
     """What the evaluator needs from the decider: one answer set per request."""
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request and return the decider's answers.
 
         Args:
@@ -324,7 +310,7 @@ class HttpDecider:
         timeout: float,
         model: str | None,
         api_key: SecretStr | None,
-        api: DeciderApi = DeciderApi.SYSTEMONE,
+        api: DeciderApi,
         gateway_id: str | None = None,
         post: Callable[..., requests.Response] = requests.post,
     ) -> None:
@@ -353,7 +339,7 @@ class HttpDecider:
         self.api_key = api_key
         self.post = post
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request and return the decider's answers.
 
         Args:
@@ -416,11 +402,8 @@ class HttpDecider:
 class RetryingDecider:
     """Ask another decider again, after a wait, while it is rate limited.
 
-    Only a rate limit or an overloaded service (HTTP 429 or 529) is asked
-    again; both clear when the caller waits. Every other failure is raised at
-    once, a timeout included: a request that timed out may still be running on
-    the decider, and sending it again would queue behind it. Each call keeps its
-    own count, so calls may be made from several threads at once.
+    Only HTTP 429 or 529 is retried. A timed-out request may still be running,
+    so sending it again would queue behind it. Calls are thread-safe.
     """
 
     def __init__(
@@ -445,7 +428,7 @@ class RetryingDecider:
         self.backoff_seconds = backoff_seconds
         self.sleep = sleep
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request, asking again after a wait if it is rate limited.
 
         Args:
@@ -460,18 +443,18 @@ class RetryingDecider:
         """
         for attempt in range(1, self.max_attempts):
             try:
-                return self.decider.ask(request)
+                return self.decider.ask_questions(request)
             except DeciderError as error:
                 if not error.rate_limited:
                     raise
-                wait = self.wait_seconds(attempt)
+                wait = self.compute_wait(attempt)
                 trace.get_current_span().add_event(
                     "rate_limited", {"attempt": attempt, "wait_seconds": wait}
                 )
                 self.sleep(wait)
-        return self.decider.ask(request)
+        return self.decider.ask_questions(request)
 
-    def wait_seconds(self, attempt: int) -> float:
+    def compute_wait(self, attempt: int) -> float:
         """Say how long to wait after a failed attempt.
 
         Args:
@@ -488,16 +471,17 @@ class RetryingDecider:
 def build_decider(settings: Settings) -> Decider:
     """Build the decider that the settings name, retrying while it is rate limited.
 
-    The evaluator and the request guardrail both ask this decider, so they are
-    built the same way: the same URL, key, model, timeout and retry limits.
-
     Args:
-        settings: Settings that hold the decider's API, URL, key, model and
-            gateway, the timeout and the retry limits.
+        settings: Application settings.
 
     Returns:
         An HTTP decider wrapped in a retry for rate limits.
+
+    Raises:
+        ValueError: DECIDER_URL is not set.
     """
+    if settings.decider_url is None:
+        raise ValueError("The decider needs DECIDER_URL in .env.")
     http_decider = HttpDecider(
         base_url=settings.decider_url,
         timeout=settings.evaluator_timeout_seconds,

@@ -1,21 +1,7 @@
-"""UserMemoryStore: the only thing that writes to the memory log.
+"""UserMemoryStore: the only writer to the memory log.
 
-Three properties this class owns, so no caller has to remember them:
-
-Every statement is scoped to a user. `user_id` is in the WHERE clause of every
-read and the ownership check of every write, so a memory id alone is never
-enough to touch someone else's row.
-
-Nothing is ever updated or deleted. `update()` inserts a successor and
-`delete()` inserts a tombstone; the row they act on stays exactly as written.
-`status` and `superseded_by` are read out of the log by the active_memories view
-rather than stored beside it.
-
-Expiry is derived, never supplied — the one caller that would pass it is a
-language model, and the number it produces means nothing.
-
-What this class does NOT do is decide between adding and updating. That is
-memory_writer.py's job, which is what keeps this class free of a model entirely.
+Every statement is scoped to one user. Rows are never updated or deleted: an
+update inserts a successor, and a delete inserts a tombstone.
 """
 
 from __future__ import annotations
@@ -23,41 +9,29 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from db.database import Database
-from monitoring import get_tracer
-
-from .embedder import DOCUMENT_PROMPT, MODEL_NAME, QUERY_PROMPT, Embedder, to_pgvector
+from ..models import JsonObject
+from ..monitoring import get_tracer
+from .database import Database
+from .embedder import DOCUMENT_PROMPT, QUERY_PROMPT, Embedder, format_pgvector
 from .types import (
-    INJECTED_TYPES,
-    MIN_INJECT_CONFIDENCE,
     MemoryContent,
     MemoryType,
     Operation,
-    expires_at,
+    compute_expiry,
 )
+
+if TYPE_CHECKING:
+    from src.config import Settings
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
-# Only these may be carried into a successor row. Everything else — id, user_id,
-# op, created_at, supersedes_id — is the log's to decide, and a patch that could
-# set them would let a caller rewrite provenance.
+# Nothing else may be patched, so callers cannot rewrite provenance.
 PATCHABLE = frozenset({"content", "memory_type", "confidence"})
-
-DEFAULT_SEARCH_LIMIT = 8
-
-# What the per-request recall block asks for. Smaller than a deliberate search:
-# it rides along on every model call, so it is paying rent in the prompt.
-DEFAULT_RECALL_LIMIT = 5
-DEFAULT_NEIGHBOURS = 5
-
-# Cosine similarity below which a "neighbour" is not about the same thing. Only
-# decides whether reconciliation is worth a model call, so a generous threshold
-# costs a little money and a stingy one costs a duplicate row. Erring generous.
-NEIGHBOUR_THRESHOLD = 0.55
 
 _COLUMNS = """
     id, user_id, op, memory_type, content, confidence,
@@ -91,9 +65,6 @@ FROM memory.active_memories
 WHERE user_id = %(user_id)s AND id = %(id)s
 """
 
-# Nearest first. The distance scan covers one user's rows — dozens to low
-# hundreds — so it is exact and fast enough that the HNSW index in schema.sql
-# stays commented out.
 VECTOR_SQL = f"""
 SELECT {_COLUMNS}, 1 - (embedding <=> %(query_vector)s::vector) AS score
 FROM memory.active_memories
@@ -106,52 +77,65 @@ LIMIT %(limit)s
 
 
 class UserMemoryStore:
-    db: Database
-    embedder: Embedder | None
+    """Read and write one user's memories."""
 
     def __init__(
-        self, db: Database | None = None, embedder: Embedder | None = None
+        self, settings: Settings, db: Database, embedder: Embedder | None = None
     ) -> None:
-        self.db = db if db is not None else Database()
-        # Optional throughout. Without it the store still records and recalls;
-        # it just matches on words instead of meaning.
+        """Set up the store.
+
+        Args:
+            settings: Application settings.
+            db: The database.
+            embedder: Enables vector search. Optional.
+        """
+        self.settings = settings
+        self.db = db
         self.embedder = embedder
 
-    # -- setup ---------------------------------------------------------------
-
     def ensure_schema(self) -> None:
-        """Create the schema, table and view if they are not there yet.
-
-        Every statement in schema.sql is IF NOT EXISTS or CREATE OR REPLACE, so
-        running this against an existing database is a no-op.
-        """
+        """Create the schema, table and view if missing. Safe to repeat."""
         with self.db as conn:
             with conn.cursor() as cur:
                 cur.execute(SCHEMA_PATH.read_text())
         logger.info("Memory schema present.")
 
-    # -- writes --------------------------------------------------------------
+    def add_memory(self, user_id: str, data: JsonObject) -> JsonObject:
+        """Record a new memory.
 
-    def add(self, user_id: str, data: dict) -> dict:
-        """Record a new memory. Validates `data` as a MemoryContent first."""
+        Args:
+            user_id: The owner.
+            data: Fields of a MemoryContent, plus an optional source_run_id.
+
+        Returns:
+            The new row.
+        """
         draft = MemoryContent.model_validate(data)
-        return self._insert(
+        return self._insert_draft(
             user_id,
             Operation.ADD,
             draft,
             source_run_id=data.get("source_run_id", ""),
         )
 
-    def update(self, user_id: str, memory_id: int, data: dict) -> dict:
-        """Supersede a memory with a revised version of it.
+    def update_memory(
+        self, user_id: str, memory_id: int, data: JsonObject
+    ) -> JsonObject:
+        """Supersede a memory with a revised version.
 
-        The original row is untouched, which is what makes a wrong update
-        recoverable and "Berlin, then Munich" readable as a history.
+        Args:
+            user_id: The owner.
+            memory_id: The memory to supersede.
+            data: The fields to change.
 
-        Raises KeyError if the target is not an active memory of this user, so a
-        stale or borrowed id fails rather than writing an orphan.
+        Returns:
+            The new row.
+
+        Raises:
+            KeyError: It is not an active memory of this user.
+            ValueError: A field cannot be patched.
         """
-        target = self.get(user_id, memory_id)
+        target = self.get_memory(user_id, memory_id)
         if target is None:
             raise KeyError(f"no active memory {memory_id} for this user")
 
@@ -161,7 +145,7 @@ class UserMemoryStore:
 
         merged = {field: target[field] for field in PATCHABLE}
         merged.update(data)
-        return self._insert(
+        return self._insert_draft(
             user_id,
             Operation.UPDATE,
             MemoryContent.model_validate(merged),
@@ -169,20 +153,28 @@ class UserMemoryStore:
             source_run_id=target.get("source_run_id", ""),
         )
 
-    def delete(self, user_id: str, memory_id: int, source_run_id: str = "") -> dict:
-        """Retire a memory that is no longer true and has no replacement.
+    def delete_memory(
+        self, user_id: str, memory_id: int, source_run_id: str = ""
+    ) -> JsonObject:
+        """Retire a memory by inserting a tombstone.
 
-        A tombstone, not a DELETE: the row it points at drops out of the active
-        view while both stay on the log. "I don't work with Alice anymore" is
-        frequently worth keeping as history.
+        Args:
+            user_id: The owner.
+            memory_id: The memory to retire.
+            source_run_id: The run that decided this.
+
+        Returns:
+            The tombstone row.
+
+        Raises:
+            KeyError: It is not an active memory of this user.
         """
-        target = self.get(user_id, memory_id)
+        target = self.get_memory(user_id, memory_id)
         if target is None:
             raise KeyError(f"no active memory {memory_id} for this user")
 
-        # A tombstone has no content of its own, but the CHECK constraints still
-        # want a type and a confidence, and the target's are the honest ones.
-        return self._row(
+        # CHECK constraints need a type and confidence, so reuse the target's.
+        return self._insert_row(
             user_id=user_id,
             op=Operation.INVALIDATE.value,
             memory_type=target["memory_type"],
@@ -192,16 +184,17 @@ class UserMemoryStore:
             source_run_id=source_run_id,
         )
 
-    def _insert(
+    def _insert_draft(
         self,
         user_id: str,
         op: Operation,
         draft: MemoryContent,
         supersedes_id: int | None = None,
         source_run_id: str = "",
-    ) -> dict:
-        vector = self._embed(draft.content, DOCUMENT_PROMPT)
-        return self._row(
+    ) -> JsonObject:
+        """Embed a draft and insert it, deriving its expiry."""
+        vector = self._embed_text(draft.content, DOCUMENT_PROMPT)
+        return self._insert_row(
             user_id=user_id,
             op=op.value,
             memory_type=draft.memory_type.value,
@@ -210,18 +203,19 @@ class UserMemoryStore:
             supersedes_id=supersedes_id,
             source_run_id=source_run_id,
             embedding=vector,
-            embedding_model=MODEL_NAME if vector else "",
-            # Derived here and nowhere else. Never a caller's to pass.
-            expires_at=expires_at(draft.memory_type, draft.confidence),
+            embedding_model=self.settings.embedding_model_name if vector else "",
+            # Never from the caller: a model's TTL means nothing.
+            expires_at=compute_expiry(
+                draft.memory_type,
+                draft.confidence,
+                self.settings.memory_ttl_days,
+                self.settings.memory_inferred_ttl_days,
+            ),
         )
 
-    def _row(self, **params) -> dict:
-        """The only INSERT. Every write in this class is one of these.
-
-        Defaults cover the columns a tombstone leaves empty, so the caller
-        names only what it actually decides.
-        """
-        return self._one(
+    def _insert_row(self, **params: object) -> JsonObject:
+        """Run the only INSERT. Defaults cover what a tombstone leaves empty."""
+        return self._fetch_one(
             INSERT_SQL,
             {
                 "supersedes_id": None,
@@ -233,24 +227,27 @@ class UserMemoryStore:
             },
         )
 
-    # -- reads ---------------------------------------------------------------
+    def get_memory(self, user_id: str, memory_id: int) -> JsonObject | None:
+        """Return one active memory by id, scoped to the user."""
+        return self._fetch_one(GET_SQL, {"user_id": user_id, "id": memory_id})
 
-    def get(self, user_id: str, memory_id: int) -> dict | None:
-        """One active memory by id, or None. Scoped to the user, always."""
-        return self._one(GET_SQL, {"user_id": user_id, "id": memory_id})
-
-    def active(
+    def list_active(
         self,
         user_id: str,
-        types: Iterable[MemoryType] | None = None,
+        types: Iterable[str] | None = None,
         min_confidence: int = 1,
-    ) -> list[dict]:
-        """Every memory currently in force, optionally filtered by type.
+    ) -> list[JsonObject]:
+        """Return memories in force, in a stable order.
 
-        What the always-injected directive block is built from, so it returns
-        whole rows in a stable order rather than a ranking.
+        Args:
+            user_id: The owner.
+            types: Memory types to include. None includes all.
+            min_confidence: The lowest confidence to include.
+
+        Returns:
+            The rows.
         """
-        return self._all(
+        return self._fetch_all(
             ACTIVE_SQL,
             {
                 "user_id": user_id,
@@ -259,30 +256,26 @@ class UserMemoryStore:
             },
         )
 
-    def search(
+    def search_memories(
         self,
         user_id: str,
         query: str,
-        limit: int = DEFAULT_SEARCH_LIMIT,
+        limit: int,
         threshold: float = 0.0,
         with_directives: bool = False,
-    ) -> list[dict]:
-        """What is known about this user, relevant to `query`. Rows, not text.
+    ) -> list[JsonObject]:
+        """Return what is known about this user that is relevant to a query.
 
-        The vector half returns nothing when there is no embedder to ask — the
-        cost of having a single retrieval path.
+        Args:
+            user_id: The owner.
+            query: The search text.
+            limit: Most vector matches to return.
+            threshold: Drop matches scoring below this.
+            with_directives: Put standing preferences first. They rarely
+                resemble the question, so vector search would miss them.
 
-        `with_directives` adds the standing preferences on top, and it is not a
-        convenience. A directive has no reason to *resemble* the question it
-        applies to: "answer concisely" will never come back as a neighbour of
-        "where do I live?". Recall passes it so the agent reads them on every
-        turn; they come first, and they survive a missing embedder because
-        active() is plain SQL.
-
-        `threshold` is what separates the two callers. Recall wants whatever is
-        closest and takes it. Reconciliation wants only rows near enough to be
-        *the same fact*, since those are the only ones a verdict may act on, so
-        it passes NEIGHBOUR_THRESHOLD and accepts an empty list.
+        Returns:
+            The rows.
         """
         with tracer.start_as_current_span(
             "memory_search", openinference_span_kind="retriever"
@@ -290,79 +283,66 @@ class UserMemoryStore:
             span.set_input(query)
             span.set_attribute("retriever.num_results", limit)
 
-            rows = self._vector_search(user_id, query, limit) if query else []
+            rows = self._search_vectors(user_id, query, limit) if query else []
             if threshold:
                 rows = [r for r in rows if r.get("score", 0) >= threshold]
 
             if with_directives:
-                standing = self.active(
+                standing = self.list_active(
                     user_id,
-                    types=INJECTED_TYPES,
-                    min_confidence=MIN_INJECT_CONFIDENCE,
+                    types=self.settings.memory_injected_types,
+                    min_confidence=self.settings.memory_min_inject_confidence,
                 )
-                # Deduped by id, not by content: the same row reached by both
-                # routes must appear once, and id is what identifies it.
                 seen = {row["id"] for row in standing}
                 rows = standing + [r for r in rows if r["id"] not in seen]
 
-            # Worth a span attribute now that a missing embedder means zero
-            # results rather than worse ones: it is the difference between
-            # "nothing is stored" and "nothing can be read".
+            # Separates "nothing stored" from "nothing can be read".
             span.set_attribute("retriever.embedded", self.embedder is not None)
             span.set_attribute("retriever.hits", len(rows))
             return rows
 
-    # -- retrieval mechanics -------------------------------------------------
-
-    def _vector_search(self, user_id: str, query: str, limit: int) -> list[dict]:
-        """Nearest neighbours, or nothing when there is no embedder to ask."""
-        vector = self._embed(query, QUERY_PROMPT)
+    def _search_vectors(
+        self, user_id: str, query: str, limit: int
+    ) -> list[JsonObject]:
+        """Return nearest neighbours, or nothing without an embedder."""
+        vector = self._embed_text(query, QUERY_PROMPT)
         if vector is None:
             return []
-        return self._all(
+        return self._fetch_all(
             VECTOR_SQL,
             {
                 "user_id": user_id,
                 "query_vector": vector,
-                # Scoped to the model that produced the stored vectors, so a
-                # half-migrated store ranks on comparable distances instead of
-                # mixing two embedding spaces.
-                "embedding_model": MODEL_NAME,
+                # Never compare distances across two embedding models.
+                "embedding_model": self.settings.embedding_model_name,
                 "limit": limit,
             },
         )
 
-    # -- the two primitives ---------------------------------------------------
-    # Every read and write above is one of these. Materialised inside the block,
-    # because db closes the connection on exit and a lazy cursor handed outside
-    # it reads from a closed one.
-
-    def _one(self, sql: str, params: dict) -> dict | None:
+    # Rows are fetched inside the block: the connection closes on exit.
+    def _fetch_one(self, sql: str, params: JsonObject) -> JsonObject | None:
+        """Run a statement and return one row."""
         with self.db as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)
                 return cur.fetchone()
 
-    def _all(self, sql: str, params: dict) -> list[dict]:
+    def _fetch_all(self, sql: str, params: JsonObject) -> list[JsonObject]:
+        """Run a statement and return all rows."""
         with self.db as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)
                 return cur.fetchall()
 
-    def _embed(self, text: str, prompt: str) -> str | None:
-        """Embed one string, or return None if that is not possible right now.
+    def _embed_text(self, text: str, prompt: str) -> str | None:
+        """Embed one string, or return None. Never raises.
 
-        Never raises. A model that fails to load, or an ONNX session that dies
-        mid-run, must not take a memory write down with it — the row is worth
-        having without its vector, and the vector can be backfilled.
-
-        `prompt` is the caller's to choose: queries and documents must not share
-        one. See embedder.py.
+        A failed embedding must not cost the memory write.
         """
         if self.embedder is None:
             return None
         try:
-            return to_pgvector(self.embedder.encode(text, prompt))
+            return format_pgvector(self.embedder.encode_text(text, prompt))
         except Exception:
             logger.exception("Embedding failed; storing without a vector.")
             return None

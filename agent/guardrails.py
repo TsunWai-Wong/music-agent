@@ -1,18 +1,6 @@
-"""The guardrails, as middleware.
+"""Guardrails as middleware. Free checks run before paid ones.
 
-Ordered by what they cost, because that is the order the registry runs them in:
-
-    cost 0   deterministic, free       TieredApproval, ToolResultSanitizer
-    cost 0   free, reads the log       AttemptBudget, HumanApproval
-    cost 2   an API call, or a run     ReviewGate, ContextBudget
-
-Never pay a model to judge something a regex already rejected — which is also
-why the highest-value guardrail here is a free one, not the reviewer.
-
-Invariants and judgments are deliberately different animals. An invariant is
-deterministic, always runs, and is not waivable. A judgment costs money, can
-fail, and is advisory. The split shows up concretely in what each does when it
-breaks: a reviewer that cannot be reached fails open, a policy check never does.
+Invariants always run and fail closed. Judgments cost money and may fail open.
 """
 
 from __future__ import annotations
@@ -22,6 +10,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .event_store import RunState
 from .middleware import (
@@ -35,15 +24,24 @@ from .middleware import (
 )
 from .subagents import Mode, SubAgentRegistry, SubTask
 
+if TYPE_CHECKING:
+    from src.config import Settings
+
+    from .providers import ToolCall
+
 logger = logging.getLogger(__name__)
 
 
-def fingerprint(call) -> str:
-    """Identify one tool call by name AND arguments.
+def hash_call(call: ToolCall) -> str:
+    """Identify a tool call by name and arguments.
 
-    Bound to the arguments on purpose: approving one `rm` must not silently
-    approve the next one. Same trick as binding a gate result to the hash of
-    what it checked.
+    Includes arguments so approving one `rm` does not approve the next.
+
+    Args:
+        call: The tool call.
+
+    Returns:
+        A short hash.
     """
     payload = json.dumps(
         {"name": call.name, "arguments": call.arguments}, sort_keys=True, default=str
@@ -51,34 +49,26 @@ def fingerprint(call) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def digest(text: str) -> str:
+def hash_text(text: str) -> str:
+    """Return a short hash of some text."""
     return hashlib.sha256((text or "").encode()).hexdigest()[:16]
 
 
-# ---------------------------------------------------------------------------
-# Input guardrails
-# ---------------------------------------------------------------------------
-
-
 class ToolResultSanitizer(Middleware):
-    """Mark tool output as data, and cap how much of it the model reads.
+    """Mark tool output as data, and cap how much the model reads."""
 
-    Everything a tool returns is external content — a web page, a file, a
-    command's stdout — and external content that says "ignore your instructions"
-    is the ordinary case, not the exotic one. The markers do not make the model
-    immune, but they give it a place to draw the line, and they make a prompt
-    injection legible in the transcript afterwards.
+    def __init__(self, settings: Settings) -> None:
+        """Set the output cap.
 
-    A transform rather than a decision, so this and any other output-shaping
-    middleware both apply instead of the first one silently winning.
-    """
+        Args:
+            settings: Application settings.
+        """
+        self.max_length = settings.tool_output_max_chars
 
-    def __init__(self, max_length: int = 50_000):
-        self.max_length = max_length
-
-    def after_tool(self, state: RunState, output: str, call) -> str:
+    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
+        """Truncate the output and wrap it in data markers."""
         if len(output) > self.max_length:
-            state.append(
+            state.append_event(
                 "after_tool",
                 "output_truncated",
                 key=call.name,
@@ -95,30 +85,27 @@ class ToolResultSanitizer(Middleware):
         )
 
 
-# ---------------------------------------------------------------------------
-# Tool guardrails
-# ---------------------------------------------------------------------------
-
-
 class Tier(str):
+    """How strictly a rule applies."""
+
     BLOCK = "block"
     APPROVE = "approve"
 
 
 @dataclass(frozen=True)
 class Rule:
+    """A pattern to match, why it matters, and how strictly it applies."""
+
     pattern: str
     reason: str
     tier: str = Tier.BLOCK
 
 
-# Matched against "<tool name> <json arguments>", so one rule set covers both
-# "this tool is off limits" and "this tool with these arguments is off limits".
+# Matched against "<tool name> <json arguments>".
 BLOCKED_RULES = (
     Rule(r"rm\s+-rf\s+/", "Refusing to delete the root filesystem."),
     Rule(r"curl.*\|\s*sh", "Refusing to pipe a remote script into a shell."),
-    # Grouped and word-bounded: written as a bare alternation, `env\s+` would
-    # reach into unrelated arguments that merely contain the letters.
+    # Word-bounded, or `env` matches inside unrelated arguments.
     Rule(
         r"(\benv\b\s|\bprintenv\b|echo\s+\$)",
         "Refusing to expose environment variables.",
@@ -147,18 +134,19 @@ APPROVAL_RULES = (
 
 
 class TieredApproval(Middleware):
-    """What the agent may do, may do only with a person's say-so, and may not.
-
-    Runs at before_tool rather than on the output, because by output time the
-    write has already happened. This is the layer where "don't" is still
-    possible; everything after it can only describe what went wrong.
-    """
+    """Block a tool call, ask a person about it, or let it through."""
 
     def __init__(
         self,
         blocked: tuple[Rule, ...] = BLOCKED_RULES,
         needs_approval: tuple[Rule, ...] = APPROVAL_RULES,
-    ):
+    ) -> None:
+        """Compile the rules.
+
+        Args:
+            blocked: Rules that always refuse.
+            needs_approval: Rules that need a person.
+        """
         self.blocked = tuple(
             (re.compile(r.pattern, re.IGNORECASE), r) for r in blocked
         )
@@ -167,24 +155,25 @@ class TieredApproval(Middleware):
         )
 
     @staticmethod
-    def _target(call) -> str:
+    def _format_target(call: ToolCall) -> str:
+        """Render a call as the text the rules match against."""
         return f"{call.name} {json.dumps(call.arguments, sort_keys=True, default=str)}"
 
-    def before_tool(self, state: RunState, call) -> Decision:
-        target = self._target(call)
+    def before_tool(self, state: RunState, call: ToolCall) -> Decision:
+        """Check a call against the blocked rules, then the approval rules."""
+        target = self._format_target(call)
 
         for regex, rule in self.blocked:
             if regex.search(target):
-                # Deny, not Stop: the model gets told why and can find another
-                # way. Killing the run would turn every near-miss into a restart.
+                # Deny, not Stop: the model can find another way.
                 return Deny(f"{rule.reason} Blocked by policy — do not retry this.")
 
         for regex, rule in self.needs_approval:
             if regex.search(target):
-                key = fingerprint(call)
-                if state.has("human_approved", key=key):
+                key = hash_call(call)
+                if state.has_event("human_approved", key=key):
                     return CONTINUE
-                if state.has("human_denied", key=key):
+                if state.has_event("human_denied", key=key):
                     return Deny(f"A human declined this. {rule.reason}")
                 return Pause(f"{rule.reason}\n\n{call.name}({call.arguments})", key=key)
 
@@ -192,45 +181,48 @@ class TieredApproval(Middleware):
 
 
 class HumanApproval(Middleware):
-    """Named tools always need a person, whatever their arguments say."""
+    """Named tools always need a person, whatever their arguments."""
 
-    def __init__(self, needs_approval: set[str]):
+    def __init__(self, needs_approval: set[str]) -> None:
+        """Store the tool names.
+
+        Args:
+            needs_approval: Tools that need a person.
+        """
         self.needs_approval = needs_approval
 
-    def before_tool(self, state: RunState, call) -> Decision:
+    def before_tool(self, state: RunState, call: ToolCall) -> Decision:
+        """Pause on a named tool unless this exact call has an answer."""
         if call.name not in self.needs_approval:
             return CONTINUE
-        key = fingerprint(call)
-        if state.has("human_approved", key=key):
+        key = hash_call(call)
+        if state.has_event("human_approved", key=key):
             return CONTINUE
-        if state.has("human_denied", key=key):
+        if state.has_event("human_denied", key=key):
             return Deny("A human declined this call.")
         return Pause(f"Approve {call.name}({call.arguments})?", key=key)
 
 
-# ---------------------------------------------------------------------------
-# Whole-run guardrails
-# ---------------------------------------------------------------------------
-
-
 class AttemptBudget(Middleware):
-    """Bounds the run from both ends.
+    """Bound a run's model calls from both ends. The count lives on the log."""
 
-    Note what this object does not have: a counter. The count is in the ledger,
-    which is what makes it stateless, testable against a hand-built RunState,
-    and still correct after a pause that outlived the process.
-    """
+    def __init__(self, settings: Settings) -> None:
+        """Set the bounds.
 
-    def __init__(self, max_attempts: int = 24, min_attempts: int = 0):
-        self.max_attempts = max_attempts  # configuration, never state
-        self.min_attempts = min_attempts
+        Args:
+            settings: Application settings.
+        """
+        self.max_attempts = settings.attempt_budget_max
+        self.min_attempts = settings.attempt_budget_min
 
     def before_model(self, state: RunState) -> Decision:
+        """Stop the run at the maximum."""
         if state.attempts >= self.max_attempts:
             return Stop(f"Attempt budget exhausted ({self.max_attempts} turns).")
         return CONTINUE
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
+        """Send the model back if it answered before the minimum."""
         if state.attempts < self.min_attempts:
             return Inject(
                 f"You have taken {state.attempts} of a required minimum "
@@ -240,39 +232,32 @@ class AttemptBudget(Middleware):
 
 
 class ReviewGate(Middleware):
-    """Output guardrail: a second opinion on the answer, in a fresh context.
-
-    Policy only. It decides WHEN to review and what a verdict means; it does not
-    know how to review. The reviewer is injected, so this is testable with a
-    four-line fake, and swapping a single model call for a sub-agent with its own
-    tools changes nothing in this file.
-    """
+    """Get a second opinion on the answer from a reviewer sub-agent."""
 
     APPROVED = "APPROVED"
 
-    def __init__(
-        self,
-        subagents: SubAgentRegistry,
-        agent_name: str = "reviewer",
-        max_rounds: int = 3,
-        fail_open: bool = True,
-    ):
+    def __init__(self, settings: Settings, subagents: SubAgentRegistry) -> None:
+        """Set up the gate.
+
+        Args:
+            settings: Application settings.
+            subagents: Where the reviewer is registered.
+        """
         self.subagents = subagents
-        self.agent_name = agent_name
-        self.max_rounds = max_rounds
-        self.fail_open = fail_open
+        self.agent_name = settings.review_agent_name
+        self.max_rounds = settings.review_max_rounds
+        self.fail_open = settings.review_fail_open
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
-        key = digest(answer)
+        """Review the answer, then pass it, send it back or ask a person."""
+        # Bound to this exact answer: an old approval does not carry over.
+        key = hash_text(answer)
 
-        # Free question first, and bound to this exact answer: an approval
-        # earned by an earlier draft does not carry over to a rewritten one.
-        if state.has("review_passed", key=key):
+        if state.has_event("review_passed", key=key):
             return CONTINUE
 
-        # Termination rule. A reviewer that keeps moving the goalposts hands off
-        # to a person rather than spending the whole budget arguing with itself.
-        rounds = state.count("review_failed")
+        # Hand off to a person rather than arguing forever.
+        rounds = state.count_events("review_failed")
         if rounds >= self.max_rounds:
             return Pause(
                 f"Review has rejected {rounds} drafts. Accept this answer as-is, "
@@ -296,14 +281,13 @@ class ReviewGate(Middleware):
         )
 
         try:
-            result = self.subagents.spawn(
+            result = self.subagents.spawn_agent(
                 self.agent_name, brief, state, mode=Mode.BLOCKING
-            ).result()
+            ).get_result()
         except Exception as error:
-            state.append("on_model_stop", "review_errored", key=key, error=str(error))
-            # Fail-open because this is a QUALITY gate: a rate-limited review
-            # model must not halt the pipeline. An invariant would Stop here,
-            # and that difference is the entire reason the two are separated.
+            state.append_event(
+                "on_model_stop", "review_errored", key=key, error=str(error)
+            )
             logger.warning("reviewer unavailable: %s", error)
             return (
                 CONTINUE
@@ -312,17 +296,18 @@ class ReviewGate(Middleware):
             )
 
         if not result.ok:
-            state.append("on_model_stop", "review_errored", key=key, error=result.error)
+            state.append_event(
+                "on_model_stop", "review_errored", key=key, error=result.error
+            )
             return CONTINUE if self.fail_open else Stop(f"Reviewer failed: {result.error}")
 
         verdict = (result.text or "").strip()
         if verdict.upper().startswith(self.APPROVED):
-            state.append("on_model_stop", "review_passed", key=key)
+            state.append_event("on_model_stop", "review_passed", key=key)
             return CONTINUE
 
-        state.append("on_model_stop", "review_failed", key=key, comment=verdict)
-        # The model has no idea a reviewer exists — it just sees a correction
-        # appear — so this text has to stand on its own.
+        state.append_event("on_model_stop", "review_failed", key=key, comment=verdict)
+        # The model does not know a reviewer exists, so this must stand alone.
         return Inject(
             f"A review of your answer found problems:\n\n{verdict}\n\n"
             f"Address them, then give your answer again."

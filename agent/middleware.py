@@ -1,65 +1,56 @@
-"""Middleware: the checkpoints the agent loop stops at, and what they may say.
+"""The checkpoints the agent loop stops at, and what they may decide.
 
-The loop calls the middleware. The middleware read the RunState. The state
-calls nobody. That direction is the point — every place a run can be blocked,
-paused or redirected is a line you can find by reading the loop, rather than a
-handler that fires from somewhere else.
-
-Middleware are expected to be fast and to hold no run state of their own. What
-they carry is configuration; what they remember is in the ledger. That is what
-makes them stateless, testable with a hand-built RunState and no API key, and
-still correct after a pause that outlived the process.
-
-The seam list is closed. Middleware plug in; seams do not multiply.
+Middleware hold configuration only. What they remember is on the log.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING
 
 from .event_store import RunState
+from .models import JsonObject
 
-# ---------------------------------------------------------------------------
-# What a middleware may say
-# ---------------------------------------------------------------------------
+if TYPE_CHECKING:
+    from .providers import ToolCall
 
 
 @dataclass(frozen=True)
 class Continue:
-    """Nothing to say — ask the next middleware."""
+    """Nothing to say. Ask the next middleware."""
 
 
 @dataclass(frozen=True)
 class Deny:
-    """Don't run this. The reason goes back to the model so it can try again
-    differently, which is why a bare "denied" is a wasted turn."""
+    """Do not run this. The reason goes back to the model."""
 
     reason: str
 
     def __str__(self) -> str:
+        """Return the reason."""
         return self.reason
 
 
 @dataclass(frozen=True)
 class Replace:
-    """Run it, but with these arguments instead."""
+    """Run it with these arguments instead."""
 
-    arguments: dict[str, Any]
+    arguments: JsonObject
 
     def __str__(self) -> str:
+        """Return the arguments as text."""
         return str(self.arguments)
 
 
 @dataclass(frozen=True)
 class Pause:
-    """Freeze the run and ask a human. `key` is what the answer will be bound
-    to, so an approval given for one tool call is not spent on the next."""
+    """Freeze the run and ask a person. The answer binds to `key`."""
 
     question: str
     key: str = ""
 
     def __str__(self) -> str:
+        """Return the question."""
         return self.question
 
 
@@ -70,21 +61,18 @@ class Stop:
     reason: str
 
     def __str__(self) -> str:
+        """Return the reason."""
         return self.reason
 
 
 @dataclass(frozen=True)
 class Inject:
-    """Add this to what the model reads next.
-
-    System-chosen middleware are invisible to the model — it has no idea a
-    reviewer exists, it just sees a correction appear. So this text has to
-    stand on its own: "Blocked by review: X" works, "see above" does not.
-    """
+    """Add this to what the model reads next. It must stand on its own."""
 
     message: str
 
     def __str__(self) -> str:
+        """Return the message."""
         return self.message
 
 
@@ -102,10 +90,6 @@ class HumanDecision:
     note: str = ""
 
 
-# ---------------------------------------------------------------------------
-# The seams
-# ---------------------------------------------------------------------------
-
 DECISION_SEAMS = (
     "on_run_start",
     "before_model",
@@ -115,76 +99,77 @@ DECISION_SEAMS = (
     "on_run_end",
 )
 
-# after_tool is a pipeline, not a decision: redacting secrets and capping output
-# size must BOTH apply. Run through consult(), whichever was registered first
-# would silently disable the other.
+# A pipeline, not a decision: every after_tool middleware must apply.
 TRANSFORM_SEAMS = ("after_tool",)
 
 SEAMS = DECISION_SEAMS + TRANSFORM_SEAMS
 
 
 class Middleware:
-    """Base class. Every hook defaults to a no-op, so a middleware implements
-    only the seams it cares about."""
+    """Base class. Every hook is a no-op, so override only what you need."""
 
     def on_run_start(self, state: RunState, question: str) -> Decision:
+        """Check a run's question."""
         return CONTINUE
 
     def before_model(self, state: RunState) -> Decision:
+        """Check before each model call."""
         return CONTINUE
 
-    def before_tool(self, state: RunState, call) -> Decision:
+    def before_tool(self, state: RunState, call: ToolCall) -> Decision:
+        """Check one tool call before it runs."""
         return CONTINUE
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
+        """Check an answer. May fire several times if a gate sends it back."""
         return CONTINUE
 
     def on_resume(self, state: RunState, human: HumanDecision) -> Decision:
+        """See a person's answer to a pause."""
         return CONTINUE
 
     def on_run_end(self, state: RunState, answer: str) -> Decision:
-        """The run is genuinely finished — every gate passed, nothing sent it
-        back. Distinct from on_model_stop, which also fires on the passes where
-        a reviewer rejects the answer and the model tries again."""
+        """See the final answer once. The decision is ignored."""
         return CONTINUE
 
-    def after_tool(self, state: RunState, output: str, call) -> str:
+    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
         """Transform one tool result. Returns the output, not a decision."""
         return output
 
 
 @dataclass(frozen=True)
 class Registration:
+    """One middleware's name and cost in the stack."""
+
     name: str
     cost: int
     mw: Middleware
 
 
 class MiddlewareRegistry:
-    """The middleware stack, indexed by seam and ordered by cost.
-
-    Holds configuration only, never anything about a run in flight — which is
-    what lets one registry serve every concurrent session. Run state arrives as
-    an argument to consult().
-    """
+    """The middleware stack, indexed by seam and ordered by cost."""
 
     def __init__(self) -> None:
+        """Start with an empty stack."""
         self._by_seam: dict[str, list[Registration]] = {s: [] for s in SEAMS}
         self._names: set[str] = set()
 
-    def register(
+    def register_middleware(
         self, mw: Middleware, cost: int = 0, name: str | None = None
     ) -> MiddlewareRegistry:
         """Register a middleware under every seam it implements.
 
-        Raises if it implements none, which is nearly always a misspelled hook:
-        `before_tools` registers cleanly, never fires, and looks exactly like a
-        working guardrail. Same principle as ToolRegistry.register validating a
-        schema — fail here rather than silently inside the loop.
+        Args:
+            mw: The middleware.
+            cost: Order hint: 0 is free, 1 is seconds, 2 is an API call.
+            name: Its name. Defaults to the class name.
 
-        Cost is an ordering hint: 0 = free, 1 = seconds, 2 = an API call. Cheap
-        deterministic checks run first so you never pay a model to judge what a
-        regex already rejected.
+        Returns:
+            This registry.
+
+        Raises:
+            ValueError: The name is taken, or it implements no seam, which is
+                nearly always a misspelled hook.
         """
         name = name or type(mw).__name__
         if name in self._names:
@@ -208,20 +193,24 @@ class MiddlewareRegistry:
 
         for seam in implemented:
             self._by_seam[seam].append(Registration(name, cost, mw))
-            # Stable, so equal costs keep registration order. Sorted per seam,
-            # because two middleware at different seams never compete.
+            # Stable sort: equal costs keep registration order.
             self._by_seam[seam].sort(key=lambda r: r.cost)
         self._names.add(name)
         return self
 
-    def consult(self, seam: str, state: RunState, *args) -> Decision:
-        """Ask each middleware in cost order; the first non-Continue wins.
+    def consult_seam(self, seam: str, state: RunState, *args: object) -> Decision:
+        """Ask each middleware in cost order. The first non-Continue wins.
 
-        Short-circuits for the same reason the gates do: never pay for a later
-        check once an earlier one has already blocked. Recorded with the name of
-        the middleware that decided, because "what stopped this run" is the
-        question you actually have at 2am — and the loop, not the middleware,
-        does the recording so nobody can forget.
+        Args:
+            seam: A decision seam.
+            state: The current run.
+            *args: Arguments for the hook.
+
+        Returns:
+            The decision, which is also recorded on the log.
+
+        Raises:
+            KeyError: The seam is not a decision seam.
         """
         if seam not in DECISION_SEAMS:
             raise KeyError(f"{seam!r} is not a decision seam: {DECISION_SEAMS}")
@@ -229,7 +218,7 @@ class MiddlewareRegistry:
         for reg in self._by_seam[seam]:
             decision = getattr(reg.mw, seam)(state, *args)
             if not isinstance(decision, Continue):
-                state.append(
+                state.append_event(
                     seam,
                     type(decision).__name__.lower(),
                     key=getattr(decision, "key", ""),
@@ -239,8 +228,23 @@ class MiddlewareRegistry:
                 return decision
         return CONTINUE
 
-    def transform(self, seam: str, state: RunState, value: str, *args) -> str:
-        """Fold every middleware over a value — no short-circuit."""
+    def transform_value(
+        self, seam: str, state: RunState, value: str, *args: object
+    ) -> str:
+        """Pass a value through every middleware at a transform seam.
+
+        Args:
+            seam: A transform seam.
+            state: The current run.
+            value: The value to transform.
+            *args: Arguments for the hook.
+
+        Returns:
+            The transformed value.
+
+        Raises:
+            KeyError: The seam is not a transform seam.
+        """
         if seam not in TRANSFORM_SEAMS:
             raise KeyError(f"{seam!r} is not a transform seam: {TRANSFORM_SEAMS}")
 
@@ -248,12 +252,16 @@ class MiddlewareRegistry:
             value = getattr(reg.mw, seam)(state, value, *args)
         return value
 
-    def fork(self, exclude: frozenset[str] = frozenset()) -> MiddlewareRegistry:
-        """A stack for a sub-agent — a different stack, by design.
+    def fork_stack(self, exclude: frozenset[str] = frozenset()) -> MiddlewareRegistry:
+        """Build a stack for a sub-agent.
 
-        Excluding ReviewGate here is what stops a reviewer sub-agent from
-        spawning its own reviewer, forever. Invariants and budgets usually stay;
-        judgments and human approval usually don't.
+        Exclude ReviewGate, or a reviewer spawns its own reviewer forever.
+
+        Args:
+            exclude: Names of middleware to leave out.
+
+        Returns:
+            The new stack.
         """
         child = MiddlewareRegistry()
         seen: set[str] = set()
@@ -261,17 +269,12 @@ class MiddlewareRegistry:
             for reg in self._by_seam[seam]:
                 if reg.name in exclude or reg.name in seen:
                     continue
-                child.register(reg.mw, reg.cost, reg.name)
+                child.register_middleware(reg.mw, reg.cost, reg.name)
                 seen.add(reg.name)
         return child
 
-    def describe(self) -> str:
-        """The whole pipeline, per seam, in firing order.
-
-        A registry makes middleware easy to add, and twenty middleware means
-        twenty places a run can stop. Being able to print the pipeline beats
-        reconstructing it from wiring code.
-        """
+    def describe_stack(self) -> str:
+        """Return the pipeline as text, per seam, in firing order."""
         blocks = []
         for seam in SEAMS:
             regs = self._by_seam[seam]

@@ -1,9 +1,12 @@
+"""Run the agent loop: call the model, run tools, consult middleware."""
+
+from __future__ import annotations
+
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from monitoring import get_tracer
 from openinference.semconv.trace import SpanAttributes
 from opentelemetry import context as otel_context
 
@@ -11,6 +14,7 @@ from .context_assembler import ContextAssembler
 from .event_store import AGENT_MESSAGE, TOOL_RESULT, USER_MESSAGE, RunState
 from .llm_service import LLMService
 from .middleware import (
+    Decision,
     Deny,
     HumanDecision,
     Inject,
@@ -19,15 +23,16 @@ from .middleware import (
     Replace,
     Stop,
 )
-from .providers import ChatResponse, Message, ToolResult
+from .monitoring import get_tracer
+from .providers import ChatResponse, Message, ToolCall, ToolResult
 from .skills import SkillRegistry
-from .tool_registry import ToolRegistry
+from .tool_registry import ToolRegistry, ToolSchema
 
 if TYPE_CHECKING:
-    # Type-only: memory/ imports agent/ at runtime, so a real import here would
-    # be a cycle. The .search() call below is duck-typed.
-    from pop_can.agent.memory.memory_store import UserMemoryStore
+    from openinference.instrumentation._spans import OpenInferenceSpan
+    from src.config import Settings
 
+    from .memory.memory_store import UserMemoryStore
     from .session import Session
 
 logger = logging.getLogger(__name__)
@@ -35,38 +40,48 @@ tracer = get_tracer(__name__)
 
 
 class AgentLoopError(Exception):
-    pass
+    """The agent did not finish within its turn limit."""
 
 
 class RunPaused(Exception):
-    """A middleware wants a human before the run may go on.
+    """A middleware needs a human answer before the run continues."""
 
-    Carries everything needed to resume, possibly in another process hours
-    later. No thread is held while the answer is outstanding.
-    """
+    def __init__(
+        self, state: RunState, pending: ChatResponse | None, decision: Pause
+    ) -> None:
+        """Keep what is needed to resume, possibly in another process.
 
-    def __init__(self, state: RunState, pending: ChatResponse | None, decision: Pause):
+        Args:
+            state: The paused run.
+            pending: The model turn whose tools have not run, if any.
+            decision: The pause, with its question and key.
+        """
         super().__init__(decision.question)
-        # The state carries the event store, so the history rides along with it.
         self.state = state
-        # The model turn whose tools have not run yet, or None when nothing waited.
         self.pending = pending
         self.question = decision.question
         self.key = decision.key
 
 
 class _Halted(Exception):
-    """Internal: a Stop decision, travelling the way a Pause does, so that a
-    seam stays one line. Never escapes run_loop."""
+    """Carry a Stop decision out of the loop. Never escapes run_loop."""
 
-    def __init__(self, reason: str):
+    def __init__(self, reason: str) -> None:
+        """Store why the run stopped.
+
+        Args:
+            reason: The text returned as the run's answer.
+        """
         super().__init__(reason)
         self.reason = reason
 
 
 class Agent:
+    """A model, its tools and its guardrails, shareable across sessions."""
+
     def __init__(
         self,
+        settings: Settings,
         tools: ToolRegistry,
         llm: LLMService,
         instruction: str,
@@ -74,19 +89,28 @@ class Agent:
         middleware: MiddlewareRegistry | None = None,
         memories: UserMemoryStore | None = None,
         user_id: str = "",
-    ):
+    ) -> None:
+        """Set up the agent.
+
+        Args:
+            settings: Application settings.
+            tools: Tools the model may call.
+            llm: The model service.
+            instruction: The system instruction.
+            skills: Skills the model may load.
+            middleware: The guardrail stack.
+            memories: The user's memory store.
+            user_id: Whose memories to read. Empty disables recall.
+        """
         self.tools = tools
         self.llm = llm
-        # Describes the agent, not a conversation: one agent can be shared while
-        # histories stay per session.
-        self.context = ContextAssembler(instruction)
+        self.context = ContextAssembler(settings, instruction)
         self.skills = skills
         self.middleware = middleware or MiddlewareRegistry()
         self.memories = memories
-        # Whose memories. Empty disables recall as surely as memories=None.
         self.user_id = user_id
-
-    # -- entry points ---------------------------------------------------------
+        self.max_turns = settings.agent_max_turns
+        self.memory_search_limit = settings.memory_search_limit
 
     def run_loop(
         self,
@@ -94,92 +118,99 @@ class Agent:
         *,
         session: Session | None = None,
         state: RunState | None = None,
-        max_turns: int = 10,
+        max_turns: int | None = None,
         files: list[str] | None = None,
         pending: ChatResponse | None = None,
     ) -> str:
-        """Run until the model produces a final text response.
+        """Run until the model gives a final text answer.
 
-        Which run this is, in precedence order:
+        Args:
+            question: The user's question. None when resuming.
+            session: Start a new run in this session.
+            state: Continue this run. Takes priority over session.
+            max_turns: Turn limit for this run, instead of the configured one.
+            files: Attachments for the question.
+            pending: A model turn whose tools still need to run.
 
-            state     an existing run — resuming, or a sub-agent's own
-            session   a new run in this conversation
-            neither   an ephemeral run, owned by nobody
+        Returns:
+            The answer.
 
-        Returns the answer alone. The history and the token spend stay on the
-        state's event store, where they cannot be handed over stale.
-
-        Raises RunPaused when a middleware wants a human; pass it to resume().
+        Raises:
+            RunPaused: A middleware wants a human. Pass it to resume_run().
+            AgentLoopError: The turn limit was reached.
         """
         state = state or (
             session.begin_run(question or "")
             if session
-            else RunState.begin(question or "")
+            else RunState.begin_run(question or "")
         )
+        turns = self.max_turns if max_turns is None else max_turns
         with tracer.start_as_current_span(
             "run_loop", openinference_span_kind="agent"
         ) as span:
-            # The question alone, never the attachments: a base64 payload on a
-            # span attribute is megabytes of noise in the trace viewer.
+            # Never the attachments: base64 on a span is huge.
             span.set_input(question or state.task)
             try:
-                return self._drive(state, question, max_turns, span, files, pending)
+                return self._drive_loop(state, question, turns, span, files, pending)
             except _Halted as halted:
-                return self._finish(span, state, halted.reason)
+                return self._finish_run(span, state, halted.reason)
 
-    def resume(
-        self, paused: RunPaused, approved: bool, note: str = "", max_turns: int = 10
+    def resume_run(
+        self,
+        paused: RunPaused,
+        approved: bool,
+        note: str = "",
+        max_turns: int | None = None,
     ) -> str:
-        """Answer a Pause and carry on.
+        """Answer a pause and continue the run.
 
-        Stamped against the key the pause carried, so an approval applies to that
-        exact call and not to the next one sharing a name. Middleware re-run on
-        the way through and find the stamp waiting.
+        Args:
+            paused: The pause being answered.
+            approved: Whether the person approved.
+            note: The person's note.
+            max_turns: Turn limit for this run, instead of the configured one.
+
+        Returns:
+            The answer.
         """
         state = paused.state
-        state.append(
+        state.append_event(
             "on_resume",
             "human_approved" if approved else "human_denied",
             key=paused.key,
             note=note,
         )
-        self.middleware.consult(
+        self.middleware.consult_seam(
             "on_resume", state, HumanDecision(approved, paused.key, note)
         )
         return self.run_loop(
             None, state=state, max_turns=max_turns, pending=paused.pending
         )
 
-    # -- the loop -------------------------------------------------------------
-
-    def _drive(
+    def _drive_loop(
         self,
         state: RunState,
         question: str | None,
         max_turns: int,
-        span,
+        span: OpenInferenceSpan,
         files: list[str] | None,
         pending: ChatResponse | None,
     ) -> str:
-        """The choreography: which seam fires, and when.
-
-        Deliberately the only place that names a seam, so the checkpoints and
-        their order read straight down. The mechanics live in the helpers below.
-        """
+        """Fire the seams in order. Only this method names the run's seams."""
         if question is not None:
-            state.record_message(USER_MESSAGE, self.llm.user_message(question, files))
-            # Gates see the question as text: a parts list would silently stop
-            # every input guardrail from matching.
-            self._gate("on_run_start", state, question)
+            state.record_message(
+                USER_MESSAGE, self.llm.build_user_message(question, files)
+            )
+            # Pass text: input guardrails cannot match a parts list.
+            self._apply_gate("on_run_start", state, question)
 
         tool_schemas = self.tools.get_schemas()
 
         for _ in range(max_turns):
             if pending is not None:
-                # Resuming into a model turn whose tools never ran.
                 response, pending = pending, None
             else:
-                self._gate("before_model", state)
+                self._apply_gate("before_model", state)
                 response = self._call_model(state, tool_schemas, span)
 
             if response.tool_calls:
@@ -189,54 +220,60 @@ class Agent:
             answer = response.text or ""
             state.record_message(AGENT_MESSAGE, Message(role="assistant", text=answer))
 
-            if self._gate("on_model_stop", state, answer):
-                # A gate sent the answer back. The model reads the correction as
-                # an ordinary user turn, with no idea a reviewer exists.
+            if self._apply_gate("on_model_stop", state, answer):
                 continue
 
-            return self._finish(span, state, answer)
+            return self._finish_run(span, state, answer)
 
         raise AgentLoopError(f"Agent did not complete within {max_turns} turns")
 
-    def _gate(self, seam: str, state: RunState, *args) -> bool:
-        """Fire one whole-run seam and act on the answer.
+    def _apply_gate(self, seam: str, state: RunState, *args: str) -> bool:
+        """Fire one whole-run seam and act on its decision.
 
-        Continue and Inject are in-band. Stop and Pause leave by exception, so a
-        caller cannot forget to check them. Returns whether something was
-        injected.
+        Args:
+            seam: The seam to fire.
+            state: The current run.
+            *args: Arguments for the seam.
+
+        Returns:
+            True if a message was injected.
+
+        Raises:
+            _Halted: The decision was Stop or Deny.
+            RunPaused: The decision was Pause.
         """
-        decision = self.middleware.consult(seam, state, *args)
+        decision = self.middleware.consult_seam(seam, state, *args)
         if isinstance(decision, (Stop, Deny)):
             raise _Halted(str(decision))
         if isinstance(decision, Pause):
-            # No pending: every gate fires where a model turn is either already
-            # consumed or never started.
             raise RunPaused(state, None, decision)
         if isinstance(decision, Inject):
             state.record_message(
-                USER_MESSAGE, self.llm.user_message(decision.message)
+                USER_MESSAGE, self.llm.build_user_message(decision.message)
             )
             return True
         return False
 
-    def _call_model(self, state: RunState, tool_schemas: list, span) -> ChatResponse:
-        """One model call, with the request rebuilt and the cost recorded."""
-        # Reassembled every call, so a load_skill or a mid-run compaction takes
-        # effect on the very next request rather than after the answer is written.
-        response = self.llm.chat(
+    def _call_model(
+        self,
+        state: RunState,
+        tool_schemas: list[ToolSchema],
+        span: OpenInferenceSpan,
+    ) -> ChatResponse:
+        """Make one model call and record its token cost."""
+        # Rebuilt each call so a loaded skill or new summary applies at once.
+        response = self.llm.send_chat(
             messages=self.context.build_messages(state.event_store),
             system=self.context.build_system_prompt(
                 skills=self.skills.get_menu() if self.skills else None,
                 skill_docs=self.skills.get_active_docs() if self.skills else None,
-                memories=self._about_user(state.task),
+                memories=self._recall_memories(state.task),
             ),
             tools=tool_schemas,
         )
 
         usage = response.usage
-        # One line per call, so attempts and spend are derived from the log rather
-        # than counted. input_tokens separately: it is what ContextBudget acts on.
-        state.append(
+        state.append_event(
             "before_model",
             "model_call",
             tokens=usage.total_tokens if usage else 0,
@@ -244,56 +281,43 @@ class Agent:
             output_tokens=usage.output_tokens if usage else 0,
         )
 
-        # Summed off the log onto the agent span. Auto-instrumentation already
-        # records each call; what it cannot show is what one question cost.
         store, run = state.event_store, state.run_id
-        prompt = store.sum("model_call", "input_tokens", run)
-        completion = store.sum("model_call", "output_tokens", run)
+        prompt = store.sum_field("model_call", "input_tokens", run)
+        completion = store.sum_field("model_call", "output_tokens", run)
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_PROMPT, prompt)
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_COMPLETION, completion)
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_TOTAL, prompt + completion)
         return response
 
-    def _about_user(self, question: str) -> str | None:
-        """The recall block, or None when there is nothing to say.
-
-        Guarded because this runs inside every model call: retrieval is an
-        upgrade to an answer, never a precondition for one.
-        """
+    def _recall_memories(self, question: str) -> str | None:
+        """Return the recall block, or None if there is nothing to add."""
         if not (self.memories and self.user_id):
             return None
+        # A memory failure must not block the answer.
         try:
-            rows = self.memories.search(self.user_id, question, with_directives=True)
+            rows = self.memories.search_memories(
+                self.user_id, question, self.memory_search_limit, with_directives=True
+            )
         except Exception:
             logger.exception("memory unavailable; answering without it")
             return None
         return "\n".join(f"- {row['content']}" for row in rows) or None
 
-    # -- tools ----------------------------------------------------------------
-
     def _run_tools(self, state: RunState, response: ChatResponse) -> None:
         """Consult on a whole batch of tool calls, then run it.
 
-        Every call is consulted before any of it runs: a pause halfway would
-        leave calls with no results, which every provider rejects on the next
-        request. So the batch is all-or-nothing, a resume replays it whole, and
-        _execute is safe to parallelize — no worker can pause a run.
-
-        before_tool cannot use _gate: Deny and Replace answer about one call, not
-        the run, so they are collected rather than raised.
+        Consulting comes first because a pause halfway would leave calls
+        without results, and every provider rejects that.
         """
-        decisions = []
+        decisions: list[Decision] = []
         for call in response.tool_calls:
-            decision = self.middleware.consult("before_tool", state, call)
+            decision = self.middleware.consult_seam("before_tool", state, call)
             if isinstance(decision, Pause):
                 raise RunPaused(state, response, decision)
             if isinstance(decision, Stop):
                 raise _Halted(str(decision))
             decisions.append(decision)
 
-        # The assistant turn carrying the calls goes down first, then one event
-        # per result: a provider pairs them by call_id, and the store preserves
-        # the order they were written in.
         state.record_message(
             AGENT_MESSAGE,
             Message(
@@ -302,12 +326,11 @@ class Agent:
                 tool_calls=response.tool_calls,
             ),
         )
-        outputs = self._execute(state, response.tool_calls, decisions)
+        outputs = self._execute_calls(state, response.tool_calls, decisions)
 
-        # after_tool and the recording both stay on this thread: middleware write
-        # to the ledger, and results land in call order however the batch ran.
+        # Stay on this thread: middleware writes to the log, in call order.
         for call, output in zip(response.tool_calls, outputs):
-            output = self.middleware.transform("after_tool", state, output, call)
+            output = self.middleware.transform_value("after_tool", state, output, call)
             result = ToolResult(call_id=call.id, name=call.name, output=output)
             state.record_message(
                 TOOL_RESULT,
@@ -315,28 +338,27 @@ class Agent:
                 key=call.name,
             )
 
-    def _execute(self, state: RunState, calls: list, decisions: list) -> list[str]:
-        """Run the batch, returning raw outputs one per call, in call order.
+    def _execute_calls(
+        self, state: RunState, calls: list[ToolCall], decisions: list[Decision]
+    ) -> list[str]:
+        """Run a batch and return raw outputs in call order.
 
-        Tools registered parallel_safe share a pool; the rest run here, in order,
-        alongside it. Returning a list rather than recording as it goes is what
-        keeps the transcript identical either way.
+        Parallel-safe tools share a pool. The rest run here in order.
         """
         pooled = {
             i for i, call in enumerate(calls) if self.tools.is_parallel_safe(call.name)
         }
         if len(pooled) < 2:
-            # Nothing to overlap, and one call never repays the thread hop.
-            return [self._run_one(state, c, d) for c, d in zip(calls, decisions)]
+            return [self._run_call(state, c, d) for c, d in zip(calls, decisions)]
 
-        # OTel context is thread-local: captured here, attached inside the worker,
-        # or the pooled tool spans orphan. Same reason SubAgentRegistry does it.
+        # OTel context is thread-local, so attach it in each worker.
         parent_context = otel_context.get_current()
 
         def run_pooled(i: int) -> str:
+            """Run one call on a pool thread under the parent's trace."""
             token = otel_context.attach(parent_context)
             try:
-                return self._run_one(state, calls[i], decisions[i])
+                return self._run_call(state, calls[i], decisions[i])
             finally:
                 otel_context.detach(token)
 
@@ -344,21 +366,16 @@ class Agent:
         with ThreadPoolExecutor(
             max_workers=len(pooled), thread_name_prefix="tool"
         ) as pool:
-            # Submitted before anything runs here, so the pool starts at once.
             futures = {pool.submit(run_pooled, i): i for i in pooled}
             for i, (call, decision) in enumerate(zip(calls, decisions)):
                 if i not in pooled:
-                    outputs[i] = self._run_one(state, call, decision)
+                    outputs[i] = self._run_call(state, call, decision)
             for future, i in futures.items():
                 outputs[i] = future.result()
         return outputs
 
-    def _run_one(self, state: RunState, call, decision) -> str:
-        """Run one tool call, or report why it was refused.
-
-        Returns what the tool said, untransformed: after_tool belongs to the
-        caller, so a middleware never runs on a pool thread.
-        """
+    def _run_call(self, state: RunState, call: ToolCall, decision: Decision) -> str:
+        """Run one tool call, or report why it was refused."""
         with tracer.start_as_current_span(
             call.name, openinference_span_kind="tool"
         ) as span:
@@ -366,8 +383,7 @@ class Agent:
             span.set_input(json.dumps(call.arguments))
 
             if isinstance(decision, Deny):
-                # Fed back as an ordinary tool result so the history stays valid
-                # and the model can pick another route.
+                # Sent as a tool result so the history stays valid.
                 output = f"Refused: {decision.reason}"
             else:
                 arguments = (
@@ -375,22 +391,19 @@ class Agent:
                     if isinstance(decision, Replace)
                     else call.arguments
                 )
-                output = self.tools.dispatch(call.name, arguments, state)
+                output = self.tools.dispatch_call(call.name, arguments, state)
 
             span.set_output(output)
 
         return output
 
-    # -- closing --------------------------------------------------------------
-
-    def _finish(self, span, state: RunState, answer: str) -> str:
-        """Fire on_run_end once, stamp the run, return.
-
-        Distinct from on_model_stop, which also fires on passes where a gate
-        sends the answer back. Any decision here is ignored — nothing is left to
-        redirect.
-        """
-        self.middleware.consult("on_run_end", state, answer)
-        state.append("run", "run_finished", key=state.run_id, tokens=state.total_tokens)
+    def _finish_run(
+        self, span: OpenInferenceSpan, state: RunState, answer: str
+    ) -> str:
+        """Fire on_run_end once, stamp the run and return the answer."""
+        self.middleware.consult_seam("on_run_end", state, answer)
+        state.append_event(
+            "run", "run_finished", key=state.run_id, tokens=state.total_tokens
+        )
         span.set_output(answer)
         return answer

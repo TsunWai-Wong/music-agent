@@ -1,19 +1,21 @@
+"""Drive a web browser for the agent through Playwright."""
+
+from __future__ import annotations
+
 import functools
+from collections.abc import Callable
+from types import TracebackType
+from typing import TYPE_CHECKING
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Browser as PlaywrightBrowser
+from playwright.sync_api import Locator, Page, Playwright, sync_playwright
 
-HEADLESS = False           # watch it work while you debug
+if TYPE_CHECKING:
+    from src.config import Settings
 
-# How long an action waits for its element before giving up. This bounds page
-# and element waits only -- it has nothing to do with how long the model takes
-# to decide on a call, so raising it will not help a slow model.
-ACTION_TIMEOUT_MS = 15000
-
-# Tag every visible interactive element with a number, then report
-# role + accessible name. Claude refers to elements by that number.
-
+# Number each visible interactive element, and report its role and name.
 INDEX_JS = """
-() => {
+(maxName) => {
   document.querySelectorAll('[data-ref]').forEach(e => e.removeAttribute('data-ref'));
 
   const SEL = [
@@ -40,7 +42,7 @@ INDEX_JS = """
       el.placeholder ||
       el.getAttribute('title') ||
       el.alt || ''
-    ).trim().replace(/\\s+/g, ' ').slice(0, 90);
+    ).trim().replace(/\\s+/g, ' ').slice(0, maxName);
 
     let role = el.getAttribute('role') || el.tagName.toLowerCase();
     if (el.tagName === 'INPUT' && el.type) role += ':' + el.type;
@@ -60,58 +62,75 @@ INDEX_JS = """
 """
 
 
-def snapshot_on_error(fn):
-    """Pair any failure from an action with a fresh snapshot.
+def attach_snapshot(fn: Callable[..., str]) -> Callable[..., str]:
+    """Return an action's errors together with a fresh page snapshot.
 
-    ToolRegistry.dispatch reduces an exception to a bare error string, which
-    leaves the model holding refs from a page that has since moved on. A failed
-    click is recoverable only if the error arrives with the page it happened on.
+    Without the snapshot the model keeps refs from a page that has moved on.
+    ToolRegistry reads the tool schema through functools.wraps.
 
-    functools.wraps matters here beyond tidiness: ToolRegistry builds a tool's
-    schema from the handler's signature, docstring and annotations, all of which
-    it copies (and inspect.signature follows __wrapped__ past the *args).
+    Args:
+        fn: The browser action to wrap.
+
+    Returns:
+        The wrapped action.
     """
 
     @functools.wraps(fn)
-    def wrapper(self, *args, **kwargs):
-        # fn is the undecorated function, so self is passed through explicitly.
-        return self._guard(fn, self, *args, **kwargs)
+    def run_action(self: Browser, *args: object, **kwargs: object) -> str:
+        """Run the wrapped action through the guard."""
+        return self._run_guarded(fn, self, *args, **kwargs)
 
-    return wrapper
+    return run_action
 
 
 class Browser:
-    def __init__(self, headless=HEADLESS, viewport=None):
-        self.headless = headless
-        self.viewport = viewport or {"width": 1280, "height": 900}
-        self._pw = None
-        self._browser = None
-        self._page = None
-        # The previous snapshot, so a no-op action can be reported as one.
-        self._last_snapshot = None
+    """One browser page whose actions return text snapshots."""
+
+    def __init__(self, settings: Settings) -> None:
+        """Store settings. The browser starts on first use.
+
+        Args:
+            settings: Application settings.
+        """
+        self.settings = settings
+        self._pw: Playwright | None = None
+        self._browser: PlaywrightBrowser | None = None
+        self._page: Page | None = None
+        self._last_snapshot: str | None = None
 
     @property
-    def page(self):
+    def page(self) -> Page:
         """The Playwright page, launching the browser on first access."""
         if self._page is None:
-            self.start()
+            self.start_browser()
         return self._page
 
-    def start(self):
-        """Launch Playwright and open a page. Idempotent."""
+    def start_browser(self) -> Browser:
+        """Launch Playwright and open a page. Safe to call twice.
+
+        Returns:
+            This browser.
+        """
         if self._page is not None:
             return self
         try:
             self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch(headless=self.headless)
-            self._page = self._browser.new_page(viewport=self.viewport)
+            self._browser = self._pw.chromium.launch(
+                headless=self.settings.browser_headless
+            )
+            self._page = self._browser.new_page(
+                viewport={
+                    "width": self.settings.browser_viewport_width,
+                    "height": self.settings.browser_viewport_height,
+                }
+            )
         except Exception:
-            self.close()   # idempotent; drops a half-built driver
+            self.close_browser()
             raise
         return self
 
-    def close(self):
-        """Close the browser and stop Playwright. Idempotent."""
+    def close_browser(self) -> None:
+        """Close the browser and stop Playwright. Safe to call twice."""
         try:
             if self._browser is not None:
                 self._browser.close()
@@ -119,40 +138,48 @@ class Browser:
             if self._pw is not None:
                 self._pw.stop()
             self._pw = self._browser = self._page = None
-            # Or a restarted browser would compare its first page against the
-            # last page of the previous session.
             self._last_snapshot = None
 
-    def __enter__(self):
-        return self.start()
+    def __enter__(self) -> Browser:
+        """Start the browser for a `with` block."""
+        return self.start_browser()
 
-    def __exit__(self, *exc):
-        self.close()
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool:
+        """Close the browser and let any exception continue."""
+        self.close_browser()
         return False
 
-    def _node(self, ref):
+    def _find_node(self, ref: int) -> Locator:
+        """Find an element by its snapshot ref."""
         return self.page.locator(f'[data-ref="{ref}"]').first
 
-    def _guard(self, fn, *args, **kwargs):
-        """Run an action, returning the error plus a snapshot instead of raising."""
+    def _run_guarded(
+        self, fn: Callable[..., str], *args: object, **kwargs: object
+    ) -> str:
+        """Run an action, returning the error and a snapshot instead of raising."""
         try:
             return fn(*args, **kwargs)
         except Exception as e:
             try:
-                return f"{type(e).__name__}: {e}\n\n{self.snapshot()}"
+                return f"{type(e).__name__}: {e}\n\n{self.take_snapshot()}"
             except Exception:
-                # The page itself is gone — a crash, or a closed browser. Report
-                # the original failure rather than the one from re-reading it.
                 return f"{type(e).__name__}: {e}\n\n(snapshot unavailable)"
 
-    def snapshot(self) -> str:
+    def take_snapshot(self) -> str:
         """Build a text snapshot of the current page for Claude.
 
         Returns:
             str: URL, title, interactive elements, and page text.
         """
         self.page.wait_for_load_state("domcontentloaded")
-        elements = self.page.evaluate(INDEX_JS)
+        elements = self.page.evaluate(
+            INDEX_JS, self.settings.browser_element_name_chars
+        )
 
         lines = []
         for e in elements:
@@ -164,7 +191,8 @@ class Browser:
             lines.append(f'[{e["ref"]}] {e["role"]} "{e["name"]}"{flags}')
 
         text = self.page.evaluate("document.body.innerText || ''").strip()
-        text = "\n".join(l for l in text.splitlines() if l.strip())[:3000]
+        text = "\n".join(l for l in text.splitlines() if l.strip())
+        text = text[: self.settings.browser_page_text_chars]
 
         snap = (
             f"URL: {self.page.url}\n"
@@ -173,9 +201,7 @@ class Browser:
             f"Page text:\n{text}"
         )
 
-        # A click that lands on the page it started from returns bytes identical
-        # to the previous snapshot, which reads to the model as "it hasn't
-        # happened yet" and invites the same call again. Say so instead.
+        # Say so when nothing changed, or the model repeats the same call.
         if snap == self._last_snapshot:
             decorated = (
                 "(No change from the previous snapshot — that action had no "
@@ -184,14 +210,12 @@ class Browser:
         else:
             decorated = snap
 
-        # The bare snapshot is what gets stored, never the decorated one, or the
-        # third identical call would compare against a prefixed string, miss,
-        # and drop the warning at exactly the point the loop is established.
+        # Store the bare text so a third identical call still matches.
         self._last_snapshot = snap
         return decorated
 
-    @snapshot_on_error
-    def navigate(self, url: str):
+    @attach_snapshot
+    def open_url(self, url: str) -> str:
         """Navigate to a URL and return the resulting page snapshot.
 
         Args:
@@ -201,11 +225,10 @@ class Browser:
             str: Snapshot of the current page state.
         """
         self.page.goto(url, wait_until="domcontentloaded")
-        return self.snapshot()
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def click(self, ref: int):
+    @attach_snapshot
+    def click_element(self, ref: int) -> str:
         """Click a referenced page element and return a snapshot.
 
         Args:
@@ -214,13 +237,12 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        self._node(ref).click(timeout=ACTION_TIMEOUT_MS)
-        self.page.wait_for_timeout(500)
-        return self.snapshot()
+        self._find_node(ref).click(timeout=self.settings.browser_action_timeout_ms)
+        self.page.wait_for_timeout(self.settings.browser_action_wait_ms)
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def fill(self, ref: int, text: str, submit: bool = False):
+    @attach_snapshot
+    def fill_input(self, ref: int, text: str, submit: bool = False) -> str:
         """Fill a referenced input and optionally submit it.
 
         Args:
@@ -231,16 +253,15 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        node = self._node(ref)
-        node.fill(text, timeout=ACTION_TIMEOUT_MS)
+        node = self._find_node(ref)
+        node.fill(text, timeout=self.settings.browser_action_timeout_ms)
         if submit:
             node.press("Enter")
-        self.page.wait_for_timeout(500)
-        return self.snapshot()
+        self.page.wait_for_timeout(self.settings.browser_action_wait_ms)
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def select(self, ref: int, value: str):
+    @attach_snapshot
+    def select_option(self, ref: int, value: str) -> str:
         """Select an option from a referenced element.
 
         Args:
@@ -250,12 +271,13 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        self._node(ref).select_option(value, timeout=ACTION_TIMEOUT_MS)
-        return self.snapshot()
+        self._find_node(ref).select_option(
+            value, timeout=self.settings.browser_action_timeout_ms
+        )
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def press(self, key: str):
+    @attach_snapshot
+    def press_key(self, key: str) -> str:
         """Press a keyboard key and return the page snapshot.
 
         Args:
@@ -265,12 +287,11 @@ class Browser:
             str: Snapshot of the updated page state.
         """
         self.page.keyboard.press(key)
-        self.page.wait_for_timeout(300)
-        return self.snapshot()
+        self.page.wait_for_timeout(self.settings.browser_input_wait_ms)
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def scroll(self, direction: str = "down"):
+    @attach_snapshot
+    def scroll_page(self, direction: str = "down") -> str:
         """Scroll the page in the specified direction.
 
         Args:
@@ -279,18 +300,17 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        delta = 600 if direction == "down" else -600
-        self.page.mouse.wheel(0, delta)
-        self.page.wait_for_timeout(300)
-        return self.snapshot()
+        pixels = self.settings.browser_scroll_pixels
+        self.page.mouse.wheel(0, pixels if direction == "down" else -pixels)
+        self.page.wait_for_timeout(self.settings.browser_input_wait_ms)
+        return self.take_snapshot()
 
-
-    @snapshot_on_error
-    def back(self):
+    @attach_snapshot
+    def go_back(self) -> str:
         """Navigate back to the previous page and return its snapshot.
 
         Returns:
             str: Snapshot of the previous page state.
         """
         self.page.go_back(wait_until="domcontentloaded")
-        return self.snapshot()
+        return self.take_snapshot()

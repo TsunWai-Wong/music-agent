@@ -1,4 +1,6 @@
 .env
-AGENTS.md
 PLAN.md
 *pyc
+.venv
+__pycache__/
+.cache/
