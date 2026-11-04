@@ -42,8 +42,9 @@ from pydantic import (
     model_validator,
 )
 
-from pop_can.agent.providers.errors import ErrorClass, classify_error
-from pop_can.config import DeciderApi, NonBlankStr, Settings
+from src.config import DeciderApi, NonBlankStr, Settings
+
+from .providers.errors import ErrorClass, classify_error
 
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 

@@ -8,9 +8,8 @@ from typing import cast
 from dotenv import load_dotenv
 from pydantic import BaseModel
 
-from pop_can.monitoring import get_tracer
-
 from .models import ModelGateway, StructuredResponse
+from .monitoring import get_tracer
 from .providers import (
     Attachment,
     ChatResponse,

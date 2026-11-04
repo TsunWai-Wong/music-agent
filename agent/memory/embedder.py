@@ -16,7 +16,8 @@ import logging
 from pathlib import Path
 
 import numpy as np
-from monitoring import get_tracer
+
+from ..monitoring import get_tracer
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)

@@ -21,11 +21,10 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from agent.event_store import USER_MESSAGE, RunState
-from agent.middleware import CONTINUE, Decision, Middleware
-from agent.prompts import Prompt
-from monitoring import get_tracer
-
+from ..event_store import USER_MESSAGE, RunState
+from ..middleware import CONTINUE, Decision, Middleware
+from ..monitoring import get_tracer
+from ..prompts import Prompt
 from .memory_store import DEFAULT_NEIGHBOURS, NEIGHBOUR_THRESHOLD, UserMemoryStore
 from .types import INFERRED, MemoryContent, MemoryContents, MemoryOperation
 

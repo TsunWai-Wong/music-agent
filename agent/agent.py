@@ -1,15 +1,17 @@
+from __future__ import annotations
+
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from monitoring import get_tracer
 from openinference.semconv.trace import SpanAttributes
 from opentelemetry import context as otel_context
 
 from .context_assembler import ContextAssembler
 from .event_store import AGENT_MESSAGE, TOOL_RESULT, USER_MESSAGE, RunState
 from .llm_service import LLMService
+from .monitoring import get_tracer
 from .middleware import (
     Deny,
     HumanDecision,
@@ -26,8 +28,7 @@ from .tool_registry import ToolRegistry
 if TYPE_CHECKING:
     # Type-only: memory/ imports agent/ at runtime, so a real import here would
     # be a cycle. The .search() call below is duck-typed.
-    from pop_can.agent.memory.memory_store import UserMemoryStore
-
+    from .memory.memory_store import UserMemoryStore
     from .session import Session
 
 logger = logging.getLogger(__name__)

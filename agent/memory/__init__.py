@@ -43,7 +43,7 @@ def build_memory(llm=None, user_id: str = DEFAULT_USER_ID):
     A missing embedder is not an error: `load_embedder()` returns None when the
     model files are absent and retrieval falls back to keyword matching.
     """
-    from agent.llm_service import LLMService
+    from ..llm_service import LLMService
 
     llm = llm or LLMService()
     store = UserMemoryStore(embedder=load_embedder())

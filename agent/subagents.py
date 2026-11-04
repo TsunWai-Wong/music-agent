@@ -23,11 +23,11 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from monitoring import get_tracer
 from opentelemetry import context as otel_context
 from pydantic import BaseModel, ConfigDict, Field
 
 from .event_store import RunState
+from .monitoring import get_tracer
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle: Agent imports middleware
     from .agent import Agent

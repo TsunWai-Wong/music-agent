@@ -24,9 +24,8 @@ import logging
 from collections.abc import Iterable
 from pathlib import Path
 
-from db.database import Database
-from monitoring import get_tracer
-
+from ..monitoring import get_tracer
+from .database import Database
 from .embedder import DOCUMENT_PROMPT, MODEL_NAME, QUERY_PROMPT, Embedder, to_pgvector
 from .types import (
     INJECTED_TYPES,

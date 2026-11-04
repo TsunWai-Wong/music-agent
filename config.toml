@@ -1,0 +1,98 @@
+# Application tuning. Keys match the Settings fields in src/config.py.
+# Secrets and per-machine values go in .env.
+
+# Agent loop
+agent_max_turns = 10
+
+# Context
+context_keep_last_turns = 3
+context_compress_threshold = 0.7
+context_skills_max_chars = 2000
+context_skill_docs_max_chars = 16000
+context_memories_max_chars = 1500
+context_pins_max_chars = 1000
+
+# LLM calls
+llm_max_attempts = 2
+llm_timeout_seconds = 60.0
+llm_token_budget = 60000
+llm_backoff_seconds = 2.0
+llm_unavailable_rest_seconds = 60.0
+llm_exhausted_rest_seconds = 15.0
+
+# Skills
+skills_dir = "skills"
+skill_doc_max_chars = 4000
+
+# Guardrails
+tool_output_max_chars = 50000
+attempt_budget_max = 24
+attempt_budget_min = 0
+review_agent_name = "reviewer"
+review_max_rounds = 3
+review_fail_open = true
+
+# Sub-agents
+subagent_max_turns = 8
+subagent_max_depth = 1
+subagent_max_workers = 4
+subagent_join_timeout_seconds = 5.0
+
+# Browser
+browser_headless = false
+browser_viewport_width = 1280
+browser_viewport_height = 900
+browser_action_timeout_ms = 15000
+browser_action_wait_ms = 500
+browser_input_wait_ms = 300
+browser_scroll_pixels = 600
+browser_page_text_chars = 3000
+browser_element_name_chars = 90
+
+# Docker sandbox
+sandbox_image = "agent-sandbox:latest"
+sandbox_user = "1000:1000"
+sandbox_timeout_seconds = 30
+sandbox_memory_limit = "512m"
+sandbox_cpus = "1.0"
+sandbox_pids_limit = 100
+sandbox_tmpfs_size = "100m"
+sandbox_network = false
+sandbox_stdout_chars = 10000
+sandbox_stderr_chars = 5000
+
+# Memory
+memory_enabled = true
+memory_default_user_id = "local-user"
+memory_search_limit = 8
+memory_neighbour_limit = 5
+memory_neighbour_threshold = 0.55
+memory_max_candidates = 6
+memory_flush_every_turns = 6
+memory_max_age_seconds = 900.0
+memory_max_events_per_flush = 24
+memory_max_text_chars = 2000
+memory_injected_types = ["directive"]
+memory_min_inject_confidence = 2
+memory_inferred_ttl_days = 30
+embedding_max_tokens = 2048
+
+# Evaluator
+evaluator_timeout_seconds = 30.0
+evaluator_max_attempts = 3
+evaluator_backoff_seconds = 2.0
+
+# Tracing
+tracing_project_name = "agent-in-sandbox"
+
+# Local model server
+server_max_tokens = 1024
+server_chat_temp = 1.0
+server_chat_top_p = 0.95
+server_chat_top_k = 64
+server_structured_temp = 0.0
+server_tool_probes = ["tool_call", "```tool", "call:", '"name"']
+
+# Memory types not listed here never expire.
+[memory_ttl_days]
+current = 90
