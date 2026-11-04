@@ -1,0 +1,24 @@
+[project]
+name = "music-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "arize-phoenix-otel>=0.17.2",
+    "fastapi>=0.162.0",
+    "google-genai>=2.34.0",
+    "mlx-vlm>=0.6.15,<0.7 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
+    "numpy>=2.5.4",
+    "onnxruntime>=1.31.1",
+    "openai>=3.45.0",
+    "openinference-instrumentation>=0.1.75",
+    "openinference-instrumentation-openai>=0.1.69",
+    "openinference-semantic-conventions>=0.1.43",
+    "opentelemetry-api>=1.45.2",
+    "playwright>=1.64.1",
+    "psycopg[binary]>=3.3.8",
+    "pydantic>=2.14.2",
+    "pydantic-settings>=2.16.2",
+    "requests>=2.34.2",
+    "tokenizers>=0.23.3",
+    "uvicorn>=0.54.0",
+]
