@@ -41,9 +41,9 @@ class SkillRegistry:
         self._catalog: dict[str, Skill] = {} if catalog is None else catalog
         self._active: dict[str, Skill] = {}
         if catalog is None:
-            self._scan()
+            self._scan_skills()
 
-    def fork(self) -> SkillRegistry:
+    def fork_registry(self) -> SkillRegistry:
         """A registry over the same catalog, with nothing loaded.
 
         What cannot be shared between concurrent sessions is _active: the
@@ -58,7 +58,7 @@ class SkillRegistry:
         """
         return SkillRegistry(self.skills_dir, catalog=self._catalog) # use the same _catalog, but has a new _active
 
-    def _scan(self):
+    def _scan_skills(self):
         """Scan the skills directory and build the catalog."""
         if not self.skills_dir.is_dir():
             # An absent directory means no skills yet, not a broken install:
@@ -121,7 +121,7 @@ class SkillRegistry:
         compaction because it was never subject to it.
         """
         return "\n\n".join(
-            f"## {name}\n{self._cap(name, skill.doc)}"
+            f"## {name}\n{self._cap_doc(name, skill.doc)}"
             for name, skill in self._active.items()
         )
 
@@ -158,7 +158,7 @@ class SkillRegistry:
         return f"Unloaded skill '{name}'."
 
     @staticmethod
-    def _cap(name: str, doc: str) -> str:
+    def _cap_doc(name: str, doc: str) -> str:
         """Trim one skill doc, loudly.
 
         This block is immune to compaction, so an oversized skill raises the

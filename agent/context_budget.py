@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 
-from .context_assembler import split_at_turn_boundary
+from .context_assembler import split_at_turn
 from .event_store import HISTORY_SUMMARIZED, RunState
 from .middleware import CONTINUE, Decision, Middleware
 from .prompts import Prompt
@@ -63,16 +63,16 @@ class ContextBudget(Middleware):
     def before_model(self, state: RunState) -> Decision:
         # What the last call read. Lags by one — nothing knows a request's size
         # before making it — so the per-tool output cap bounds the overshoot.
-        call = state.last("model_call")
+        call = state.get_last_event("model_call")
         used = int(call.data.get("input_tokens", 0)) if call else 0
         budget = self.token_budget or self.llm.token_budget
         if used < budget * self.compress_threshold:
             return CONTINUE
 
-        history = state.session_history()
-        older, _ = split_at_turn_boundary(history, self.keep_last_turns)
+        history = state.list_session_history()
+        older, _ = split_at_turn(history, self.keep_last_turns)
 
-        # history_events() returns the last summary followed by only what it did
+        # list_history() returns the last summary followed by only what it did
         # not cover, so anything in `older` beyond that summary is unsummarized
         # by definition. Nothing beyond it means one turn is over budget on its
         # own, which summarizing cannot fix.
@@ -80,13 +80,13 @@ class ContextBudget(Middleware):
         if not unsummarized:
             return CONTINUE
 
-        summary = self._summarize(older)
+        summary = self._summarize_events(older)
         if summary is None:
             # A long history costs tokens; a lost one costs the conversation.
             # Nothing was appended, so the next call simply tries again.
             return CONTINUE
 
-        state.append(
+        state.append_event(
             "before_model",
             HISTORY_SUMMARIZED,
             text=summary,
@@ -95,7 +95,7 @@ class ContextBudget(Middleware):
         logger.info("Compacted at %d tokens: summarized %d events", used, len(older))
         return CONTINUE
 
-    def _summarize(self, events) -> str | None:
+    def _summarize_events(self, events) -> str | None:
         """One cheap call over the text of the older turns.
 
         Reads `text`, never `payload`: the summarizer wants what was said, not
@@ -105,9 +105,9 @@ class ContextBudget(Middleware):
         if not transcript:
             return None
         try:
-            response = self.llm.chat(
-                messages=[self.llm.user_message(transcript)],
-                system=Prompt.get_summary_instruction(),
+            response = self.llm.send_chat(
+                messages=[self.llm.build_user_message(transcript)],
+                system=Prompt.get_summary_prompt(),
                 model=self.summary_model,
             )
         except Exception:

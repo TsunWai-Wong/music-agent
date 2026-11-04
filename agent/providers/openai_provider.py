@@ -41,7 +41,7 @@ BASE_URL = "http://127.0.0.1:8080/v1"
 FILENAME_KEY = "x_filename"
 
 # Which suffixes count as which kind of attachment. This table and the dispatch
-# in _file_part() are the whole extension point: Gemma 4 has an audio tower and
+# in _build_file_part() are the whole extension point: Gemma 4 has an audio tower and
 # mlx_vlm.server reports video support, so adding either means adding a suffix
 # set here plus one builder below -- and no signature between Agent.ask and
 # here changes, which is the reason files= is one list rather than a keyword
@@ -95,7 +95,7 @@ class OpenAIProvider:
         )
         self.default_model = model or DEFAULT_MODEL
 
-    def chat(
+    def send_chat(
         self,
         messages: list[Message],
         system: str | None = None,
@@ -107,7 +107,7 @@ class OpenAIProvider:
         # it is prepended to the translated copy here. Keeping it out of the
         # stored history is what lets Gemini, which passes it as config
         # instead, share one loop.
-        payload = self._to_wire(messages)
+        payload = self._build_messages(messages)
         if system is not None:
             payload.insert(0, {"role": "system", "content": system})
 
@@ -116,7 +116,7 @@ class OpenAIProvider:
             "messages": payload,
         }
         if tools is not None:
-            kwargs["tools"] = [self._to_function_tool(tool) for tool in tools]
+            kwargs["tools"] = [self._build_function_tool(tool) for tool in tools]
 
         if text_format is not None:
             # parse() sends the model as a json_schema response_format and
@@ -129,18 +129,18 @@ class OpenAIProvider:
         else:
             response = self.client.chat.completions.create(**kwargs)
 
-        return self._to_chat_response(response)
+        return self._parse_response(response)
 
-    def _to_wire(self, messages: list[Message]) -> list[dict]:
+    def _build_messages(self, messages: list[Message]) -> list[dict]:
         """Translate neutral Messages into Chat Completions items.
 
         The one direction that matters. Nothing above this file holds a dict in
         this shape any more, so a stored session can be replayed here or against
         any other adapter without being rewritten.
         """
-        return [self._one(message) for message in messages]
+        return [self._build_message(message) for message in messages]
 
-    def _one(self, message: Message) -> dict:
+    def _build_message(self, message: Message) -> dict:
         if message.role == "tool":
             result = message.tool_result
             return {
@@ -176,21 +176,21 @@ class OpenAIProvider:
             "role": "user",
             "content": [
                 {"type": "text", "text": message.text},
-                *(self._file_part(a.ref) for a in message.attachments),
+                *(self._build_file_part(a.ref) for a in message.attachments),
             ],
         }
 
     @classmethod
-    def _file_part(cls, file: str) -> dict:
+    def _build_file_part(cls, file: str) -> dict:
         """Build one content part for an attachment, chosen by its suffix.
 
         Images only for now. Audio and video are what this dispatch exists to
         grow into: the model and mlx_vlm.server both handle them, so what is
         missing is a builder here, not a capability underneath.
         """
-        suffix = cls._suffix_of(file)
+        suffix = cls._get_suffix(file)
         if suffix in IMAGE_SUFFIXES:
-            return cls._image_part(file)
+            return cls._build_image_part(file)
 
         raise UnsupportedFile(
             f"{file!r}: {suffix or 'no suffix'} is not a supported attachment. "
@@ -199,7 +199,7 @@ class OpenAIProvider:
         )
 
     @staticmethod
-    def _suffix_of(file: str) -> str:
+    def _get_suffix(file: str) -> str:
         """Lowercased suffix of a path or URL.
 
         Parsed through urlparse so a query string does not end up inside the
@@ -209,7 +209,7 @@ class OpenAIProvider:
         return Path(name).suffix.lower()
 
     @staticmethod
-    def _image_part(image: str) -> dict:
+    def _build_image_part(image: str) -> dict:
         """Build one image part from a local path, an http(s) URL, or a data URI.
 
         Local files are inlined as base64 rather than passed along as paths.
@@ -234,7 +234,7 @@ class OpenAIProvider:
         }
 
     @staticmethod
-    def _to_function_tool(schema: ToolSchema) -> dict:
+    def _build_function_tool(schema: ToolSchema) -> dict:
         """Wrap a neutral schema in the Chat Completions function envelope.
 
         Chat Completions nests the declaration under "function"; the Responses
@@ -249,7 +249,7 @@ class OpenAIProvider:
         }
 
     @staticmethod
-    def _to_chat_response(response: Any) -> ChatResponse:
+    def _parse_response(response: Any) -> ChatResponse:
         """Flatten one Chat Completions choice into a ChatResponse."""
         message = response.choices[0].message
 

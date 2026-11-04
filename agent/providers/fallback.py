@@ -86,7 +86,7 @@ class ModelChoice(BaseModel):
     def model_post_init(self, context) -> None:
         # Reject an unknown provider now, while the traceback still points at
         # the configuration, rather than on the call that needed the fallback.
-        registry.get(self.provider)
+        registry.get_provider(self.provider)
 
     @property
     def key(self) -> tuple[str, str | None]:
@@ -138,7 +138,7 @@ class CooldownRecord:
     def __init__(self) -> None:
         self.until = {}
 
-    def rest(self, choice: ModelChoice, seconds: float) -> None:
+    def rest_model(self, choice: ModelChoice, seconds: float) -> None:
         self.until[choice.key] = time.monotonic() + seconds
 
     def get_ready_models(self, chain: list[ModelChoice]) -> list[ModelChoice]:

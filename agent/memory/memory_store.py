@@ -26,14 +26,14 @@ from pathlib import Path
 
 from ..monitoring import get_tracer
 from .database import Database
-from .embedder import DOCUMENT_PROMPT, MODEL_NAME, QUERY_PROMPT, Embedder, to_pgvector
+from .embedder import DOCUMENT_PROMPT, MODEL_NAME, QUERY_PROMPT, Embedder, format_pgvector
 from .types import (
     INJECTED_TYPES,
     MIN_INJECT_CONFIDENCE,
     MemoryContent,
     MemoryType,
     Operation,
-    expires_at,
+    compute_expiry,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,17 +131,17 @@ class UserMemoryStore:
 
     # -- writes --------------------------------------------------------------
 
-    def add(self, user_id: str, data: dict) -> dict:
+    def add_memory(self, user_id: str, data: dict) -> dict:
         """Record a new memory. Validates `data` as a MemoryContent first."""
         draft = MemoryContent.model_validate(data)
-        return self._insert(
+        return self._insert_draft(
             user_id,
             Operation.ADD,
             draft,
             source_run_id=data.get("source_run_id", ""),
         )
 
-    def update(self, user_id: str, memory_id: int, data: dict) -> dict:
+    def update_memory(self, user_id: str, memory_id: int, data: dict) -> dict:
         """Supersede a memory with a revised version of it.
 
         The original row is untouched, which is what makes a wrong update
@@ -150,7 +150,7 @@ class UserMemoryStore:
         Raises KeyError if the target is not an active memory of this user, so a
         stale or borrowed id fails rather than writing an orphan.
         """
-        target = self.get(user_id, memory_id)
+        target = self.get_memory(user_id, memory_id)
         if target is None:
             raise KeyError(f"no active memory {memory_id} for this user")
 
@@ -160,7 +160,7 @@ class UserMemoryStore:
 
         merged = {field: target[field] for field in PATCHABLE}
         merged.update(data)
-        return self._insert(
+        return self._insert_draft(
             user_id,
             Operation.UPDATE,
             MemoryContent.model_validate(merged),
@@ -168,20 +168,20 @@ class UserMemoryStore:
             source_run_id=target.get("source_run_id", ""),
         )
 
-    def delete(self, user_id: str, memory_id: int, source_run_id: str = "") -> dict:
+    def delete_memory(self, user_id: str, memory_id: int, source_run_id: str = "") -> dict:
         """Retire a memory that is no longer true and has no replacement.
 
         A tombstone, not a DELETE: the row it points at drops out of the active
         view while both stay on the log. "I don't work with Alice anymore" is
         frequently worth keeping as history.
         """
-        target = self.get(user_id, memory_id)
+        target = self.get_memory(user_id, memory_id)
         if target is None:
             raise KeyError(f"no active memory {memory_id} for this user")
 
         # A tombstone has no content of its own, but the CHECK constraints still
         # want a type and a confidence, and the target's are the honest ones.
-        return self._row(
+        return self._insert_row(
             user_id=user_id,
             op=Operation.INVALIDATE.value,
             memory_type=target["memory_type"],
@@ -191,7 +191,7 @@ class UserMemoryStore:
             source_run_id=source_run_id,
         )
 
-    def _insert(
+    def _insert_draft(
         self,
         user_id: str,
         op: Operation,
@@ -199,8 +199,8 @@ class UserMemoryStore:
         supersedes_id: int | None = None,
         source_run_id: str = "",
     ) -> dict:
-        vector = self._embed(draft.content, DOCUMENT_PROMPT)
-        return self._row(
+        vector = self._embed_text(draft.content, DOCUMENT_PROMPT)
+        return self._insert_row(
             user_id=user_id,
             op=op.value,
             memory_type=draft.memory_type.value,
@@ -211,16 +211,16 @@ class UserMemoryStore:
             embedding=vector,
             embedding_model=MODEL_NAME if vector else "",
             # Derived here and nowhere else. Never a caller's to pass.
-            expires_at=expires_at(draft.memory_type, draft.confidence),
+            expires_at=compute_expiry(draft.memory_type, draft.confidence),
         )
 
-    def _row(self, **params) -> dict:
+    def _insert_row(self, **params) -> dict:
         """The only INSERT. Every write in this class is one of these.
 
         Defaults cover the columns a tombstone leaves empty, so the caller
         names only what it actually decides.
         """
-        return self._one(
+        return self._fetch_one(
             INSERT_SQL,
             {
                 "supersedes_id": None,
@@ -234,11 +234,11 @@ class UserMemoryStore:
 
     # -- reads ---------------------------------------------------------------
 
-    def get(self, user_id: str, memory_id: int) -> dict | None:
+    def get_memory(self, user_id: str, memory_id: int) -> dict | None:
         """One active memory by id, or None. Scoped to the user, always."""
-        return self._one(GET_SQL, {"user_id": user_id, "id": memory_id})
+        return self._fetch_one(GET_SQL, {"user_id": user_id, "id": memory_id})
 
-    def active(
+    def list_active(
         self,
         user_id: str,
         types: Iterable[MemoryType] | None = None,
@@ -249,7 +249,7 @@ class UserMemoryStore:
         What the always-injected directive block is built from, so it returns
         whole rows in a stable order rather than a ranking.
         """
-        return self._all(
+        return self._fetch_all(
             ACTIVE_SQL,
             {
                 "user_id": user_id,
@@ -258,7 +258,7 @@ class UserMemoryStore:
             },
         )
 
-    def search(
+    def search_memories(
         self,
         user_id: str,
         query: str,
@@ -289,12 +289,12 @@ class UserMemoryStore:
             span.set_input(query)
             span.set_attribute("retriever.num_results", limit)
 
-            rows = self._vector_search(user_id, query, limit) if query else []
+            rows = self._search_vectors(user_id, query, limit) if query else []
             if threshold:
                 rows = [r for r in rows if r.get("score", 0) >= threshold]
 
             if with_directives:
-                standing = self.active(
+                standing = self.list_active(
                     user_id,
                     types=INJECTED_TYPES,
                     min_confidence=MIN_INJECT_CONFIDENCE,
@@ -313,12 +313,12 @@ class UserMemoryStore:
 
     # -- retrieval mechanics -------------------------------------------------
 
-    def _vector_search(self, user_id: str, query: str, limit: int) -> list[dict]:
+    def _search_vectors(self, user_id: str, query: str, limit: int) -> list[dict]:
         """Nearest neighbours, or nothing when there is no embedder to ask."""
-        vector = self._embed(query, QUERY_PROMPT)
+        vector = self._embed_text(query, QUERY_PROMPT)
         if vector is None:
             return []
-        return self._all(
+        return self._fetch_all(
             VECTOR_SQL,
             {
                 "user_id": user_id,
@@ -336,19 +336,19 @@ class UserMemoryStore:
     # because db closes the connection on exit and a lazy cursor handed outside
     # it reads from a closed one.
 
-    def _one(self, sql: str, params: dict) -> dict | None:
+    def _fetch_one(self, sql: str, params: dict) -> dict | None:
         with self.db as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)
                 return cur.fetchone()
 
-    def _all(self, sql: str, params: dict) -> list[dict]:
+    def _fetch_all(self, sql: str, params: dict) -> list[dict]:
         with self.db as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)
                 return cur.fetchall()
 
-    def _embed(self, text: str, prompt: str) -> str | None:
+    def _embed_text(self, text: str, prompt: str) -> str | None:
         """Embed one string, or return None if that is not possible right now.
 
         Never raises. A model that fails to load, or an ONNX session that dies
@@ -361,7 +361,7 @@ class UserMemoryStore:
         if self.embedder is None:
             return None
         try:
-            return to_pgvector(self.embedder.encode(text, prompt))
+            return format_pgvector(self.embedder.encode_text(text, prompt))
         except Exception:
             logger.exception("Embedding failed; storing without a vector.")
             return None

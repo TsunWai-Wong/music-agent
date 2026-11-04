@@ -122,7 +122,7 @@ class ContextAssembler:
         The store keeps the full copy; this returns the shortened view. Two
         things shorten it, and neither costs anything:
 
-          the summary watermark   history_events() already drops the turns a
+          the summary watermark   list_history() already drops the turns a
                                   summary covers, so they never reach here
           eviction                older turns keep the question and the answer
                                   text, and lose their tool traffic
@@ -130,21 +130,21 @@ class ContextAssembler:
         Rebuilt per call rather than cached because that is what lets a
         summarization appended mid-run take effect on the very next request.
         """
-        events = store.history_events()
-        older, recent = split_at_turn_boundary(events, keep_last_turns)
+        events = store.list_history()
+        older, recent = split_at_turn(events, keep_last_turns)
         # Dropping the results and the calls that asked for them as a set is the
         # point: a tool message whose call is gone — or a call whose result is —
         # is rejected on the next request. Only evicted turns are stripped;
         # doing it to recent ones would break tool calling outright.
         evicted = [
-            self._to_message(e).model_copy(update={"tool_calls": []})
+            self._build_message(e).model_copy(update={"tool_calls": []})
             for e in older
             if e.kind != TOOL_RESULT
         ]
-        return [*evicted, *(self._to_message(e) for e in recent)]
+        return [*evicted, *(self._build_message(e) for e in recent)]
 
     @staticmethod
-    def _to_message(event: Event) -> Message:
+    def _build_message(event: Event) -> Message:
         """One event back into the message it recorded.
 
         A summary is injected as a user turn: it lands in whatever shape the
@@ -159,7 +159,7 @@ class ContextAssembler:
         return Message.model_validate(event.payload)
 
 
-def split_at_turn_boundary(
+def split_at_turn(
     events: list[Event], keep_last_turns: int
 ) -> tuple[list[Event], list[Event]]:
     """Split history into (older, recent) on the last N user turns.

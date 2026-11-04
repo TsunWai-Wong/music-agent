@@ -41,7 +41,7 @@ class ParametersSchema(BaseModel):
     required: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _required_must_be_defined(self):
+    def check_required(self):
         unknown = set(self.required) - set(self.properties)
         if unknown:
             raise ValueError(
@@ -153,7 +153,7 @@ class ToolRegistry:
             },
         }
 
-    def register(
+    def register_tool(
         self,
         name: str,
         handler: Callable,
@@ -201,7 +201,7 @@ class ToolRegistry:
         """Return neutral schemas for the provider to convert."""
         return [tool.tool_schema for tool in self.tools.values()]
 
-    def dispatch(self, name: str, arguments: dict, state=None) -> str:
+    def dispatch_call(self, name: str, arguments: dict, state=None) -> str:
         """Execute a tool call and return the result as a string.
 
         Only genuine failures come back as "Error:" here. A call refused by

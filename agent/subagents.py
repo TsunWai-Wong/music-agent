@@ -1,6 +1,6 @@
 """Sub-agents: fresh context, own tools and skills, own middleware stack.
 
-A sub-agent is a capability. It takes a SubTask, does a job, returns a
+A sub-agent is a capability. It takes a SubTask, does a run_job, returns a
 SubResult. It has no opinion about whether anyone waits for it — that is the
 caller's business, which is why the same reviewer is blocking at one seam and
 the same memory writer is fire-and-forget at another.
@@ -48,7 +48,7 @@ class Mode(str, Enum):
     """When the caller cashes the ticket.
 
     One mechanism, three policies — the spawn is identical, only the moment you
-    call .result() differs.
+    call .get_result() differs.
     """
 
     BLOCKING = "blocking"  # immediately: reviewer before the final answer
@@ -72,7 +72,7 @@ class SubTask(BaseModel):
     success_criteria: str = ""
     returns: str = ""
 
-    def render(self) -> str:
+    def render_brief(self) -> str:
         blocks = [self.task]
         if self.context:
             blocks.append(f"[Context]\n{self.context}")
@@ -128,10 +128,10 @@ class Handle:
     seq: int
     _future: Future
 
-    def done(self) -> bool:
+    def is_done(self) -> bool:
         return self._future.done()
 
-    def result(self, timeout: float | None = None) -> SubResult:
+    def get_result(self, timeout: float | None = None) -> SubResult:
         return self._future.result(timeout=timeout)
 
 
@@ -149,25 +149,25 @@ class SubAgentRegistry:
         )
         self._background: list[Handle] = []
 
-    def register(self, spec: SubAgentSpec) -> SubAgentRegistry:
+    def register_agent(self, spec: SubAgentSpec) -> SubAgentRegistry:
         self._specs[spec.name] = spec
         return self
 
-    def unregister(self, name: str) -> None:
+    def unregister_agent(self, name: str) -> None:
         self._specs.pop(name, None)
 
-    def get(self, name: str) -> SubAgentSpec:
+    def get_spec(self, name: str) -> SubAgentSpec:
         if name not in self._specs:
             raise KeyError(f"unknown sub-agent {name!r}; have {sorted(self._specs)}")
         return self._specs[name]
 
-    def describe(self) -> str:
+    def describe_agents(self) -> str:
         return "\n".join(
             f"{s.name} [{s.default_mode.value}] turns={s.max_turns} depth<={s.max_depth}"
             for s in self._specs.values()
         ) or "(no sub-agents registered)"
 
-    def spawn(
+    def spawn_agent(
         self,
         name: str,
         task: SubTask,
@@ -180,7 +180,7 @@ class SubAgentRegistry:
         waited for at one seam and thrown away at another, and that is the whole
         reason timing is not baked into the sub-agent itself.
         """
-        spec = self.get(name)
+        spec = self.get_spec(name)
         mode = mode or spec.default_mode
 
         if state.depth >= spec.max_depth:
@@ -190,30 +190,30 @@ class SubAgentRegistry:
 
         # Stamped before it runs, so a crash mid-flight still leaves a record of
         # what was attempted. Async work is invisible otherwise.
-        dispatched = state.append(
+        dispatched = state.append_event(
             "spawn", "subagent_dispatched", key=name, mode=mode.value
         )
-        child = state.child(task.task)
+        child = state.create_child(task.task)
 
         # Captured here and attached inside the worker: OpenTelemetry context is
         # thread-local, so without this a pooled sub-agent's spans would show up
         # as orphan traces instead of under the run that paid for them.
         parent_context = otel_context.get_current()
 
-        def job() -> SubResult:
+        def run_job() -> SubResult:
             token = otel_context.attach(parent_context)
             try:
                 with tracer.start_as_current_span(
                     f"subagent.{name}", openinference_span_kind="agent"
                 ) as span:
-                    span.set_input(task.render())
+                    span.set_input(task.render_brief())
                     try:
                         agent = spec.build()
                         text = agent.run_loop(
-                            task.render(), state=child, max_turns=spec.max_turns
+                            task.render_brief(), state=child, max_turns=spec.max_turns
                         )
                         span.set_output(text or "")
-                        state.append(
+                        state.append_event(
                             "spawn",
                             "subagent_returned",
                             key=name,
@@ -235,7 +235,7 @@ class SubAgentRegistry:
                         # Fire-and-forget work fails where nobody is listening,
                         # so the ledger is the only place it can surface.
                         logger.exception("sub-agent %s failed", name)
-                        state.append(
+                        state.append_event(
                             "spawn",
                             "subagent_failed",
                             key=name,
@@ -259,12 +259,12 @@ class SubAgentRegistry:
             # block on it immediately anyway, and staying on this thread keeps
             # the span nesting natural and the pool free for real background work.
             future: Future = Future()
-            future.set_result(job())
+            future.set_result(run_job())
             return Handle(name, dispatched.seq, future)
 
-        handle = Handle(name, dispatched.seq, self._pool.submit(job))
+        handle = Handle(name, dispatched.seq, self._pool.submit(run_job))
         if mode is Mode.ASYNC:
-            # Nobody will ever call .result(), so the registry keeps the ticket:
+            # Nobody will ever call .get_result(), so the registry keeps the ticket:
             # a process that exits while the notebook is still being written
             # loses the write entirely.
             self._background.append(handle)
@@ -280,7 +280,7 @@ class SubAgentRegistry:
         results = []
         for handle in self._background:
             try:
-                results.append(handle.result(timeout=timeout))
+                results.append(handle.get_result(timeout=timeout))
             except Exception as error:
                 logger.warning("background sub-agent %s: %s", handle.name, error)
         self._background.clear()
@@ -299,11 +299,11 @@ class SubAgentRegistry:
         browser or the same sandbox workspace as its parent shares mutable
         state with it and must stay sequential.
         """
-        spec = self.get(name)
+        spec = self.get_spec(name)
 
-        def handler(task: str, context: str = "", state: RunState = None) -> str:
+        def delegate_task(task: str, context: str = "", state: RunState = None) -> str:
             brief = SubTask(task=task, context=context)
-            return self.spawn(name, brief, state, mode=Mode.BLOCKING).result().text
+            return self.spawn_agent(name, brief, state, mode=Mode.BLOCKING).get_result().text
 
         # Built rather than written literally, so a spec can describe what its
         # specialist is for while the Args block — which is what tells the model
@@ -311,7 +311,7 @@ class SubAgentRegistry:
         summary = spec.tool_description or (
             f"Delegate a self-contained sub-task to the {name} agent."
         )
-        handler.__doc__ = (
+        delegate_task.__doc__ = (
             f"{summary}\n"
             "\n"
             "Args:\n"
@@ -319,9 +319,9 @@ class SubAgentRegistry:
             "        starts fresh and sees none of this conversation.\n"
             "    context: Facts it needs that it cannot look up for itself.\n"
         )
-        tools.register(
+        tools.register_tool(
             f"delegate_{name}",
-            handler,
+            delegate_task,
             wants_state=True,
             parallel_safe=parallel_safe,
         )

@@ -130,7 +130,7 @@ class ScoreAnswer(BaseModel):
     legend: dict[str, str] = Field(min_length=2)
 
     @model_validator(mode="after")
-    def check_score_is_within_the_levels(self) -> Self:
+    def check_score(self) -> Self:
         """Reject a score above the highest level.
 
         Returns:
@@ -203,7 +203,7 @@ class CloudflareEnvelope(BaseModel):
 class Decider(Protocol):
     """What the evaluator needs from the decider: one answer set per request."""
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request and return the decider's answers.
 
         Args:
@@ -354,7 +354,7 @@ class HttpDecider:
         self.api_key = api_key
         self.post = post
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request and return the decider's answers.
 
         Args:
@@ -446,7 +446,7 @@ class RetryingDecider:
         self.backoff_seconds = backoff_seconds
         self.sleep = sleep
 
-    def ask(self, request: DeciderRequest) -> DeciderResponse:
+    def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
         """Send a request, asking again after a wait if it is rate limited.
 
         Args:
@@ -461,18 +461,18 @@ class RetryingDecider:
         """
         for attempt in range(1, self.max_attempts):
             try:
-                return self.decider.ask(request)
+                return self.decider.ask_questions(request)
             except DeciderError as error:
                 if not error.rate_limited:
                     raise
-                wait = self.wait_seconds(attempt)
+                wait = self.compute_wait(attempt)
                 trace.get_current_span().add_event(
                     "rate_limited", {"attempt": attempt, "wait_seconds": wait}
                 )
                 self.sleep(wait)
-        return self.decider.ask(request)
+        return self.decider.ask_questions(request)
 
-    def wait_seconds(self, attempt: int) -> float:
+    def compute_wait(self, attempt: int) -> float:
         """Say how long to wait after a failed attempt.
 
         Args:

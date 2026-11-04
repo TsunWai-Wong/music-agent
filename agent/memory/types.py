@@ -79,7 +79,7 @@ TTL_DAYS: dict[MemoryType, int | None] = {
 INFERRED_TTL_DAYS = 30
 
 
-def expires_at(
+def compute_expiry(
     memory_type: MemoryType, confidence: int, now: datetime | None = None
 ) -> datetime | None:
     """When this memory stops counting, or None if it does not."""

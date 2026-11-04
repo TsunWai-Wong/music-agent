@@ -190,7 +190,7 @@ class Server:
 
     Construct this on the main thread. MLX streams are thread-local, so the
     thread that loads the model is the only one that may generate from it --
-    see the note on `async def` in chat_completions().
+    see the note on `async def` in handle_chat().
     """
 
     def __init__(self,
@@ -260,8 +260,8 @@ class Server:
         app = FastAPI(title="gemma4-mlx")
 
         @app.post("/v1/chat/completions")
-        async def chat_completions(req: ChatRequest):
-            return await self.chat_completions(req)
+        async def handle_chat(req: ChatRequest):
+            return await self.handle_chat(req)
 
         @app.get("/v1/models")
         def list_models():
@@ -269,7 +269,7 @@ class Server:
 
         return app
 
-    def run(self) -> None:
+    def run_server(self) -> None:
         # workers=1 is deliberate. One GPU stream, one process.
         uvicorn.run(self.app, host=self.host, port=self.port, workers=1)
 
@@ -288,14 +288,14 @@ class Server:
         Images do not travel through here. The template only reserves *slots*
         for them -- num_images placeholder tokens in the right positions -- and
         the pixels are passed separately to the generate call. Splitting it
-        this way is mlx-vlm's contract, and it is why images_from() below has
+        this way is mlx-vlm's contract, and it is why collect_images() below has
         to walk the same message list a second time.
         """
         kwargs: dict[str, Any] = dict(add_generation_prompt=True)
         if tools:
             kwargs["tools"] = tools
 
-        prepared = self._decode_tool_arguments(messages)
+        prepared = self._decode_tool_args(messages)
 
         # [VERIFY 2] mlx-vlm forwards **kwargs down to the tokenizer's own
         # apply_chat_template, so `enable_thinking` reaches Gemma 4's template
@@ -304,13 +304,13 @@ class Server:
             self.processor,
             self.config,
             self._flatten_content(prepared),
-            num_images=len(self.images_from(messages)),
+            num_images=len(self.collect_images(messages)),
             enable_thinking=thinking,
             **kwargs,
         )
 
     @staticmethod
-    def images_from(messages: list[dict[str, Any]]) -> list[str]:
+    def collect_images(messages: list[dict[str, Any]]) -> list[str]:
         """Collect every image in the conversation, oldest first.
 
         Returned as the raw url strings. mlx-vlm's load_image() already
@@ -360,7 +360,7 @@ class Server:
         return flattened
 
     @staticmethod
-    def _decode_tool_arguments(
+    def _decode_tool_args(
         messages: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Parse assistant tool-call arguments from the wire format to dicts.
@@ -410,7 +410,7 @@ class Server:
     # ----------------------------------------------------- schema helpers
 
     @staticmethod
-    def tools_to_union_schema(tools: list[dict[str, Any]]) -> dict[str, Any]:
+    def build_union_schema(tools: list[dict[str, Any]]) -> dict[str, Any]:
         """Build one schema that matches a call to any of the supplied tools.
 
         This is the safety net. Constraining to this union means the model
@@ -438,21 +438,21 @@ class Server:
     # --------------------------------------------------------- generation
 
     @staticmethod
-    def sampler_for(temperature: float | None):
+    def build_sampler(temperature: float | None):
         params = dict(CHAT_SAMPLING)
         if temperature is not None:
             params["temp"] = temperature
         return make_sampler(**params)
 
     @staticmethod
-    def usage_block(prompt_tokens: int, completion_tokens: int) -> dict[str, int]:
+    def build_usage(prompt_tokens: int, completion_tokens: int) -> dict[str, int]:
         return {
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "total_tokens": prompt_tokens + completion_tokens,
         }
 
-    def generate(self, prompt: str, max_tokens: int,
+    def generate_reply(self, prompt: str, max_tokens: int,
                  *,
                  images: list[str] | None = None,
                  schema: dict[str, Any] | None = None,
@@ -481,7 +481,7 @@ class Server:
         )
 
         if schema is None:
-            kwargs["sampler"] = self.sampler_for(temperature)
+            kwargs["sampler"] = self.build_sampler(temperature)
         else:
             # The grammar decides what is legal; sampling entropy on top of it
             # only buys worse values inside the same shape.
@@ -504,11 +504,11 @@ class Server:
                 pieces.append(r.text)
                 prompt_tokens = r.prompt_tokens
                 completion_tokens = r.generation_tokens
-        return "".join(pieces), self.usage_block(prompt_tokens, completion_tokens)
+        return "".join(pieces), self.build_usage(prompt_tokens, completion_tokens)
 
     # ------------------------------------------------------ wire envelopes
 
-    def envelope(self,
+    def build_envelope(self,
                  content: str | None = None,
                  tool_calls: list[dict[str, Any]] | None = None,
                  usage: dict[str, int] | None = None) -> dict[str, Any]:
@@ -530,7 +530,7 @@ class Server:
             body["usage"] = usage
         return body
 
-    def chunk(self, cid: str, created: int, *,
+    def build_chunk(self, cid: str, created: int, *,
               delta: dict[str, Any] | None = None,
               finish_reason: str | None = None,
               usage: dict[str, int] | None = None) -> dict[str, Any]:
@@ -558,10 +558,10 @@ class Server:
         return body
 
     @staticmethod
-    def sse(body: dict[str, Any]) -> str:
+    def format_sse(body: dict[str, Any]) -> str:
         return f"data: {json.dumps(body)}\n\n"
 
-    async def sse_chat(self, prompt: str, req: ChatRequest,
+    async def stream_chat(self, prompt: str, req: ChatRequest,
                        images: list[str] | None = None) -> AsyncIterator[str]:
         """Stream the plain-chat path as server-sent events.
 
@@ -575,7 +575,7 @@ class Server:
         include_usage = bool((req.stream_options or {}).get("include_usage"))
 
         async with self.request_lock:
-            yield self.sse(self.chunk(cid, created,
+            yield self.format_sse(self.build_chunk(cid, created,
                                       delta={"role": "assistant", "content": ""}))
 
             prompt_tokens = completion_tokens = 0
@@ -584,7 +584,7 @@ class Server:
                 self.model, self.processor, prompt,
                 image=images or None,
                 max_tokens=req.max_tokens,
-                sampler=self.sampler_for(req.temperature),
+                sampler=self.build_sampler(req.temperature),
                 max_kv_size=self.max_kv_size,
                 # See the note in generate(): without this, special tokens are
                 # streamed to the client as visible text.
@@ -595,20 +595,20 @@ class Server:
                 if r.finish_reason:
                     finish_reason = r.finish_reason
                 if r.text:
-                    yield self.sse(self.chunk(cid, created,
+                    yield self.format_sse(self.build_chunk(cid, created,
                                               delta={"content": r.text}))
 
-            yield self.sse(self.chunk(cid, created, delta={},
+            yield self.format_sse(self.build_chunk(cid, created, delta={},
                                       finish_reason=finish_reason))
             if include_usage:
-                yield self.sse(self.chunk(
+                yield self.format_sse(self.build_chunk(
                     cid, created,
-                    usage=self.usage_block(prompt_tokens, completion_tokens)))
+                    usage=self.build_usage(prompt_tokens, completion_tokens)))
 
         yield "data: [DONE]\n\n"
 
     @staticmethod
-    def to_openai_tool_calls(parsed: Any) -> list[dict[str, Any]]:
+    def format_tool_calls(parsed: Any) -> list[dict[str, Any]]:
         calls = parsed if isinstance(parsed, list) else [parsed]
         out = []
         for c in calls:
@@ -624,7 +624,7 @@ class Server:
         return out
 
     @staticmethod
-    def looks_like_tool_attempt(text: str) -> bool:
+    def is_tool_attempt(text: str) -> bool:
         """Cheap heuristic: did the model try to call something and fumble it?
 
         Tune this to whatever your Gemma 4 build actually emits -- print `raw`
@@ -637,7 +637,7 @@ class Server:
 
     # ----------------------------------------------------------- handlers
 
-    async def chat_completions(self, req: ChatRequest):
+    async def handle_chat(self, req: ChatRequest):
         # `async def` is load-bearing, not decoration. FastAPI runs a plain
         # `def` endpoint in an anyio worker thread, but MLX streams are
         # thread-local: the model and its gpu stream were created on the main
@@ -666,14 +666,14 @@ class Server:
             # across the return would deadlock against the generator that
             # needs it.
             return StreamingResponse(
-                self.sse_chat(prompt, req, self.images_from(req.messages)),
+                self.stream_chat(prompt, req, self.collect_images(req.messages)),
                 media_type="text/event-stream")
 
         # Walked once here rather than in each path below: the same list has to
         # reach both build_prompt (for the placeholder count) and generate (for
         # the pixels), and the two disagreeing is the one failure mode that
         # produces confident nonsense instead of an error.
-        images = self.images_from(req.messages)
+        images = self.collect_images(req.messages)
 
         async with self.request_lock:
             # ---- Path 1: explicit schema wins over everything -----------------
@@ -682,15 +682,15 @@ class Server:
                     "schema", req.response_format["json_schema"]
                 )
                 prompt = self.build_prompt(req.messages, thinking=False)
-                text, usage = self.generate(prompt, req.max_tokens,
+                text, usage = self.generate_reply(prompt, req.max_tokens,
                                             images=images, schema=schema)
-                return self.envelope(content=text, usage=usage)
+                return self.build_envelope(content=text, usage=usage)
 
             # ---- Path 2: tools -> native first, constrained as fallback -------
             if req.tools:
                 prompt = self.build_prompt(req.messages, tools=req.tools,
                                            thinking=req.thinking)
-                raw, usage = self.generate(prompt, req.max_tokens,
+                raw, usage = self.generate_reply(prompt, req.max_tokens,
                                            images=images,
                                            temperature=req.temperature)
 
@@ -698,8 +698,8 @@ class Server:
                     try:
                         parsed = gemma4_parser.parse_tool_call(raw, req.tools)
                         if parsed:
-                            return self.envelope(
-                                tool_calls=self.to_openai_tool_calls(parsed),
+                            return self.build_envelope(
+                                tool_calls=self.format_tool_calls(parsed),
                                 usage=usage,
                             )
                     except Exception:
@@ -708,22 +708,22 @@ class Server:
                 # The model either answered in prose or emitted something the
                 # parser choked on. If it looks like an attempted call, force a
                 # clean one.
-                if self.looks_like_tool_attempt(raw):
-                    union = self.tools_to_union_schema(req.tools)
-                    fixed, fixed_usage = self.generate(
+                if self.is_tool_attempt(raw):
+                    union = self.build_union_schema(req.tools)
+                    fixed, fixed_usage = self.generate_reply(
                         prompt, req.max_tokens, images=images, schema=union)
-                    return self.envelope(
-                        tool_calls=self.to_openai_tool_calls(json.loads(fixed)),
+                    return self.build_envelope(
+                        tool_calls=self.format_tool_calls(json.loads(fixed)),
                         usage=fixed_usage,
                     )
 
-                return self.envelope(content=raw, usage=usage)
+                return self.build_envelope(content=raw, usage=usage)
 
             # ---- Path 3: plain chat -------------------------------------------
             prompt = self.build_prompt(req.messages, thinking=req.thinking)
-            text, usage = self.generate(prompt, req.max_tokens, images=images,
+            text, usage = self.generate_reply(prompt, req.max_tokens, images=images,
                                         temperature=req.temperature)
-            return self.envelope(content=text, usage=usage)
+            return self.build_envelope(content=text, usage=usage)
 
     def list_models(self) -> dict[str, Any]:
         return {"object": "list",
@@ -731,7 +731,7 @@ class Server:
 
 
 if __name__ == "__main__":
-    Server().run()
+    Server().run_server()
 
 
 # ==========================================================================
@@ -821,7 +821,7 @@ if __name__ == "__main__":
 # support once the basics work -- but get correctness first.
 #
 # Audio. Gemma 4 E2B has an audio tower too, and mlx_vlm.stream_generate takes
-# `audio=` alongside `image=`. Wiring it up means extending images_from() to
+# `audio=` alongside `image=`. Wiring it up means extending collect_images() to
 # collect audio parts and passing the extra kwarg -- the same shape of change,
 # now that this file is on mlx-vlm.
 #

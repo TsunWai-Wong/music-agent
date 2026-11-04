@@ -54,7 +54,7 @@ class StructuredResponse[T: BaseModel](BaseModel):
 class ModelGateway(Protocol):
     """What the workflow needs from a model: one typed response per call."""
 
-    def generate[T: BaseModel](
+    def generate_response[T: BaseModel](
         self,
         system: str,
         prompt: str,

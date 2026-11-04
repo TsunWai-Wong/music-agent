@@ -172,7 +172,7 @@ class MiddlewareRegistry:
         self._by_seam: dict[str, list[Registration]] = {s: [] for s in SEAMS}
         self._names: set[str] = set()
 
-    def register(
+    def register_middleware(
         self, mw: Middleware, cost: int = 0, name: str | None = None
     ) -> MiddlewareRegistry:
         """Register a middleware under every seam it implements.
@@ -214,7 +214,7 @@ class MiddlewareRegistry:
         self._names.add(name)
         return self
 
-    def consult(self, seam: str, state: RunState, *args) -> Decision:
+    def consult_seam(self, seam: str, state: RunState, *args) -> Decision:
         """Ask each middleware in cost order; the first non-Continue wins.
 
         Short-circuits for the same reason the gates do: never pay for a later
@@ -229,7 +229,7 @@ class MiddlewareRegistry:
         for reg in self._by_seam[seam]:
             decision = getattr(reg.mw, seam)(state, *args)
             if not isinstance(decision, Continue):
-                state.append(
+                state.append_event(
                     seam,
                     type(decision).__name__.lower(),
                     key=getattr(decision, "key", ""),
@@ -239,7 +239,7 @@ class MiddlewareRegistry:
                 return decision
         return CONTINUE
 
-    def transform(self, seam: str, state: RunState, value: str, *args) -> str:
+    def transform_value(self, seam: str, state: RunState, value: str, *args) -> str:
         """Fold every middleware over a value — no short-circuit."""
         if seam not in TRANSFORM_SEAMS:
             raise KeyError(f"{seam!r} is not a transform seam: {TRANSFORM_SEAMS}")
@@ -248,7 +248,7 @@ class MiddlewareRegistry:
             value = getattr(reg.mw, seam)(state, value, *args)
         return value
 
-    def fork(self, exclude: frozenset[str] = frozenset()) -> MiddlewareRegistry:
+    def fork_stack(self, exclude: frozenset[str] = frozenset()) -> MiddlewareRegistry:
         """A stack for a sub-agent — a different stack, by design.
 
         Excluding ReviewGate here is what stops a reviewer sub-agent from
@@ -261,11 +261,11 @@ class MiddlewareRegistry:
             for reg in self._by_seam[seam]:
                 if reg.name in exclude or reg.name in seen:
                     continue
-                child.register(reg.mw, reg.cost, reg.name)
+                child.register_middleware(reg.mw, reg.cost, reg.name)
                 seen.add(reg.name)
         return child
 
-    def describe(self) -> str:
+    def describe_stack(self) -> str:
         """The whole pipeline, per seam, in firing order.
 
         A registry makes middleware easy to add, and twenty middleware means

@@ -60,7 +60,7 @@ INDEX_JS = """
 """
 
 
-def snapshot_on_error(fn):
+def attach_snapshot(fn):
     """Pair any failure from an action with a fresh snapshot.
 
     ToolRegistry.dispatch reduces an exception to a bare error string, which
@@ -73,11 +73,11 @@ def snapshot_on_error(fn):
     """
 
     @functools.wraps(fn)
-    def wrapper(self, *args, **kwargs):
+    def run_action(self, *args, **kwargs):
         # fn is the undecorated function, so self is passed through explicitly.
-        return self._guard(fn, self, *args, **kwargs)
+        return self._run_guarded(fn, self, *args, **kwargs)
 
-    return wrapper
+    return run_action
 
 
 class Browser:
@@ -94,10 +94,10 @@ class Browser:
     def page(self):
         """The Playwright page, launching the browser on first access."""
         if self._page is None:
-            self.start()
+            self.start_browser()
         return self._page
 
-    def start(self):
+    def start_browser(self):
         """Launch Playwright and open a page. Idempotent."""
         if self._page is not None:
             return self
@@ -106,11 +106,11 @@ class Browser:
             self._browser = self._pw.chromium.launch(headless=self.headless)
             self._page = self._browser.new_page(viewport=self.viewport)
         except Exception:
-            self.close()   # idempotent; drops a half-built driver
+            self.close_browser()   # idempotent; drops a half-built driver
             raise
         return self
 
-    def close(self):
+    def close_browser(self):
         """Close the browser and stop Playwright. Idempotent."""
         try:
             if self._browser is not None:
@@ -124,28 +124,28 @@ class Browser:
             self._last_snapshot = None
 
     def __enter__(self):
-        return self.start()
+        return self.start_browser()
 
     def __exit__(self, *exc):
-        self.close()
+        self.close_browser()
         return False
 
-    def _node(self, ref):
+    def _find_node(self, ref):
         return self.page.locator(f'[data-ref="{ref}"]').first
 
-    def _guard(self, fn, *args, **kwargs):
+    def _run_guarded(self, fn, *args, **kwargs):
         """Run an action, returning the error plus a snapshot instead of raising."""
         try:
             return fn(*args, **kwargs)
         except Exception as e:
             try:
-                return f"{type(e).__name__}: {e}\n\n{self.snapshot()}"
+                return f"{type(e).__name__}: {e}\n\n{self.take_snapshot()}"
             except Exception:
                 # The page itself is gone — a crash, or a closed browser. Report
                 # the original failure rather than the one from re-reading it.
                 return f"{type(e).__name__}: {e}\n\n(snapshot unavailable)"
 
-    def snapshot(self) -> str:
+    def take_snapshot(self) -> str:
         """Build a text snapshot of the current page for Claude.
 
         Returns:
@@ -190,8 +190,8 @@ class Browser:
         self._last_snapshot = snap
         return decorated
 
-    @snapshot_on_error
-    def navigate(self, url: str):
+    @attach_snapshot
+    def open_url(self, url: str):
         """Navigate to a URL and return the resulting page snapshot.
 
         Args:
@@ -201,11 +201,11 @@ class Browser:
             str: Snapshot of the current page state.
         """
         self.page.goto(url, wait_until="domcontentloaded")
-        return self.snapshot()
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def click(self, ref: int):
+    @attach_snapshot
+    def click_element(self, ref: int):
         """Click a referenced page element and return a snapshot.
 
         Args:
@@ -214,13 +214,13 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        self._node(ref).click(timeout=ACTION_TIMEOUT_MS)
+        self._find_node(ref).click(timeout=ACTION_TIMEOUT_MS)
         self.page.wait_for_timeout(500)
-        return self.snapshot()
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def fill(self, ref: int, text: str, submit: bool = False):
+    @attach_snapshot
+    def fill_input(self, ref: int, text: str, submit: bool = False):
         """Fill a referenced input and optionally submit it.
 
         Args:
@@ -231,16 +231,16 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        node = self._node(ref)
+        node = self._find_node(ref)
         node.fill(text, timeout=ACTION_TIMEOUT_MS)
         if submit:
             node.press("Enter")
         self.page.wait_for_timeout(500)
-        return self.snapshot()
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def select(self, ref: int, value: str):
+    @attach_snapshot
+    def select_option(self, ref: int, value: str):
         """Select an option from a referenced element.
 
         Args:
@@ -250,12 +250,12 @@ class Browser:
         Returns:
             str: Snapshot of the updated page state.
         """
-        self._node(ref).select_option(value, timeout=ACTION_TIMEOUT_MS)
-        return self.snapshot()
+        self._find_node(ref).select_option(value, timeout=ACTION_TIMEOUT_MS)
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def press(self, key: str):
+    @attach_snapshot
+    def press_key(self, key: str):
         """Press a keyboard key and return the page snapshot.
 
         Args:
@@ -266,11 +266,11 @@ class Browser:
         """
         self.page.keyboard.press(key)
         self.page.wait_for_timeout(300)
-        return self.snapshot()
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def scroll(self, direction: str = "down"):
+    @attach_snapshot
+    def scroll_page(self, direction: str = "down"):
         """Scroll the page in the specified direction.
 
         Args:
@@ -282,15 +282,15 @@ class Browser:
         delta = 600 if direction == "down" else -600
         self.page.mouse.wheel(0, delta)
         self.page.wait_for_timeout(300)
-        return self.snapshot()
+        return self.take_snapshot()
 
 
-    @snapshot_on_error
-    def back(self):
+    @attach_snapshot
+    def go_back(self):
         """Navigate back to the previous page and return its snapshot.
 
         Returns:
             str: Snapshot of the previous page state.
         """
         self.page.go_back(wait_until="domcontentloaded")
-        return self.snapshot()
+        return self.take_snapshot()

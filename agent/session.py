@@ -47,15 +47,15 @@ class Session:
     status: str = ACTIVE
 
     @classmethod
-    def begin(cls, user_id: str | None = None) -> Session:
+    def begin_session(cls, user_id: str | None = None) -> Session:
         return cls(id=uuid.uuid4().hex, user_id=user_id)
 
     def begin_run(self, task: str) -> RunState:
         if self.status == CLOSED:
             raise SessionClosed(f"session {self.id} is closed")
-        return RunState.begin(task, event_store=self.event_store)
+        return RunState.begin_run(task, event_store=self.event_store)
 
-    def close(self) -> None:
+    def close_session(self) -> None:
         """Idempotent, and does not itself write memory — only the caller knows
         whether it wants to wait for that."""
         self.status = CLOSED
@@ -67,7 +67,7 @@ class Session:
         events = list(self.event_store)
         return events[-1].at if events else self.created_at
 
-    def usage(self) -> dict[str, int]:
+    def compute_usage(self) -> dict[str, int]:
         """What this conversation has cost, every run and sub-agent.
 
         No run_id filter, which is the difference from RunState.total_tokens —
@@ -76,9 +76,9 @@ class Session:
         would bill them twice.
         """
         return {
-            "input_tokens": self.event_store.sum("model_call", "input_tokens"),
-            "output_tokens": self.event_store.sum("model_call", "output_tokens"),
-            "total_tokens": self.event_store.sum("model_call", "tokens"),
+            "input_tokens": self.event_store.sum_field("model_call", "input_tokens"),
+            "output_tokens": self.event_store.sum_field("model_call", "output_tokens"),
+            "total_tokens": self.event_store.sum_field("model_call", "tokens"),
         }
 
     def to_dict(self) -> dict:

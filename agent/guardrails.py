@@ -38,7 +38,7 @@ from .subagents import Mode, SubAgentRegistry, SubTask
 logger = logging.getLogger(__name__)
 
 
-def fingerprint(call) -> str:
+def hash_call(call) -> str:
     """Identify one tool call by name AND arguments.
 
     Bound to the arguments on purpose: approving one `rm` must not silently
@@ -51,7 +51,7 @@ def fingerprint(call) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
-def digest(text: str) -> str:
+def hash_text(text: str) -> str:
     return hashlib.sha256((text or "").encode()).hexdigest()[:16]
 
 
@@ -78,7 +78,7 @@ class ToolResultSanitizer(Middleware):
 
     def after_tool(self, state: RunState, output: str, call) -> str:
         if len(output) > self.max_length:
-            state.append(
+            state.append_event(
                 "after_tool",
                 "output_truncated",
                 key=call.name,
@@ -167,11 +167,11 @@ class TieredApproval(Middleware):
         )
 
     @staticmethod
-    def _target(call) -> str:
+    def _format_target(call) -> str:
         return f"{call.name} {json.dumps(call.arguments, sort_keys=True, default=str)}"
 
     def before_tool(self, state: RunState, call) -> Decision:
-        target = self._target(call)
+        target = self._format_target(call)
 
         for regex, rule in self.blocked:
             if regex.search(target):
@@ -181,10 +181,10 @@ class TieredApproval(Middleware):
 
         for regex, rule in self.needs_approval:
             if regex.search(target):
-                key = fingerprint(call)
-                if state.has("human_approved", key=key):
+                key = hash_call(call)
+                if state.has_event("human_approved", key=key):
                     return CONTINUE
-                if state.has("human_denied", key=key):
+                if state.has_event("human_denied", key=key):
                     return Deny(f"A human declined this. {rule.reason}")
                 return Pause(f"{rule.reason}\n\n{call.name}({call.arguments})", key=key)
 
@@ -200,10 +200,10 @@ class HumanApproval(Middleware):
     def before_tool(self, state: RunState, call) -> Decision:
         if call.name not in self.needs_approval:
             return CONTINUE
-        key = fingerprint(call)
-        if state.has("human_approved", key=key):
+        key = hash_call(call)
+        if state.has_event("human_approved", key=key):
             return CONTINUE
-        if state.has("human_denied", key=key):
+        if state.has_event("human_denied", key=key):
             return Deny("A human declined this call.")
         return Pause(f"Approve {call.name}({call.arguments})?", key=key)
 
@@ -263,16 +263,16 @@ class ReviewGate(Middleware):
         self.fail_open = fail_open
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
-        key = digest(answer)
+        key = hash_text(answer)
 
         # Free question first, and bound to this exact answer: an approval
         # earned by an earlier draft does not carry over to a rewritten one.
-        if state.has("review_passed", key=key):
+        if state.has_event("review_passed", key=key):
             return CONTINUE
 
         # Termination rule. A reviewer that keeps moving the goalposts hands off
         # to a person rather than spending the whole budget arguing with itself.
-        rounds = state.count("review_failed")
+        rounds = state.count_events("review_failed")
         if rounds >= self.max_rounds:
             return Pause(
                 f"Review has rejected {rounds} drafts. Accept this answer as-is, "
@@ -296,11 +296,11 @@ class ReviewGate(Middleware):
         )
 
         try:
-            result = self.subagents.spawn(
+            result = self.subagents.spawn_agent(
                 self.agent_name, brief, state, mode=Mode.BLOCKING
-            ).result()
+            ).get_result()
         except Exception as error:
-            state.append("on_model_stop", "review_errored", key=key, error=str(error))
+            state.append_event("on_model_stop", "review_errored", key=key, error=str(error))
             # Fail-open because this is a QUALITY gate: a rate-limited review
             # model must not halt the pipeline. An invariant would Stop here,
             # and that difference is the entire reason the two are separated.
@@ -312,15 +312,15 @@ class ReviewGate(Middleware):
             )
 
         if not result.ok:
-            state.append("on_model_stop", "review_errored", key=key, error=result.error)
+            state.append_event("on_model_stop", "review_errored", key=key, error=result.error)
             return CONTINUE if self.fail_open else Stop(f"Reviewer failed: {result.error}")
 
         verdict = (result.text or "").strip()
         if verdict.upper().startswith(self.APPROVED):
-            state.append("on_model_stop", "review_passed", key=key)
+            state.append_event("on_model_stop", "review_passed", key=key)
             return CONTINUE
 
-        state.append("on_model_stop", "review_failed", key=key, comment=verdict)
+        state.append_event("on_model_stop", "review_failed", key=key, comment=verdict)
         # The model has no idea a reviewer exists — it just sees a correction
         # appear — so this text has to stand on its own.
         return Inject(

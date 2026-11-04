@@ -1,6 +1,6 @@
 class Prompt:
     @classmethod
-    def get_agent_instruction(cls):
+    def get_agent_prompt(cls):
         return """
 You're a expert assistant.
 Keep trying when there is an error.
@@ -23,7 +23,7 @@ Follow it, and say so plainly when what you find means the plan has to change.
 """
 
     @classmethod
-    def get_reviewer_instruction(cls):
+    def get_reviewer_prompt(cls):
         """The reviewer reads the artifact, never the transcript.
 
         Most of the value is the fresh context and seeing the result instead of
@@ -49,7 +49,7 @@ never requested.
 """
 
     @classmethod
-    def get_extract_instruction(cls):
+    def get_extract_prompt(cls):
         """The extractor: it proposes memories and never chooses a verb.
 
         Whether a fact is new or a revision is settled by the reconciler
@@ -98,7 +98,7 @@ user actually said it, you are inferring, so mark it 1 or leave it out.
 """
 
     @classmethod
-    def get_reconcile_instruction(cls):
+    def get_reconcile_prompt(cls):
         """The judgment call, on candidates the system has already retrieved.
 
         Deliberately narrow: the model is shown a proposed memory and the
@@ -138,7 +138,7 @@ Give a short reason, naming what you compared against.
 """
 
     @classmethod
-    def get_browser_agent_instruction(cls):
+    def get_browser_prompt(cls):
         return """
 You control a web browser through the page's accessibility tree.
 
@@ -156,7 +156,7 @@ When the task is done, answer the user in plain text without calling more tools.
 """
 
     @classmethod
-    def get_summary_instruction(cls):
+    def get_summary_prompt(cls):
         return """
 You are compressing the earlier part of a conversation between a user and a
 song recommendation assistant. The assistant will keep talking to the user
@@ -181,7 +181,7 @@ that does not appear in the transcript.
 """
 
     @classmethod
-    def get_rewrite_instruction(cls):
+    def get_rewrite_prompt(cls):
         """The rewriter produces search queries and nothing else.
 
         The dominant failure is over-decomposition: a model told it may split
@@ -206,7 +206,7 @@ Return only the queries, shortest first.
 """
 
     @classmethod
-    def get_judge_instruction(cls):
+    def get_judge_prompt(cls):
        return """
 You are judging a song recommendation assistant.
 
@@ -262,7 +262,7 @@ Judging rules:
 """
 
     @classmethod
-    def get_ground_truth_instruction(cls):
+    def get_truth_prompt(cls):
         return """
 You emulate a music fan browsing a song search engine.
 

@@ -57,7 +57,7 @@ class Embedder:
         )
         self.input_names = {inp.name for inp in self.session.get_inputs()}
 
-    def encode(self, text: str, prompt: str = QUERY_PROMPT):
+    def encode_text(self, text: str, prompt: str = QUERY_PROMPT):
         """Embed one string. `prompt` selects the query or the document side."""
         with tracer.start_as_current_span(
             "embed_memory", openinference_span_kind="embedding"
@@ -81,7 +81,7 @@ class Embedder:
             return vector / np.linalg.norm(vector)
 
 
-def to_pgvector(vector) -> str:
+def format_pgvector(vector) -> str:
     """Render a vector in pgvector's literal form, for casting server-side.
 
     A string rather than a bound array, so nothing beyond psycopg is needed.

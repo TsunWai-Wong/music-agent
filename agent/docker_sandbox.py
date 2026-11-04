@@ -26,7 +26,7 @@ class DockerSandbox:
         self.memory_limit = memory_limit
         self.network = network
 
-    def execute(self, command: str) -> str:
+    def execute_command(self, command: str) -> str:
         """
         Execute a command in an isolated Docker sandbox.
 

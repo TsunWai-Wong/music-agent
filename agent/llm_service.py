@@ -97,7 +97,7 @@ class LLMService:
         """
         return self.cooldowns.get_ready_models(self.chain)[0].token_budget
 
-    def chat(
+    def send_chat(
         self,
         messages: list[Message],
         system: str | None = None,
@@ -116,10 +116,10 @@ class LLMService:
         Raises whatever the provider raised if it was a bad request, and
         AllModelsFailed once the chain runs out.
         """
-        return self._run(
+        return self._run_chain(
             "llm.chat",
             model,
-            lambda provider, choice: provider.chat(
+            lambda provider, choice: provider.send_chat(
                 messages=messages,
                 system=system,
                 tools=tools,
@@ -128,7 +128,7 @@ class LLMService:
             ),
         )
 
-    def generate[T: BaseModel](
+    def generate_response[T: BaseModel](
         self,
         system: str,
         prompt: str,
@@ -150,15 +150,15 @@ class LLMService:
         answer; one without it fails the call as a permanent error.
         """
 
-        def call(provider: Provider, choice: ModelChoice) -> StructuredResponse[T]:
+        def call_provider(provider: Provider, choice: ModelChoice) -> StructuredResponse[T]:
             gateway = cast(ModelGateway, provider)
-            return gateway.generate(
+            return gateway.generate_response(
                 system, prompt, response_model, model=choice.model, timeout=timeout
             )
 
-        return self._run("llm.generate", model, call)
+        return self._run_chain("llm.generate", model, call_provider)
 
-    def _run[R](
+    def _run_chain[R](
         self,
         span_name: str,
         model: str | None,
@@ -173,7 +173,7 @@ class LLMService:
         with tracer.start_as_current_span(
             span_name, openinference_span_kind="chain"
         ) as span:
-            chain = self._chain_for(model)
+            chain = self._select_chain(model)
             failures: list[tuple[ModelChoice, Exception]] = []
             waited = 0.0
 
@@ -198,22 +198,22 @@ class LLMService:
                             ErrorClass.UNAVAILABLE,
                             ErrorClass.RATE_LIMITED,
                         ):
-                            self._step_down(
+                            self._rest_model(
                                 span, choice, error, "unavailable", UNAVAILABLE_REST
                             )
                             break
                         if attempt == choice.max_attempts:
-                            self._step_down(
+                            self._rest_model(
                                 span, choice, error, "out of attempts", EXHAUSTED_REST
                             )
                             break
-                        waited += self._backoff(span, choice, error, attempt)
+                        waited += self._wait_backoff(span, choice, error, attempt)
                     else:
                         # Depth counts from the full chain, not from what was
                         # left after resting models were skipped: a backup that
                         # answers because the first choice was skipped is still
                         # a backup, and must not read as depth 0.
-                        self._record(
+                        self._record_answer(
                             span,
                             choice,
                             provider,
@@ -225,7 +225,7 @@ class LLMService:
 
             raise AllModelsFailed(failures) from failures[-1][1]
 
-    def _chain_for(self, model: str | None) -> list[ModelChoice]:
+    def _select_chain(self, model: str | None) -> list[ModelChoice]:
         """The chain for one call. A model override pins it to that model."""
         if model is None:
             return self.chain
@@ -242,7 +242,7 @@ class LLMService:
         """
         if choice.key not in self._providers:
             try:
-                self._providers[choice.key] = registry.get(choice.provider)(
+                self._providers[choice.key] = registry.get_provider(choice.provider)(
                     model=choice.model, timeout=choice.timeout
                 )
             except Exception as error:
@@ -251,7 +251,7 @@ class LLMService:
                 ) from error
         return self._providers[choice.key]
 
-    def _step_down(
+    def _rest_model(
         self,
         span,
         choice: ModelChoice,
@@ -260,7 +260,7 @@ class LLMService:
         rest_seconds: float,
     ) -> None:
         """Rest this model and hand the call to the next one in the chain."""
-        self.cooldowns.rest(choice, rest_seconds)
+        self.cooldowns.rest_model(choice, rest_seconds)
         span.add_event(
             "failover",
             {"model": str(choice), "reason": reason, "error": type(error).__name__},
@@ -273,7 +273,7 @@ class LLMService:
             rest_seconds,
         )
 
-    def _backoff(
+    def _wait_backoff(
         self, span, choice: ModelChoice, error: Exception, attempt: int
     ) -> float:
         """Sleep before asking the same model again, and return what that cost."""
@@ -304,7 +304,7 @@ class LLMService:
         return delay
 
     @staticmethod
-    def _record(
+    def _record_answer(
         span,
         choice: ModelChoice,
         provider: Provider,
@@ -324,7 +324,7 @@ class LLMService:
         span.set_attribute("retry.wait_seconds", round(waited, 3))
 
     @staticmethod
-    def user_message(text: str, files: list[str] | None = None) -> Message:
+    def build_user_message(text: str, files: list[str] | None = None) -> Message:
         """Build one user turn.
 
         No longer a forward to the provider: a Message is neutral, so this is

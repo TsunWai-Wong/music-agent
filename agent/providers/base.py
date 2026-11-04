@@ -140,7 +140,7 @@ class Provider(Protocol):
 
     default_model: str
 
-    def chat(
+    def send_chat(
         self,
         messages: list[Message],
         system: str | None = None,

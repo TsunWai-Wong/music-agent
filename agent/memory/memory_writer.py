@@ -79,21 +79,21 @@ class MemoryWriter(Middleware):
             # Recorded, not skipped quietly: a disabled writer and a broken one
             # are otherwise indistinguishable, and "why did it forget?" is the
             # question you actually have later.
-            state.append("memory", "memory_skipped", key="disabled")
+            state.append_event("memory", "memory_skipped", key="disabled")
             return CONTINUE
-        reason = self._due(state)
+        reason = self._check_due(state)
         if reason:
-            self.flush(state, reason)
+            self.flush_turns(state, reason)
         return CONTINUE
 
-    def _due(self, state: RunState) -> str | None:
+    def _check_due(self, state: RunState) -> str | None:
         """Count catches a busy conversation, age catches a quiet one.
 
         Age is checked on the way out of the *next* run, so turns left behind by
         someone who walked away are written when they come back — the first
         moment anything is running to notice.
         """
-        events = state.event_store.unrecorded_turns()
+        events = state.event_store.list_unrecorded()
         if not events:
             return None
         if sum(1 for e in events if e.kind == USER_MESSAGE) >= self.flush_every:
@@ -102,49 +102,49 @@ class MemoryWriter(Middleware):
             return "age"
         return None
 
-    def flush(self, state: RunState, reason: str = "manual") -> None:
+    def flush_turns(self, state: RunState, reason: str = "manual") -> None:
         """Dispatch an extraction and move the watermark.
 
         Nothing about remembering may take a run down — the answer the user
         already has is correct without any of it. What it must not do is fail
         silently, which is why the dispatch lands on the event store.
         """
-        events = state.event_store.unrecorded_turns()
+        events = state.event_store.list_unrecorded()
         if not events:
             return
         # Stamped before the dispatch: extraction runs on another thread, and a
         # watermark written when it finishes would let the next flush re-send
         # everything it is still working on.
-        state.append(
+        state.append_event(
             "memory",
             "memory_flushed",
             key=reason,
             through_seq=events[-1].seq,
             turns=len(events),
         )
-        self._pool.submit(self._run, render_transcript(events), state.run_id)
+        self._pool.submit(self._process_transcript, render_transcript(events), state.run_id)
 
-    def join(self, timeout: float = 10.0) -> None:
+    def wait_for_flush(self, timeout: float = 10.0) -> None:
         """A flush nobody waits for does not happen — the process exits first."""
         self._pool.shutdown(wait=True)
 
     # -- extract -------------------------------------------------------------
 
-    def _run(self, transcript: str, run_id: str) -> None:
-        for draft in self._extract(transcript):
+    def _process_transcript(self, transcript: str, run_id: str) -> None:
+        for draft in self._extract_drafts(transcript):
             try:
-                self._record(draft, run_id)
+                self._record_draft(draft, run_id)
             except Exception:
                 # One bad draft must not cost the rest of the batch.
                 logger.exception("could not record a memory; continuing")
 
-    def _extract(self, transcript: str) -> list[MemoryContent]:
+    def _extract_drafts(self, transcript: str) -> list[MemoryContent]:
         """One call, every draft at once. Structured output rather than a tool
         loop: there is nothing to look up and no tool to choose."""
         try:
-            response = self.llm.chat(
-                messages=[self.llm.user_message(transcript)],
-                system=Prompt.get_extract_instruction(),
+            response = self.llm.send_chat(
+                messages=[self.llm.build_user_message(transcript)],
+                system=Prompt.get_extract_prompt(),
                 text_format=MemoryContents,
             )
         except Exception:
@@ -155,7 +155,7 @@ class MemoryWriter(Middleware):
 
     # -- record --------------------------------------------------------------
 
-    def _record(self, draft: MemoryContent, run_id: str) -> dict | None:
+    def _record_draft(self, draft: MemoryContent, run_id: str) -> dict | None:
         """Reconcile one draft against what is stored, and write it.
 
         The only path that writes. Whatever the extractor proposed, the store
@@ -170,53 +170,53 @@ class MemoryWriter(Middleware):
             # nothing else, so a hallucinated or borrowed id cannot reach the
             # store. The cost is that a rephrasing sharing no vocabulary with
             # what it supersedes will not come back, and is added alongside.
-            candidates = self.store.search(
+            candidates = self.store.search_memories(
                 self.user_id, draft.content, DEFAULT_NEIGHBOURS, NEIGHBOUR_THRESHOLD
             )[:MAX_CANDIDATES]
-            verdict = self._decide(draft, candidates)
+            verdict = self._decide_operation(draft, candidates)
 
             span.set_attribute("memory.candidates", len(candidates))
             span.set_attribute("memory.verb", verdict.verb)
             span.set_output(verdict.reason)
-            return self._write(draft, verdict, run_id)
+            return self._write_memory(draft, verdict, run_id)
 
-    def _decide(self, draft: MemoryContent, candidates: list[dict]) -> MemoryOperation:
+    def _decide_operation(self, draft: MemoryContent, candidates: list[dict]) -> MemoryOperation:
         """Pick a verb, spending a model call only when one is warranted."""
         if not candidates:
             return MemoryOperation(verb="add", reason="nothing on file covers this")
 
         for row in candidates:
-            if _normalise(row.get("content")) == _normalise(draft.content):
+            if _normalize_text(row.get("content")) == _normalize_text(draft.content):
                 return MemoryOperation(
                     verb="noop", target_id=row["id"], reason="already stored, word for word"
                 )
 
-        return self._enforce(draft, candidates, self._ask(draft, candidates))
+        return self._enforce_rules(draft, candidates, self._ask_model(draft, candidates))
 
-    def _ask(self, draft: MemoryContent, candidates: list[dict]) -> MemoryOperation:
+    def _ask_model(self, draft: MemoryContent, candidates: list[dict]) -> MemoryOperation:
         """The ambiguous case, and the only one that costs anything."""
         payload = "\n".join(
             [
                 "[Proposed memory]",
-                _as_line(draft.model_dump(mode="json")),
+                _format_memory(draft.model_dump(mode="json")),
                 "",
                 "[Existing memories]",
-                *(_as_line(row) for row in candidates),
+                *(_format_memory(row) for row in candidates),
             ]
         )
         try:
-            response = self.llm.chat(
-                messages=[self.llm.user_message(payload)],
-                system=Prompt.get_reconcile_instruction(),
+            response = self.llm.send_chat(
+                messages=[self.llm.build_user_message(payload)],
+                system=Prompt.get_reconcile_prompt(),
                 text_format=MemoryOperation,
             )
         except Exception as error:
-            return _add_anyway(f"model call failed: {error}")
+            return _build_fallback(f"model call failed: {error}")
         if not isinstance(response.parsed, MemoryOperation):
-            return _add_anyway("model returned no verdict")
+            return _build_fallback("model returned no verdict")
         return response.parsed
 
-    def _enforce(
+    def _enforce_rules(
         self, draft: MemoryContent, candidates: list[dict], verdict: MemoryOperation
     ) -> MemoryOperation:
         """Check the model's answer against rules it does not get a say in."""
@@ -227,7 +227,7 @@ class MemoryWriter(Middleware):
         if target is None:
             # A hallucinated id and someone else's id both land here: both are
             # simply absent from what was shown.
-            return _add_anyway(f"target {verdict.target_id} was not offered")
+            return _build_fallback(f"target {verdict.target_id} was not offered")
 
         # A guess does not overwrite something the user said outright. It is
         # still recorded on its own if it adds anything.
@@ -239,15 +239,15 @@ class MemoryWriter(Middleware):
             )
         return verdict
 
-    def _write(
+    def _write_memory(
         self, draft: MemoryContent, verdict: MemoryOperation, run_id: str
     ) -> dict | None:
         payload = draft.model_dump(mode="json") | {"source_run_id": run_id}
         try:
             if verdict.verb == "add":
-                return self.store.add(self.user_id, payload)
+                return self.store.add_memory(self.user_id, payload)
             if verdict.verb == "update":
-                return self.store.update(
+                return self.store.update_memory(
                     self.user_id,
                     verdict.target_id,
                     {
@@ -257,12 +257,12 @@ class MemoryWriter(Middleware):
                     },
                 )
             if verdict.verb == "invalidate":
-                return self.store.delete(self.user_id, verdict.target_id, run_id)
+                return self.store.delete_memory(self.user_id, verdict.target_id, run_id)
         except KeyError as error:
             # The target went inactive between the read and the write. Rare, and
             # not worth a transaction spanning a model call.
             logger.warning("Reconcile target vanished (%s); adding instead", error)
-            return self.store.add(self.user_id, payload)
+            return self.store.add_memory(self.user_id, payload)
         return None
 
 
@@ -289,7 +289,7 @@ def render_transcript(events) -> str:
     return "\n\n".join(blocks)
 
 
-def _as_line(memory: dict) -> str:
+def _format_memory(memory: dict) -> str:
     """One draft or one stored row, for the reconcile prompt. The id leads on
     candidates: it is the handle a verdict acts through."""
     head = f"[id={memory['id']}] " if memory.get("id") else ""
@@ -300,11 +300,11 @@ def _as_line(memory: dict) -> str:
     )
 
 
-def _normalise(text: str | None) -> str:
+def _normalize_text(text: str | None) -> str:
     return " ".join((text or "").lower().split())
 
 
-def _add_anyway(why: str) -> MemoryOperation:
+def _build_fallback(why: str) -> MemoryOperation:
     """When the judgment cannot be made, keep the information. A spare row is
     visible and can be superseded; a noop throws the memory away silently."""
     logger.warning("Reconcile falling back (%s)", why)

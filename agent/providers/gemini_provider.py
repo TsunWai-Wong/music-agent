@@ -66,7 +66,7 @@ class GeminiProvider:
         )
         self.default_model = model or DEFAULT_MODEL
 
-    def chat(
+    def send_chat(
         self,
         messages: list[Message],
         system: str | None = None,
@@ -85,7 +85,7 @@ class GeminiProvider:
             config["tools"] = [
                 types.Tool(
                     function_declarations=[
-                        self._to_function_declaration(tool) for tool in tools
+                        self._build_declaration(tool) for tool in tools
                     ]
                 )
             ]
@@ -95,12 +95,12 @@ class GeminiProvider:
 
         response = self.client.models.generate_content(
             model=model or self.default_model,
-            contents=self._to_wire(messages),
+            contents=self._build_contents(messages),
             config=types.GenerateContentConfig(**config) if config else None,
         )
-        return self._to_chat_response(response)
+        return self._parse_response(response)
 
-    def generate[T: BaseModel](
+    def generate_response[T: BaseModel](
         self,
         system: str,
         prompt: str,
@@ -139,14 +139,14 @@ class GeminiProvider:
             ),
         )
         return StructuredResponse(
-            output=self._to_output(response, response_model),
+            output=self._parse_output(response, response_model),
             model=selected_model,
-            usage=self._to_usage(getattr(response, "usage_metadata", None)),
+            usage=self._parse_usage(getattr(response, "usage_metadata", None)),
         )
 
     # -- outbound ------------------------------------------------------------
 
-    def _to_wire(self, messages: list[Message]) -> list[dict]:
+    def _build_contents(self, messages: list[Message]) -> list[dict]:
         """Translate neutral Messages into Gemini `contents`.
 
         Consecutive same-role turns are merged, which Chat Completions never
@@ -163,14 +163,14 @@ class GeminiProvider:
         """
         contents: list[dict] = []
         for message in messages:
-            item = self._one(message)
+            item = self._build_content(message)
             if contents and contents[-1]["role"] == item["role"]:
                 contents[-1]["parts"].extend(item["parts"])
             else:
                 contents.append(item)
         return contents
 
-    def _one(self, message: Message) -> dict:
+    def _build_content(self, message: Message) -> dict:
         if message.role == "tool":
             result = message.tool_result
             return {
@@ -205,12 +205,12 @@ class GeminiProvider:
             "role": "user",
             "parts": [
                 {"text": message.text},
-                *(self._file_part(a.ref) for a in message.attachments),
+                *(self._build_file_part(a.ref) for a in message.attachments),
             ],
         }
 
     @classmethod
-    def _file_part(cls, file: str) -> dict:
+    def _build_file_part(cls, file: str) -> dict:
         """Inline an attachment as bytes.
 
         A URL is not fetched here: Gemini takes a file_uri only for something
@@ -233,14 +233,14 @@ class GeminiProvider:
         return {"inline_data": {"mime_type": mime, "data": Path(file).read_bytes()}}
 
     @staticmethod
-    def _to_function_declaration(schema: ToolSchema) -> dict:
+    def _build_declaration(schema: ToolSchema) -> dict:
         # Flat, where Chat Completions nests the same fields under "function".
         return schema.model_dump(exclude_none=True)
 
     # -- inbound -------------------------------------------------------------
 
     @staticmethod
-    def _to_chat_response(response: Any) -> ChatResponse:
+    def _parse_response(response: Any) -> ChatResponse:
         parts = response.candidates[0].content.parts or []
 
         texts = [p.text for p in parts if getattr(p, "text", None)]
@@ -262,13 +262,13 @@ class GeminiProvider:
         return ChatResponse(
             text="".join(texts) or None,
             tool_calls=tool_calls,
-            usage=GeminiProvider._to_usage(meta),
+            usage=GeminiProvider._parse_usage(meta),
             parsed=getattr(response, "parsed", None),
             raw=response,
         )
 
     @staticmethod
-    def _to_usage(meta: Any) -> Usage | None:
+    def _parse_usage(meta: Any) -> Usage | None:
         """Map Gemini's usage metadata onto the neutral Usage, if it came."""
         if not meta:
             return None
@@ -281,7 +281,7 @@ class GeminiProvider:
         )
 
     @staticmethod
-    def _to_output[T: BaseModel](response: Any, response_model: type[T]) -> T:
+    def _parse_output[T: BaseModel](response: Any, response_model: type[T]) -> T:
         """Validate the SDK's parsed object, or else the response's JSON text."""
         parsed = getattr(response, "parsed", None)
         if isinstance(parsed, response_model):

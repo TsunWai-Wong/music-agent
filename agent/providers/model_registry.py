@@ -19,23 +19,23 @@ class ModelProviderRegistry:
     def __init__(self) -> None:
         self.providers = {}
 
-    def register(self, name: str, provider: type[Provider]) -> None:
+    def register_provider(self, name: str, provider: type[Provider]) -> None:
         self.providers[name] = provider
 
-    def get(self, name: str) -> type[Provider]:
+    def get_provider(self, name: str) -> type[Provider]:
         """Look up an adapter class, naming the alternatives when it is missing."""
         try:
             return self.providers[name]
         except KeyError:
             raise KeyError(
                 f"Unknown model provider {name!r}. "
-                f"Registered providers: {self.names()}"
+                f"Registered providers: {self.list_names()}"
             ) from None
 
-    def names(self) -> list[str]:
+    def list_names(self) -> list[str]:
         return sorted(self.providers)
 
 
 registry = ModelProviderRegistry()
-registry.register("openai", OpenAIProvider)
-registry.register("gemini", GeminiProvider)
+registry.register_provider("openai", OpenAIProvider)
+registry.register_provider("gemini", GeminiProvider)
