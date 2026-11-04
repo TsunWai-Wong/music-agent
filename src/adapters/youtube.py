@@ -1,0 +1,142 @@
+"""YouTube Data API: find videos. One search costs 100 quota units."""
+
+import html
+import re
+from collections.abc import Sequence
+
+from src.core.cache import Fetched
+from src.core.errors import guard_parsing
+from src.core.http import HttpClient
+from src.core.schema import JsonObject, Video, parse_datetime, parse_int
+
+
+class YouTubeAdapter:
+    """Searches YouTube videos."""
+
+    def __init__(
+        self,
+        http: HttpClient,
+        watch_url: str,
+        live_keywords: Sequence[str],
+        cover_keywords: Sequence[str],
+        official_keywords: Sequence[str],
+    ) -> None:
+        """Set up the adapter.
+
+        Args:
+            http: The client for the API.
+            watch_url: The start of video links.
+            live_keywords: Title words that mark a live video.
+            cover_keywords: Title words that mark a cover.
+            official_keywords: Words that mark an official video or channel.
+        """
+        self._http = http
+        self._watch_url = watch_url
+        self._live_keywords = live_keywords
+        self._cover_keywords = cover_keywords
+        self._official_keywords = official_keywords
+
+    def search_videos(
+        self,
+        query: str,
+        limit: int,
+        published_after: str | None = None,
+        published_before: str | None = None,
+    ) -> list[Video]:
+        """Search videos and read their views and durations.
+
+        Args:
+            query: The search text.
+            limit: The maximum number of videos.
+            published_after: First day to include, as YYYY-MM-DD.
+            published_before: Day to stop before, as YYYY-MM-DD.
+
+        Returns:
+            The videos, in YouTube's relevance order.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        search = self._http.get_json(
+            "search",
+            {
+                "part": "snippet",
+                "type": "video",
+                "q": query,
+                "maxResults": limit,
+                "publishedAfter": self._format_time(published_after),
+                "publishedBefore": self._format_time(published_before),
+            },
+        )
+        with guard_parsing(self._http.source):
+            ids = [entry["id"]["videoId"] for entry in search.data.get("items", [])]
+        if not ids:
+            return []
+
+        details = self._http.get_json(
+            "videos",
+            {"part": "snippet,statistics,contentDetails", "id": ",".join(ids)},
+        )
+        with guard_parsing(self._http.source):
+            by_id = {entry["id"]: entry for entry in details.data.get("items", [])}
+            return [
+                self._map_video(by_id[video_id], details)
+                for video_id in ids
+                if video_id in by_id
+            ]
+
+    def _map_video(self, entry: JsonObject, fetched: Fetched) -> Video:
+        """Map one video to the schema."""
+        snippet = entry["snippet"]
+        title = html.unescape(snippet["title"])
+        channel = html.unescape(snippet["channelTitle"])
+        return Video(
+            source=self._http.source,
+            url=f"{self._watch_url}?v={entry['id']}",
+            fetched_at=fetched.fetched_at,
+            title=title,
+            channel=channel,
+            published=parse_datetime(snippet["publishedAt"]).date(),
+            views=parse_int((entry.get("statistics") or {}).get("viewCount")),
+            duration_s=self._parse_duration(
+                (entry.get("contentDetails") or {}).get("duration")
+            ),
+            kind=self._classify_video(title, channel),
+        )
+
+    def _classify_video(self, title: str, channel: str) -> str:
+        """Label a video from its title and channel. A best guess only."""
+        if self._has_word(title, self._cover_keywords):
+            return "cover"
+        if self._has_word(title, self._live_keywords):
+            return "live"
+        # Channel names run words together, as in "ArtistVEVO".
+        lowered = channel.lower()
+        if self._has_word(title, self._official_keywords) or any(
+            word.lower() in lowered for word in self._official_keywords
+        ):
+            return "official"
+        return "other"
+
+    @staticmethod
+    def _has_word(text: str, words: Sequence[str]) -> bool:
+        """Check for whole words, so that "live" doesn't match "alive"."""
+        return any(
+            re.search(rf"\b{re.escape(word)}\b", text, re.IGNORECASE) for word in words
+        )
+
+    @staticmethod
+    def _parse_duration(text: str | None) -> int | None:
+        """Read an ISO 8601 duration, such as PT4M13S, as seconds."""
+        match = re.fullmatch(
+            r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", text or ""
+        )
+        if not match:
+            return None
+        days, hours, minutes, seconds = (int(part or 0) for part in match.groups())
+        return days * 86400 + hours * 3600 + minutes * 60 + seconds
+
+    @staticmethod
+    def _format_time(day: str | None) -> str | None:
+        """Turn a day into the timestamp the API needs."""
+        return f"{day}T00:00:00Z" if day else None

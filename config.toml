@@ -93,6 +93,58 @@ server_chat_top_k = 64
 server_structured_temp = 0.0
 server_tool_probes = ["tool_call", "```tool", "call:", '"name"']
 
+# Music API HTTP client
+http_timeout_s = 15.0
+http_retries = 2
+http_backoff_s = 1.0
+http_max_retry_wait_s = 10.0
+cache_dir = ".cache/http"
+
+# How long each API's responses are cached. 0 turns caching off.
+cache_ttl_musicbrainz_s = 604800
+cache_ttl_wikidata_s = 604800
+cache_ttl_secondhandsongs_s = 604800
+cache_ttl_youtube_s = 86400
+cache_ttl_lastfm_s = 21600
+cache_ttl_ticketmaster_s = 21600
+cache_ttl_brave_s = 3600
+cache_ttl_newsapi_s = 3600
+
+# Minimum gap between requests to each API. 0 means no limit.
+rate_interval_musicbrainz_s = 1.0
+rate_interval_wikidata_s = 0.0
+rate_interval_secondhandsongs_s = 6.0
+rate_interval_youtube_s = 0.0
+rate_interval_lastfm_s = 0.2
+rate_interval_ticketmaster_s = 0.2
+rate_interval_brave_s = 1.0
+rate_interval_newsapi_s = 0.0
+
+# Words that decide a YouTube video's kind
+youtube_live_keywords = ["live", "concert", "unplugged", "tour"]
+youtube_cover_keywords = ["cover"]
+youtube_official_keywords = ["official", "vevo"]
+
+# Wikidata
+wikidata_language = "en"
+
+# Results to read before keeping only the requested artist's concerts
+ticketmaster_page_size = 100
+
+# Tool defaults
+search_music_type = "recording"
+search_music_limit = 5
+chart_scope = "global"
+chart_kind = "tracks"
+chart_limit = 10
+live_limit = 5
+covers_limit = 10
+concerts_limit = 10
+news_days = 30
+news_language = "en"
+news_limit = 10
+web_limit = 5
+
 # Memory types not listed here never expire.
 [memory_ttl_days]
 current = 90

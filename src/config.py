@@ -62,6 +62,23 @@ class Settings(BaseSettings):
     decider_api: DeciderApi
     decider_gateway_id: str | None = None
     evaluator_model: str | None = None
+    app_user_agent: NonBlankStr
+    lastfm_api_key: SecretStr | None = None
+    youtube_api_key: SecretStr | None = None
+    shs_api_key: SecretStr | None = None
+    ticketmaster_api_key: SecretStr | None = None
+    brave_search_api_key: SecretStr | None = None
+    newsapi_key: SecretStr | None = None
+    musicbrainz_base_url: NonBlankStr
+    musicbrainz_web_url: NonBlankStr
+    wikidata_sparql_url: NonBlankStr
+    lastfm_base_url: NonBlankStr
+    youtube_base_url: NonBlankStr
+    youtube_watch_url: NonBlankStr
+    shs_base_url: NonBlankStr
+    ticketmaster_base_url: NonBlankStr
+    brave_base_url: NonBlankStr
+    newsapi_base_url: NonBlankStr
 
     # From config.toml
     agent_max_turns: PositiveInt
@@ -133,6 +150,44 @@ class Settings(BaseSettings):
     server_chat_top_k: PositiveInt
     server_structured_temp: NonNegativeFloat
     server_tool_probes: list[str]
+    http_timeout_s: PositiveFloat
+    http_retries: NonNegativeInt
+    http_backoff_s: NonNegativeFloat
+    http_max_retry_wait_s: NonNegativeFloat
+    cache_dir: Path
+    cache_ttl_musicbrainz_s: NonNegativeInt
+    cache_ttl_wikidata_s: NonNegativeInt
+    cache_ttl_secondhandsongs_s: NonNegativeInt
+    cache_ttl_youtube_s: NonNegativeInt
+    cache_ttl_lastfm_s: NonNegativeInt
+    cache_ttl_ticketmaster_s: NonNegativeInt
+    cache_ttl_brave_s: NonNegativeInt
+    cache_ttl_newsapi_s: NonNegativeInt
+    rate_interval_musicbrainz_s: NonNegativeFloat
+    rate_interval_wikidata_s: NonNegativeFloat
+    rate_interval_secondhandsongs_s: NonNegativeFloat
+    rate_interval_youtube_s: NonNegativeFloat
+    rate_interval_lastfm_s: NonNegativeFloat
+    rate_interval_ticketmaster_s: NonNegativeFloat
+    rate_interval_brave_s: NonNegativeFloat
+    rate_interval_newsapi_s: NonNegativeFloat
+    youtube_live_keywords: list[str]
+    youtube_cover_keywords: list[str]
+    youtube_official_keywords: list[str]
+    wikidata_language: NonBlankStr
+    ticketmaster_page_size: PositiveInt
+    search_music_type: NonBlankStr
+    search_music_limit: PositiveInt
+    chart_scope: NonBlankStr
+    chart_kind: NonBlankStr
+    chart_limit: PositiveInt
+    live_limit: PositiveInt
+    covers_limit: PositiveInt
+    concerts_limit: PositiveInt
+    news_days: PositiveInt
+    news_language: NonBlankStr
+    news_limit: PositiveInt
+    web_limit: PositiveInt
 
     @classmethod
     def settings_customise_sources(

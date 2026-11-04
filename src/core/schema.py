@@ -1,0 +1,170 @@
+"""The common schema every adapter returns."""
+
+import datetime as dt
+import re
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+JsonObject = dict[str, Any]
+
+
+class Ids(BaseModel):
+    """IDs of one music entity across services."""
+
+    mbid: str | None = None
+    discogs: str | None = None
+    spotify: str | None = None
+    youtube: str | None = None
+
+
+class Item(BaseModel):
+    """Fields every returned item carries."""
+
+    source: str
+    url: str
+    fetched_at: dt.datetime
+
+
+class ToolResult[T: Item](BaseModel):
+    """What a tool returns to the model."""
+
+    items: list[T] = Field(default_factory=list)
+    sources_used: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class MusicMatch(Item):
+    """An artist, recording or release found by search."""
+
+    ids: Ids
+    type: str
+    name: str
+    artist: str | None = None
+    year: int | None = None
+    match_score: int
+
+
+class Credit(Item):
+    """One person's role on a recording."""
+
+    person: str
+    role: str
+    instrument: str | None = None
+
+
+class ChartEntry(Item):
+    """One row of a chart."""
+
+    chart: str
+    rank: int
+    name: str
+    artist: str | None = None
+    listeners: int | None = None
+    playcount: int | None = None
+    as_of: dt.date
+
+
+class Award(Item):
+    """An award won or a nomination."""
+
+    award: str
+    year: int | None = None
+    result: str
+    work: str | None = None
+
+
+class Video(Item):
+    """A video of a performance."""
+
+    title: str
+    channel: str
+    published: dt.date
+    views: int | None = None
+    duration_s: int | None = None
+    kind: str
+
+
+class Cover(Item):
+    """A cover version of a song."""
+
+    title: str
+    artist: str
+    year: int | None = None
+    video_url: str | None = None
+
+
+class Event(Item):
+    """A concert."""
+
+    name: str
+    artist: str
+    venue: str
+    city: str
+    country: str
+    date: dt.date
+    ticket_status: str | None = None
+
+
+class Article(Item):
+    """A news article."""
+
+    title: str
+    outlet: str
+    published: dt.datetime
+    snippet: str | None = None
+
+
+class WebResult(Item):
+    """A web search result."""
+
+    title: str
+    snippet: str
+    published: dt.date | None = None
+
+
+def parse_datetime(text: str | None) -> dt.datetime | None:
+    """Read an ISO date or time as an aware datetime, so all sort together.
+
+    Args:
+        text: The text to read.
+
+    Returns:
+        The value in UTC, or None if it is empty or invalid.
+    """
+    try:
+        value = dt.datetime.fromisoformat(text or "")
+    except ValueError:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=dt.UTC)
+    return value.astimezone(dt.UTC)
+
+
+def parse_year(text: str | None) -> int | None:
+    """Read the year from a date such as 1984, 1984-12 or 1984-12-01.
+
+    Args:
+        text: The text to read.
+
+    Returns:
+        The year, or None if there is none.
+    """
+    match = re.match(r"\d{4}", text or "")
+    return int(match.group()) if match else None
+
+
+def parse_int(value: str | int | None) -> int | None:
+    """Read a count that an API may send as text.
+
+    Args:
+        value: The value to read.
+
+    Returns:
+        The number, or None if it is missing or invalid.
+    """
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
