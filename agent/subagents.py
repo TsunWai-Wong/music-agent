@@ -1,17 +1,7 @@
-"""Sub-agents: fresh context, own tools and skills, own middleware stack.
+"""Sub-agents: fresh context, their own tools, their own middleware.
 
-A sub-agent is a capability. It takes a SubTask, does a run_job, returns a
-SubResult. It has no opinion about whether anyone waits for it — that is the
-caller's business, which is why the same reviewer is blocking at one seam and
-the same memory writer is fire-and-forget at another.
-
-Two ways in, and the difference is who decides it runs:
-
-    the model decides   -> expose_as_tool()   research, code search
-    the system decides  -> a middleware       reviewer, memory writer
-
-A reviewer the model can choose is a reviewer the model can decline, so
-guardrail sub-agents are never given a tool adapter.
+The model chooses some through expose_as_tool(). The system chooses the rest
+through middleware. Guardrails stay system-chosen, or the model could skip them.
 """
 
 from __future__ import annotations
@@ -29,40 +19,30 @@ from pydantic import BaseModel, ConfigDict, Field
 from .event_store import RunState
 from .monitoring import get_tracer
 
-if TYPE_CHECKING:  # pragma: no cover - import cycle: Agent imports middleware
+if TYPE_CHECKING:
+    from src.config import Settings
+
     from .agent import Agent
+    from .tool_registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)
 
 
 class DepthExceeded(RuntimeError):
-    """A sub-agent tried to spawn past its spec's depth cap.
-
-    max_turns bounds one loop; this bounds the tree. Without it, a sub-agent
-    holding the delegate tool can spawn sub-agents forever.
-    """
+    """A sub-agent tried to spawn past its depth limit."""
 
 
 class Mode(str, Enum):
-    """When the caller cashes the ticket.
+    """When the caller collects a sub-agent's result."""
 
-    One mechanism, three policies — the spawn is identical, only the moment you
-    call .get_result() differs.
-    """
-
-    BLOCKING = "blocking"  # immediately: reviewer before the final answer
-    DEFERRED = "deferred"  # at a later seam: research that runs alongside
-    ASYNC = "async"  # never: writing long-term memory
+    BLOCKING = "blocking"
+    DEFERRED = "deferred"
+    ASYNC = "async"
 
 
 class SubTask(BaseModel):
-    """The brief. Structured because the commonest sub-agent failure in
-    practice is not a bad model, it is an under-specified task.
-
-    Fresh context is the point of a sub-agent, and the price of it is that
-    nothing the parent knows carries over unless it is written down here.
-    """
+    """The brief. A sub-agent knows only what is written here."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -73,6 +53,7 @@ class SubTask(BaseModel):
     returns: str = ""
 
     def render_brief(self) -> str:
+        """Return the brief as prompt text."""
         blocks = [self.task]
         if self.context:
             blocks.append(f"[Context]\n{self.context}")
@@ -86,8 +67,7 @@ class SubTask(BaseModel):
 
 
 class SubResult(BaseModel):
-    """What comes back. Carries usage so the parent's budget is not blind to
-    the work it delegated."""
+    """What a sub-agent returns, with usage for the parent's budget."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -102,66 +82,108 @@ class SubResult(BaseModel):
 
 @dataclass(frozen=True)
 class SubAgentSpec:
-    """Recipe on how to build one sub-agent, and the limits it runs under.
+    """How to build one sub-agent, and its limits.
 
-    `build` is a factory rather than an instance because fresh context is not
-    free: each spawn needs its own skills.fork(), so that one run's load_skill
-    never shows up in another's instructions.
+    `build` is a factory because each spawn needs its own forked skills.
     """
 
     name: str
     build: Callable[[], Agent]
+    max_turns: int
+    max_depth: int
     default_mode: Mode = Mode.BLOCKING
-    max_turns: int = 8
-    max_depth: int = 1
-    # Read by the model when this sub-agent is exposed as a tool. Unused
-    # otherwise, since a system-chosen sub-agent is invisible to the model.
+    # Read by the model only when exposed as a tool.
     tool_description: str = ""
 
 
 @dataclass
 class Handle:
-    """A ticket for a spawned sub-agent. Cash it whenever the caller needs to —
-    or never."""
+    """A ticket for a spawned sub-agent."""
 
     name: str
     seq: int
     _future: Future
 
     def is_done(self) -> bool:
+        """Say whether the sub-agent has finished."""
         return self._future.done()
 
     def get_result(self, timeout: float | None = None) -> SubResult:
+        """Wait for the result, up to `timeout` seconds."""
         return self._future.result(timeout=timeout)
 
 
 class SubAgentRegistry:
-    """Sub-agents by name. Configuration only — the RunState holds the run.
+    """Sub-agents by name. Every path lands on spawn_agent()."""
 
-    Both trigger paths land on spawn(), so the depth check, the stamps and the
-    token rollup are written once instead of drifting apart.
-    """
+    def __init__(
+        self, settings: Settings, pool: ThreadPoolExecutor | None = None
+    ) -> None:
+        """Set up the registry.
 
-    def __init__(self, pool: ThreadPoolExecutor | None = None, max_workers: int = 4):
+        Args:
+            settings: Application settings.
+            pool: The worker pool. None builds one from settings.
+        """
+        self.settings = settings
         self._specs: dict[str, SubAgentSpec] = {}
         self._pool = pool or ThreadPoolExecutor(
-            max_workers=max_workers, thread_name_prefix="subagent"
+            max_workers=settings.subagent_max_workers, thread_name_prefix="subagent"
         )
         self._background: list[Handle] = []
 
-    def register_agent(self, spec: SubAgentSpec) -> SubAgentRegistry:
-        self._specs[spec.name] = spec
+    def register_agent(
+        self,
+        name: str,
+        build: Callable[[], Agent],
+        default_mode: Mode = Mode.BLOCKING,
+        max_turns: int | None = None,
+        max_depth: int | None = None,
+        tool_description: str = "",
+    ) -> SubAgentRegistry:
+        """Register a sub-agent.
+
+        Args:
+            name: Its name.
+            build: A factory that builds a fresh agent.
+            default_mode: When callers collect its result.
+            max_turns: Its turn limit. None uses the configured one.
+            max_depth: Its depth limit. None uses the configured one.
+            tool_description: What the model reads if it is exposed as a tool.
+
+        Returns:
+            This registry.
+        """
+        self._specs[name] = SubAgentSpec(
+            name=name,
+            build=build,
+            default_mode=default_mode,
+            max_turns=(
+                self.settings.subagent_max_turns if max_turns is None else max_turns
+            ),
+            max_depth=(
+                self.settings.subagent_max_depth if max_depth is None else max_depth
+            ),
+            tool_description=tool_description,
+        )
         return self
 
     def unregister_agent(self, name: str) -> None:
+        """Remove a sub-agent, if present."""
         self._specs.pop(name, None)
 
     def get_spec(self, name: str) -> SubAgentSpec:
+        """Return a sub-agent's spec.
+
+        Raises:
+            KeyError: The name is not registered.
+        """
         if name not in self._specs:
             raise KeyError(f"unknown sub-agent {name!r}; have {sorted(self._specs)}")
         return self._specs[name]
 
     def describe_agents(self) -> str:
+        """Return the registered sub-agents as text."""
         return "\n".join(
             f"{s.name} [{s.default_mode.value}] turns={s.max_turns} depth<={s.max_depth}"
             for s in self._specs.values()
@@ -174,11 +196,19 @@ class SubAgentRegistry:
         state: RunState,
         mode: Mode | None = None,
     ) -> Handle:
-        """Dispatch a sub-agent and hand back a ticket.
+        """Start a sub-agent and return a ticket.
 
-        Mode defaults to the spec's, but the caller wins: the same sub-agent is
-        waited for at one seam and thrown away at another, and that is the whole
-        reason timing is not baked into the sub-agent itself.
+        Args:
+            name: The sub-agent to start.
+            task: Its brief.
+            state: The parent's run.
+            mode: When the caller collects it. None uses the spec's default.
+
+        Returns:
+            A ticket for the result.
+
+        Raises:
+            DepthExceeded: The parent is already at the depth limit.
         """
         spec = self.get_spec(name)
         mode = mode or spec.default_mode
@@ -188,19 +218,17 @@ class SubAgentRegistry:
                 f"{name} refused at depth {state.depth} (max_depth={spec.max_depth})"
             )
 
-        # Stamped before it runs, so a crash mid-flight still leaves a record of
-        # what was attempted. Async work is invisible otherwise.
+        # Stamped first, so a crash still leaves a record.
         dispatched = state.append_event(
             "spawn", "subagent_dispatched", key=name, mode=mode.value
         )
         child = state.create_child(task.task)
 
-        # Captured here and attached inside the worker: OpenTelemetry context is
-        # thread-local, so without this a pooled sub-agent's spans would show up
-        # as orphan traces instead of under the run that paid for them.
+        # OTel context is thread-local, so attach it in the worker.
         parent_context = otel_context.get_current()
 
         def run_job() -> SubResult:
+            """Run the sub-agent and record how it ended."""
             token = otel_context.attach(parent_context)
             try:
                 with tracer.start_as_current_span(
@@ -218,8 +246,6 @@ class SubAgentRegistry:
                             "subagent_returned",
                             key=name,
                             of=dispatched.seq,
-                            # Not run_id=: that is an Event field now, and the
-                            # event belongs to the parent's run either way.
                             child_run_id=child.run_id,
                             tokens=child.total_tokens,
                         )
@@ -232,8 +258,6 @@ class SubAgentRegistry:
                             run_id=child.run_id,
                         )
                     except Exception as error:
-                        # Fire-and-forget work fails where nobody is listening,
-                        # so the ledger is the only place it can surface.
                         logger.exception("sub-agent %s failed", name)
                         state.append_event(
                             "spawn",
@@ -255,59 +279,62 @@ class SubAgentRegistry:
                 otel_context.detach(token)
 
         if mode is Mode.BLOCKING:
-            # Run inline rather than hopping to the pool: the caller is going to
-            # block on it immediately anyway, and staying on this thread keeps
-            # the span nesting natural and the pool free for real background work.
+            # Inline: the caller waits anyway, and span nesting stays natural.
             future: Future = Future()
             future.set_result(run_job())
             return Handle(name, dispatched.seq, future)
 
         handle = Handle(name, dispatched.seq, self._pool.submit(run_job))
         if mode is Mode.ASYNC:
-            # Nobody will ever call .get_result(), so the registry keeps the ticket:
-            # a process that exits while the notebook is still being written
-            # loses the write entirely.
+            # Kept so a process exit does not lose the work. See join_background.
             self._background.append(handle)
         return handle
 
-    def join_background(self, timeout: float = 5.0) -> list[SubResult]:
-        """Wait out any fire-and-forget work before the run walks out the door.
+    def join_background(self) -> list[SubResult]:
+        """Wait for fire-and-forget work before the process exits.
 
-        "Async" means the answer did not block on it, not that it may be killed
-        halfway. For work too slow to wait on at all, queue it durably instead
-        of spawning it here.
+        Returns:
+            The results that finished within the configured timeout.
         """
         results = []
         for handle in self._background:
             try:
-                results.append(handle.get_result(timeout=timeout))
+                results.append(
+                    handle.get_result(
+                        timeout=self.settings.subagent_join_timeout_seconds
+                    )
+                )
             except Exception as error:
                 logger.warning("background sub-agent %s: %s", handle.name, error)
         self._background.clear()
         return results
 
-    def expose_as_tool(self, tools, name: str, parallel_safe: bool = False) -> None:
-        """Let the model delegate to a sub-agent by calling it.
+    def expose_as_tool(
+        self, tools: ToolRegistry, name: str, parallel_safe: bool = False
+    ) -> None:
+        """Let the model delegate to a sub-agent by calling a tool.
 
-        Only for sub-agents the model should CHOOSE. Never for a guardrail: one
-        the model can call is one the model can decline.
+        Never use this for a guardrail: the model could decline to call it.
 
-        parallel_safe lets two delegations in one batch overlap, which is worth
-        real wall-clock time — a sub-agent run is minutes of model latency. It
-        is a claim about the sub-agent's TOOLS, not its context: fresh context
-        is guaranteed by the spec's factory, but a specialist wired to the same
-        browser or the same sandbox workspace as its parent shares mutable
-        state with it and must stay sequential.
+        Args:
+            tools: The registry to add the tool to.
+            name: The sub-agent to expose.
+            parallel_safe: Whether calls may overlap. Only true if its tools
+                share no mutable state, such as a browser or a workspace.
         """
         spec = self.get_spec(name)
 
-        def delegate_task(task: str, context: str = "", state: RunState = None) -> str:
+        def delegate_task(
+            task: str, context: str = "", state: RunState | None = None
+        ) -> str:
+            """Run the sub-agent. register_tool() reads the __doc__ set below."""
+            if state is None:
+                raise ValueError("a delegated task needs its parent's run state")
             brief = SubTask(task=task, context=context)
-            return self.spawn_agent(name, brief, state, mode=Mode.BLOCKING).get_result().text
+            return self.spawn_agent(
+                name, brief, state, mode=Mode.BLOCKING
+            ).get_result().text
 
-        # Built rather than written literally, so a spec can describe what its
-        # specialist is for while the Args block — which is what tells the model
-        # how to fill the parameters in — stays correct for every sub-agent.
         summary = spec.tool_description or (
             f"Delegate a self-contained sub-task to the {name} agent."
         )

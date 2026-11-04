@@ -1,27 +1,30 @@
-"""User memory: an append-only log, and the two seams around it.
+"""User memory: an append-only store and a writer that feeds it.
 
-    UserMemoryStore     the only writer; every statement scoped to one user
-    MemoryWriter   a middleware: when to extract, what to record, and the
-                   add / update / invalidate / noop decision for each draft
-
-No tools. The agent is never offered a way to read or write memory, because
-neither decision is better made by a model mid-answer: reading happens at
-assembly, unconditionally, and recording happens after the run.
+The agent has no memory tools. Reading happens when context is assembled, and
+writing happens after the run.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..llm_service import LLMService
+from .database import Database
 from .embedder import load_embedder
 from .memory_store import UserMemoryStore
 from .memory_writer import MemoryWriter
 from .types import (
-    DEFAULT_USER_ID,
     MemoryContent,
     MemoryContents,
     MemoryOperation,
     MemoryType,
 )
 
+if TYPE_CHECKING:
+    from src.config import Settings
+
 __all__ = [
-    "DEFAULT_USER_ID",
+    "Database",
     "MemoryContent",
     "MemoryContents",
     "MemoryOperation",
@@ -33,19 +36,36 @@ __all__ = [
 ]
 
 
-def build_memory(llm=None, user_id: str = DEFAULT_USER_ID):
-    """Assemble the store and the writer around it.
+def build_memory(
+    settings: Settings, llm: LLMService | None = None, user_id: str | None = None
+) -> tuple[MemoryWriter, UserMemoryStore]:
+    """Build the store and its writer.
 
-    Returns (writer, store). The caller registers the first as middleware and
-    hands the second to the agent, which queries it per request — the whole of
-    the setup.
+    Register the writer as middleware, and give the store to the agent.
 
-    A missing embedder is not an error: `load_embedder()` returns None when the
-    model files are absent and retrieval falls back to keyword matching.
+    Args:
+        settings: Application settings.
+        llm: The model service. None builds one from settings.
+        user_id: Whose memories. None uses the configured default.
+
+    Returns:
+        The writer and the store.
+
+    Raises:
+        ValueError: DATABASE_URL is not set.
     """
-    from ..llm_service import LLMService
-
-    llm = llm or LLMService()
-    store = UserMemoryStore(embedder=load_embedder())
+    if settings.database_url is None:
+        raise ValueError("Memory needs DATABASE_URL in .env.")
+    store = UserMemoryStore(
+        settings,
+        Database(settings.database_url.get_secret_value()),
+        embedder=load_embedder(settings),
+    )
     store.ensure_schema()
-    return MemoryWriter(store, llm, user_id), store
+    writer = MemoryWriter(
+        settings,
+        store,
+        llm or LLMService(settings),
+        user_id or settings.memory_default_user_id,
+    )
+    return writer, store

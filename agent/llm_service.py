@@ -1,11 +1,13 @@
+"""Call models with retries, backoff and fallback down a chain."""
+
+from __future__ import annotations
+
 import logging
-import os
 import random
 import time
 from collections.abc import Callable
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
-from dotenv import load_dotenv
 from pydantic import BaseModel
 
 from .models import ModelGateway, StructuredResponse
@@ -15,86 +17,58 @@ from .providers import (
     ChatResponse,
     Message,
     Provider,
-    registry,
 )
 from .providers.errors import ErrorClass, classify_error
 from .providers.fallback import (
-    DEFAULT_PROVIDER,
-    EXHAUSTED_REST,
-    UNAVAILABLE_REST,
     AllModelsFailed,
     CooldownRecord,
     ModelChoice,
     ProviderUnavailable,
     load_chain,
 )
-from .providers.fallback import cooldowns as shared_cooldowns
+from .providers.model_registry import build_registry
 from .tool_registry import ToolSchema
+
+if TYPE_CHECKING:
+    from openinference.instrumentation._spans import OpenInferenceSpan
+    from src.config import Settings
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)
-
-BACKOFF_SECONDS = 2.0
 
 
 class LLMService:
     """Provider-agnostic entry point for model calls.
 
-    Owns the cross-cutting concerns — retries, fallback, backoff, logging — so
-    that every adapter under providers/ is left with request and response
-    translation and nothing else. Which model answers is decided here and
-    nowhere else.
-
-    It works down a chain of models rather than holding one. When the preferred
-    model will not answer, the next one takes the call; when it is a model that
-    turned the call away, it is left resting for a while so the following calls
-    do not pay its timeout again to learn the same thing. Every call still
-    starts from the top of the chain, so a run that had to settle for a backup
-    is back on its first choice the moment that one recovers.
+    Every call starts at the top of the chain and skips resting models.
     """
-
-    chain: list[ModelChoice]
-    cooldowns: CooldownRecord
-    backoff_seconds: float
 
     def __init__(
         self,
+        settings: Settings,
         chain: list[ModelChoice | dict] | None = None,
         model: str | None = None,
-        backoff_seconds: float = BACKOFF_SECONDS,
         cooldowns: CooldownRecord | None = None,
     ) -> None:
-        """Build a service around a chain of models to try in order.
+        """Build a service around a chain of models.
 
-        Passing `model` alone pins the service to that one model with no
-        fallback, which is what a caller who has already chosen — a reviewer, a
-        summarizer — is asking for. Passing neither reads the chain from the
-        environment, so the eval scripts can be pointed elsewhere untouched.
+        Args:
+            settings: Application settings.
+            chain: Models to try in order. None reads the chain from settings.
+            model: Pin the service to this one model, with no fallback.
+            cooldowns: Pass one record to several services so they share rests.
         """
-        load_dotenv()
         if chain is None and model is not None:
-            chain = [
-                {
-                    "provider": os.getenv("LLM_PROVIDER", DEFAULT_PROVIDER),
-                    "model": model,
-                }
-            ]
-        self.chain = load_chain(chain)
-        # Shared by default: every LLMService in the process draws on the same
-        # accounts, so one of them discovering a rate limit should spare the
-        # rest from rediscovering it.
-        self.cooldowns = cooldowns or shared_cooldowns
-        self.backoff_seconds = backoff_seconds
+            chain = [{"provider": settings.llm_provider, "model": model}]
+        self.settings = settings
+        self.registry = build_registry()
+        self.chain = load_chain(settings, self.registry, chain)
+        self.cooldowns = cooldowns or CooldownRecord()
         self._providers: dict[tuple[str, str | None], Provider] = {}
 
     @property
     def token_budget(self) -> int:
-        """The budget of the model most likely to take the next call.
-
-        An estimate, not a promise: if the call ends up falling through to a
-        model with a smaller window, that overflow reads as unavailable and the
-        chain simply moves on again.
-        """
+        """The budget of the model most likely to take the next call."""
         return self.cooldowns.get_ready_models(self.chain)[0].token_budget
 
     def send_chat(
@@ -105,16 +79,20 @@ class LLMService:
         text_format: type[BaseModel] | None = None,
         model: str | None = None,
     ) -> ChatResponse:
-        """Call the best available model, working down the chain as needed.
+        """Call the best available model, working down the chain.
 
-        Pass text_format (a Pydantic model) for structured output; the parsed
-        object arrives on the returned response as response.parsed. Pass tools
-        for agentic tool calling, and system for the instruction — never as an
-        entry in messages, since providers place it differently. Passing model
-        pins this one call to that model, with no fallback.
+        Args:
+            messages: The conversation.
+            system: The system instruction.
+            tools: Tools the model may call.
+            text_format: A Pydantic model for structured output.
+            model: Pin this call to one model, with no fallback.
 
-        Raises whatever the provider raised if it was a bad request, and
-        AllModelsFailed once the chain runs out.
+        Returns:
+            The model's response.
+
+        Raises:
+            AllModelsFailed: The chain ran out.
         """
         return self._run_chain(
             "llm.chat",
@@ -137,20 +115,25 @@ class LLMService:
         model: str | None,
         timeout: float,
     ) -> StructuredResponse[T]:
-        """Get one validated response, working down the chain as needed.
+        """Get one validated response, working down the chain.
 
-        This is the ModelGateway contract, so workflow code can take an
-        LLMService wherever it asks for a gateway. Retries, fallback, pinning
-        by model and the errors raised are those of chat().
+        Output that misses response_model raises at once, with no retry.
 
-        Each attempt may wait up to timeout seconds, so a call makes at most
-        the sum of every choice's max_attempts attempts. A response that does
-        not match response_model is a permanent error: it raises at once, with
-        no retry and no fallback. Only providers with a generate() method can
-        answer; one without it fails the call as a permanent error.
+        Args:
+            system: The system text.
+            prompt: The user text.
+            response_model: The Pydantic model the response must match.
+            model: Pin this call to one model, with no fallback.
+            timeout: Seconds to wait on each attempt.
+
+        Returns:
+            The validated response.
         """
 
-        def call_provider(provider: Provider, choice: ModelChoice) -> StructuredResponse[T]:
+        def call_provider(
+            provider: Provider, choice: ModelChoice
+        ) -> StructuredResponse[T]:
+            """Ask one provider for a structured response."""
             gateway = cast(ModelGateway, provider)
             return gateway.generate_response(
                 system, prompt, response_model, model=choice.model, timeout=timeout
@@ -164,12 +147,7 @@ class LLMService:
         model: str | None,
         call: Callable[[Provider, ModelChoice], R],
     ) -> R:
-        """Run call against the chain with retries, backoff and fallback.
-
-        The whole thing sits in one span, waiting included. Auto-instrumentation
-        already times each attempt; what it cannot show is the sleeping between
-        them, so a rate-limited call would otherwise read as an unexplained gap.
-        """
+        """Run a call against the chain with retries, backoff and fallback."""
         with tracer.start_as_current_span(
             span_name, openinference_span_kind="chain"
         ) as span:
@@ -186,33 +164,35 @@ class LLMService:
                         failures.append((choice, error))
                         error_class = classify_error(error)
 
-                        # A request every model would reject identically.
-                        # Walking the chain would only bill for the same
-                        # mistake several times over.
+                        # Every model would reject this the same way.
                         if error_class is ErrorClass.PERMANENT:
                             raise
 
-                        # A rate-limited model is treated like an unavailable
-                        # one: the next model is tried now, not after a wait.
+                        # Try the next model now rather than wait on this one.
                         if error_class in (
                             ErrorClass.UNAVAILABLE,
                             ErrorClass.RATE_LIMITED,
                         ):
                             self._rest_model(
-                                span, choice, error, "unavailable", UNAVAILABLE_REST
+                                span,
+                                choice,
+                                error,
+                                "unavailable",
+                                self.settings.llm_unavailable_rest_seconds,
                             )
                             break
                         if attempt == choice.max_attempts:
                             self._rest_model(
-                                span, choice, error, "out of attempts", EXHAUSTED_REST
+                                span,
+                                choice,
+                                error,
+                                "out of attempts",
+                                self.settings.llm_exhausted_rest_seconds,
                             )
                             break
                         waited += self._wait_backoff(span, choice, error, attempt)
                     else:
-                        # Depth counts from the full chain, not from what was
-                        # left after resting models were skipped: a backup that
-                        # answers because the first choice was skipped is still
-                        # a backup, and must not read as depth 0.
+                        # Index in the full chain, so a backup never reads as 0.
                         self._record_answer(
                             span,
                             choice,
@@ -226,25 +206,21 @@ class LLMService:
             raise AllModelsFailed(failures) from failures[-1][1]
 
     def _select_chain(self, model: str | None) -> list[ModelChoice]:
-        """The chain for one call. A model override pins it to that model."""
+        """Return the chain for one call. A model override pins it."""
         if model is None:
             return self.chain
         return [self.chain[0].model_copy(update={"model": model})]
 
     def _build_provider(self, choice: ModelChoice) -> Provider:
-        """Build the adapter for a choice the first time it is needed.
+        """Build a choice's adapter the first time it is needed.
 
-        Lazily, because constructing one opens a client and reads an API key:
-        building the whole chain up front would mean nobody could start without
-        credentials for every provider in it. A provider that cannot be built
-        is reported as unavailable rather than fatal, so a missing SDK costs
-        the chain one entry instead of the whole call.
+        Lazy, so nobody needs credentials for every provider in the chain.
         """
         if choice.key not in self._providers:
             try:
-                self._providers[choice.key] = registry.get_provider(choice.provider)(
-                    model=choice.model, timeout=choice.timeout
-                )
+                self._providers[choice.key] = self.registry.get_provider(
+                    choice.provider
+                )(self.settings, model=choice.model, timeout=choice.timeout)
             except Exception as error:
                 raise ProviderUnavailable(
                     f"{choice} could not be built: {error}"
@@ -253,13 +229,13 @@ class LLMService:
 
     def _rest_model(
         self,
-        span,
+        span: OpenInferenceSpan,
         choice: ModelChoice,
         error: Exception,
         reason: str,
         rest_seconds: float,
     ) -> None:
-        """Rest this model and hand the call to the next one in the chain."""
+        """Rest a model and hand the call to the next one."""
         self.cooldowns.rest_model(choice, rest_seconds)
         span.add_event(
             "failover",
@@ -274,14 +250,15 @@ class LLMService:
         )
 
     def _wait_backoff(
-        self, span, choice: ModelChoice, error: Exception, attempt: int
+        self,
+        span: OpenInferenceSpan,
+        choice: ModelChoice,
+        error: Exception,
+        attempt: int,
     ) -> float:
-        """Sleep before asking the same model again, and return what that cost."""
-        delay = self.backoff_seconds * 2 ** (attempt - 1)
-        # Equal jitter: half the wait fixed, half random. Sub-agents fan out
-        # four at a time onto one provider, and a delay that is purely a
-        # function of the attempt number brings all four back on the same
-        # second to take the same rate limit again.
+        """Sleep before retrying a model, and return the delay."""
+        delay = self.settings.llm_backoff_seconds * 2 ** (attempt - 1)
+        # Half random, so parallel callers do not retry together.
         delay = delay / 2 + random.uniform(0, delay / 2)
         span.add_event(
             "retry",
@@ -305,18 +282,14 @@ class LLMService:
 
     @staticmethod
     def _record_answer(
-        span,
+        span: OpenInferenceSpan,
         choice: ModelChoice,
         provider: Provider,
         depth: int,
         retries: int,
         waited: float,
     ) -> None:
-        """Note which model answered, and what it took to get there.
-
-        fallback_depth is 0 when the first choice answered. Without it a quiet
-        slide onto the cheap backup model would never show up anywhere.
-        """
+        """Note which model answered and what it took."""
         span.set_attribute("llm.provider", choice.provider)
         span.set_attribute("llm.model", choice.model or provider.default_model)
         span.set_attribute("llm.fallback_depth", depth)
@@ -327,10 +300,12 @@ class LLMService:
     def build_user_message(text: str, files: list[str] | None = None) -> Message:
         """Build one user turn.
 
-        No longer a forward to the provider: a Message is neutral, so this is
-        construction rather than translation. Kept here because every caller
-        already had it, and because attachments are named by reference — the
-        adapter is what decides how to carry the bytes.
+        Args:
+            text: The message text.
+            files: Paths or URLs to attach.
+
+        Returns:
+            The message.
         """
         return Message(
             role="user",

@@ -1,28 +1,18 @@
-"""Adapter for the Google Gemini API.
-
-Written as the test of whether the neutral Message type earned its keep: this
-file translates, and nothing above it changed to accommodate it.
-
-Gemini disagrees with Chat Completions on nearly every surface detail — the
-assistant is called "model", the system prompt is config rather than a message,
-tool results come back under the user role, and they are paired to their call by
-*name* rather than by id. All four differences die here.
-"""
+"""Adapter for the Google Gemini API."""
 
 from __future__ import annotations
 
 import json
 import mimetypes
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from pydantic import BaseModel
 
-from ..models import StructuredResponse
+from ..models import JsonObject, StructuredResponse
 from ..tool_registry import ToolSchema
 from .base import (
-    DEFAULT_TIMEOUT,
     ChatResponse,
     Message,
     ToolCall,
@@ -31,8 +21,9 @@ from .base import (
 )
 from .errors import StructuredOutputError
 
-
-DEFAULT_MODEL = "gemini-2.5-flash"
+if TYPE_CHECKING:
+    from google.genai.types import GenerateContentResponse, GenerateContentResponseUsageMetadata
+    from src.config import Settings
 
 IMAGE_SUFFIXES = frozenset(
     {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"}
@@ -42,29 +33,33 @@ IMAGE_SUFFIXES = frozenset(
 class GeminiProvider:
     """Translate neutral Messages to and from google-genai."""
 
-    default_model: str
-
     def __init__(
         self,
+        settings: Settings,
         model: str | None = None,
-        api_key: str | None = None,
-        timeout: float | None = DEFAULT_TIMEOUT,
+        *,
+        timeout: float | None,
     ) -> None:
-        # Imported here, not at module scope: registry.py registers this class
-        # at import time, and a top-level import would make the whole agent
-        # package unimportable for anyone who has not installed the SDK.
+        """Build the client.
+
+        Args:
+            settings: Application settings.
+            model: The default model. None uses the configured one.
+            timeout: Seconds before a request is abandoned. None means no limit.
+        """
+        # Imported here so the package loads without the SDK installed.
         from google import genai
         from google.genai import types
 
-        # HttpOptions counts in milliseconds, where every other timeout in this
-        # package is in seconds.
+        api_key = settings.gemini_api_key
         self.client = genai.Client(
-            api_key=api_key,
+            api_key=api_key.get_secret_value() if api_key else None,
+            # HttpOptions counts in milliseconds.
             http_options=types.HttpOptions(timeout=int(timeout * 1000))
             if timeout
             else None,
         )
-        self.default_model = model or DEFAULT_MODEL
+        self.default_model = model or settings.gemini_model
 
     def send_chat(
         self,
@@ -74,12 +69,11 @@ class GeminiProvider:
         text_format: type[BaseModel] | None = None,
         model: str | None = None,
     ) -> ChatResponse:
+        """Send one turn. See Provider.send_chat."""
         from google.genai import types
 
-        config: dict[str, Any] = {}
+        config: JsonObject = {}
         if system is not None:
-            # Config, not a message — the reason the protocol keeps `system` a
-            # separate argument instead of letting callers prepend a turn.
             config["system_instruction"] = system
         if tools is not None:
             config["tools"] = [
@@ -115,15 +109,14 @@ class GeminiProvider:
             system: The system text.
             prompt: The user text.
             response_model: The Pydantic model the response must match.
-            model: The model to use, or ``None`` for this provider's default.
-            timeout: Seconds to wait for Gemini before giving up.
+            model: The model to use. None uses this provider's default.
+            timeout: Seconds to wait for Gemini.
 
         Returns:
-            The validated response with the model that answered and its usage.
+            The validated response with its model and usage.
 
         Raises:
-            StructuredOutputError: If the response is empty or does not match
-                ``response_model``.
+            StructuredOutputError: The response is empty or does not match.
         """
         from google.genai import types
 
@@ -144,24 +137,12 @@ class GeminiProvider:
             usage=self._parse_usage(getattr(response, "usage_metadata", None)),
         )
 
-    # -- outbound ------------------------------------------------------------
+    def _build_contents(self, messages: list[Message]) -> list[JsonObject]:
+        """Translate Messages into Gemini `contents`.
 
-    def _build_contents(self, messages: list[Message]) -> list[dict]:
-        """Translate neutral Messages into Gemini `contents`.
-
-        Consecutive same-role turns are merged, which Chat Completions never
-        needs and Gemini always does — it validates strict user/model
-        alternation. Three ordinary things produce a run of same-role turns:
-        the answers to a parallel tool batch (all function_responses, all under
-        the user role), an Inject from a guardrail landing right after the
-        user's question, and a conversation summary immediately followed by the
-        first turn it did not cover.
-
-        Merging here rather than upstream is deliberate. None of those runs is
-        malformed — OpenAI accepts every one of them — so this is a fact about
-        Gemini's wire format, and the neutral history stays neutral.
+        Merges consecutive same-role turns: Gemini requires strict alternation.
         """
-        contents: list[dict] = []
+        contents: list[JsonObject] = []
         for message in messages:
             item = self._build_content(message)
             if contents and contents[-1]["role"] == item["role"]:
@@ -170,7 +151,8 @@ class GeminiProvider:
                 contents.append(item)
         return contents
 
-    def _build_content(self, message: Message) -> dict:
+    def _build_content(self, message: Message) -> JsonObject:
+        """Translate one Message into a Gemini content."""
         if message.role == "tool":
             result = message.tool_result
             return {
@@ -178,10 +160,7 @@ class GeminiProvider:
                 "parts": [
                     {
                         "function_response": {
-                            # By NAME, where Chat Completions pairs by id. This
-                            # is why ToolResult carries both: the neutral type
-                            # holds the union of what providers need, not the
-                            # overlap, so neither adapter has to invent one.
+                            # Gemini pairs results by name, not id.
                             "name": result.name,
                             "response": {"output": result.output},
                         }
@@ -190,15 +169,14 @@ class GeminiProvider:
             }
 
         if message.role == "assistant":
-            parts: list[dict] = []
+            parts: list[JsonObject] = []
             if message.text:
                 parts.append({"text": message.text})
             parts.extend(
                 {"function_call": {"name": call.name, "args": call.arguments}}
                 for call in message.tool_calls
             )
-            # Never an empty parts list: Gemini rejects a content with no parts,
-            # and a pure tool-call turn has no text at all.
+            # Gemini rejects a content with no parts.
             return {"role": "model", "parts": parts or [{"text": ""}]}
 
         return {
@@ -210,14 +188,8 @@ class GeminiProvider:
         }
 
     @classmethod
-    def _build_file_part(cls, file: str) -> dict:
-        """Inline an attachment as bytes.
-
-        A URL is not fetched here: Gemini takes a file_uri only for something
-        already uploaded to its Files API, and silently accepting an arbitrary
-        http URL would make this adapter a fetcher of whatever a tool result
-        happened to name.
-        """
+    def _build_file_part(cls, file: str) -> JsonObject:
+        """Inline a local image as bytes. URLs are refused, not fetched."""
         name = file if "://" not in file else urlparse(file).path
         suffix = Path(name).suffix.lower()
         if suffix not in IMAGE_SUFFIXES:
@@ -233,23 +205,19 @@ class GeminiProvider:
         return {"inline_data": {"mime_type": mime, "data": Path(file).read_bytes()}}
 
     @staticmethod
-    def _build_declaration(schema: ToolSchema) -> dict:
-        # Flat, where Chat Completions nests the same fields under "function".
+    def _build_declaration(schema: ToolSchema) -> JsonObject:
+        """Translate a neutral tool schema into a function declaration."""
         return schema.model_dump(exclude_none=True)
 
-    # -- inbound -------------------------------------------------------------
-
     @staticmethod
-    def _parse_response(response: Any) -> ChatResponse:
+    def _parse_response(response: GenerateContentResponse) -> ChatResponse:
+        """Flatten a Gemini response into a ChatResponse."""
         parts = response.candidates[0].content.parts or []
 
         texts = [p.text for p in parts if getattr(p, "text", None)]
         tool_calls = [
             ToolCall(
-                # Synthesized: Gemini sends no call id, and every caller above
-                # this line is allowed to assume there is one. Deriving it from
-                # the name and arguments keeps it stable if the same turn is
-                # translated twice.
+                # Gemini sends no call id, so derive one from the call.
                 id=f"gemini-{index}-{abs(hash(json.dumps(dict(p.function_call.args), sort_keys=True, default=str)))}",
                 name=p.function_call.name,
                 arguments=dict(p.function_call.args or {}),
@@ -268,20 +236,20 @@ class GeminiProvider:
         )
 
     @staticmethod
-    def _parse_usage(meta: Any) -> Usage | None:
-        """Map Gemini's usage metadata onto the neutral Usage, if it came."""
+    def _parse_usage(meta: GenerateContentResponseUsageMetadata | None) -> Usage | None:
+        """Map Gemini's usage metadata onto Usage, if present."""
         if not meta:
             return None
         return Usage(
-            # prompt/candidates, where Chat Completions says
-            # prompt/completion and the Responses API said input/output.
             input_tokens=getattr(meta, "prompt_token_count", 0) or 0,
             output_tokens=getattr(meta, "candidates_token_count", 0) or 0,
             total_tokens=getattr(meta, "total_token_count", 0) or 0,
         )
 
     @staticmethod
-    def _parse_output[T: BaseModel](response: Any, response_model: type[T]) -> T:
+    def _parse_output[T: BaseModel](
+        response: GenerateContentResponse, response_model: type[T]
+    ) -> T:
         """Validate the SDK's parsed object, or else the response's JSON text."""
         parsed = getattr(response, "parsed", None)
         if isinstance(parsed, response_model):

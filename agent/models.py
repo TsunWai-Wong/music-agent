@@ -1,26 +1,18 @@
-"""The contract between the playlist workflow and any model provider.
+"""The contract between the workflow and any model provider.
 
-The workflow asks a ``ModelGateway`` for an instance of a Pydantic model and
-gets it back in a ``StructuredResponse``. It never sees a vendor SDK: Gemini,
-OpenAI or a local OpenAI-compatible server each sit behind this interface, and
-a test can stand in for all of them with a few lines.
-
-This module imports nothing but Pydantic, so using the contract never loads a
-provider.
+Imports only Pydantic, so using it never loads a provider SDK.
 """
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# JSON whose shape is set by outside APIs or by callers.
+JsonObject = dict[str, Any]
+
 
 class Usage(BaseModel):
-    """Token counts reported for one model call.
-
-    Reported by the provider's API rather than estimated locally, so they are
-    the numbers that were actually billed. Providers name them differently
-    (input/output, prompt/completion, prompt/candidates); an implementation
-    maps its own names onto these three.
+    """Token counts the provider reported for one model call.
 
     Attributes:
         input_tokens: Tokens in the system text and the prompt.
@@ -36,10 +28,10 @@ class Usage(BaseModel):
 
 
 class StructuredResponse[T: BaseModel](BaseModel):
-    """A validated model response and the metadata of the call that made it.
+    """A validated model response and the metadata of its call.
 
     Attributes:
-        output: The response, already validated as the requested model.
+        output: The response, validated as the requested model.
         model: The model that answered.
         usage: Token counts, or ``None`` when the provider did not report them.
     """
@@ -65,17 +57,14 @@ class ModelGateway(Protocol):
     ) -> StructuredResponse[T]:
         """Generate one response and validate it as ``response_model``.
 
-        An implementation raises instead of returning output that does not
-        validate.
-
         Args:
             system: The system text.
             prompt: The user text.
             response_model: The Pydantic model the response must match.
             model: The model to use, or ``None`` for the provider's default.
-            timeout: Seconds to wait for the provider before giving up.
+            timeout: Seconds to wait for the provider.
 
         Returns:
-            The validated response with the model that answered and its usage.
+            The validated response with its model and usage.
         """
         ...

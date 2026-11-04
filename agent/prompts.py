@@ -1,19 +1,20 @@
+"""System instructions for every model call."""
+
+
 class Prompt:
+    """The prompts, one method each."""
+
     @classmethod
-    def get_agent_prompt(cls):
+    def get_agent_prompt(cls) -> str:
+        """Return the main agent's instruction."""
         return """
 You're a expert assistant.
 Keep trying when there is an error.
 """
 
     @classmethod
-    def get_planning_nudge(cls):
-        """Planning happens in the main agent, in its own context.
-
-        Appended to the instruction rather than run as a separate stage: the
-        plan is worth having because the model reads it while working, and a
-        plan produced in a context the executor cannot see buys nothing.
-        """
+    def get_planning_nudge(cls) -> str:
+        """Return text that asks the agent to plan in its own context."""
         return """
 Before your first tool call, write a short numbered plan of how you intend to
 work: what you will look at, what you will change, and how you will know it
@@ -23,13 +24,8 @@ Follow it, and say so plainly when what you find means the plan has to change.
 """
 
     @classmethod
-    def get_reviewer_prompt(cls):
-        """The reviewer reads the artifact, never the transcript.
-
-        Most of the value is the fresh context and seeing the result instead of
-        the reasoning that produced it. Running it on a second model helps only
-        for blind spots the first model shares with itself.
-        """
+    def get_reviewer_prompt(cls) -> str:
+        """Return the reviewer's instruction. It reads the result, never the transcript."""
         return """
 You are reviewing another agent's work. You did not do the work and you cannot
 see how it was done — judge only what you are given.
@@ -49,18 +45,8 @@ never requested.
 """
 
     @classmethod
-    def get_extract_prompt(cls):
-        """The extractor: it proposes memories and never chooses a verb.
-
-        Whether a fact is new or a revision is settled by the reconciler
-        against what is actually stored, so nothing here asks the model to
-        decide it — being told to "update if it already exists" would invite it
-        to guess about rows it has never seen.
-
-        Structured output rather than tool calls: one call returns every draft
-        at once, which is what lets the writer be a middleware instead of a
-        sub-agent with a tool registry and a loop of its own.
-        """
+    def get_extract_prompt(cls) -> str:
+        """Return the extractor's instruction. It proposes memories, never verbs."""
         return """
 You read a finished conversation and return what is worth remembering about the
 user, as a list of memories. Return an empty list when there is nothing.
@@ -98,14 +84,8 @@ user actually said it, you are inferring, so mark it 1 or leave it out.
 """
 
     @classmethod
-    def get_reconcile_prompt(cls):
-        """The judgment call, on candidates the system has already retrieved.
-
-        Deliberately narrow: the model is shown a proposed memory and the
-        existing ones that might cover it, and picks one of four verbs. It
-        cannot name an id it was not shown, so the worst case is a bad choice
-        among real rows rather than a write against an invented one.
-        """
+    def get_reconcile_prompt(cls) -> str:
+        """Return the instruction for choosing a verb from rows already retrieved."""
         return """
 You are maintaining a store of memories about one user.
 
@@ -138,7 +118,8 @@ Give a short reason, naming what you compared against.
 """
 
     @classmethod
-    def get_browser_prompt(cls):
+    def get_browser_prompt(cls) -> str:
+        """Return the browser agent's instruction."""
         return """
 You control a web browser through the page's accessibility tree.
 
@@ -156,7 +137,8 @@ When the task is done, answer the user in plain text without calling more tools.
 """
 
     @classmethod
-    def get_summary_prompt(cls):
+    def get_summary_prompt(cls) -> str:
+        """Return the conversation summarizer's instruction."""
         return """
 You are compressing the earlier part of a conversation between a user and a
 song recommendation assistant. The assistant will keep talking to the user
@@ -181,13 +163,8 @@ that does not appear in the transcript.
 """
 
     @classmethod
-    def get_rewrite_prompt(cls):
-        """The rewriter produces search queries and nothing else.
-
-        The dominant failure is over-decomposition: a model told it may split
-        questions will split ones that did not need it, and each extra query
-        buys a search per backend for a worse ranking. Hence the second rule.
-        """
+    def get_rewrite_prompt(cls) -> str:
+        """Return the query rewriter's instruction. Over-splitting is its main failure."""
         return """
 You turn a question into the search queries that will find documents answering
 it. You are not answering the question.
@@ -206,8 +183,9 @@ Return only the queries, shortest first.
 """
 
     @classmethod
-    def get_judge_prompt(cls):
-       return """
+    def get_judge_prompt(cls) -> str:
+        """Return the recommendation judge's instruction."""
+        return """
 You are judging a song recommendation assistant.
 
 You are given a JSON object with three fields:
@@ -262,7 +240,8 @@ Judging rules:
 """
 
     @classmethod
-    def get_truth_prompt(cls):
+    def get_truth_prompt(cls) -> str:
+        """Return the instruction for writing ground-truth questions."""
         return """
 You emulate a music fan browsing a song search engine.
 

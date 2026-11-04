@@ -1,12 +1,4 @@
-"""What a failed model call means.
-
-Every provider raises its own exception types, but the caller only ever needs
-one of a few answers: ask the same model again, ask again after a wait, ask the
-next model, or stop.
-Deciding that here rather than on each adapter is what lets the rule be written
-once and read in one place — the reason Provider no longer carries its own
-is_retryable.
-"""
+"""Decide what a failed model call means, in one place for all providers."""
 
 from enum import Enum
 
@@ -14,44 +6,32 @@ from enum import Enum
 class ErrorClass(Enum):
     """How LLMService should react to one failed call."""
 
-    # A blip. The same model may well answer if asked again — a dropped
-    # connection, a 500, or output that came back malformed and would probably
-    # be sampled differently the second time.
+    # A blip. The same model may answer if asked again.
     TRANSIENT = "transient"
 
-    # Rate limited or overloaded (HTTP 429 or 529). Waiting clears it, so a
-    # caller with one model asks again later. A chain does not wait: LLMService
-    # gives the next model a turn, exactly as for UNAVAILABLE.
+    # HTTP 429 or 529. A chain moves to the next model instead of waiting.
     RATE_LIMITED = "rate_limited"
 
-    # This model cannot take the call: out of quota, unknown, no credentials, or
-    # asked for more context than it has. Waiting will not fix that soon enough
-    # to be worth waiting for, so the next model gets a turn.
+    # This model cannot take the call, so the next one gets a turn.
     UNAVAILABLE = "unavailable"
 
-    # The request itself is wrong — a broken tool schema, a malformed argument.
-    # Every model would reject it identically, so nothing is retried.
+    # The request is wrong, so nothing retries.
     PERMANENT = "permanent"
 
 
 class StructuredOutputError(ValueError):
-    """A provider's output did not match the Pydantic model that was asked for."""
+    """A provider's output did not match the requested Pydantic model."""
 
 
-# Checked first: a class name is exact where a message is a guess. Matching the
-# name rather than the type keeps this module free of any provider SDK import,
-# and separates pairs no message could — the SDK's PermissionDeniedError means
-# try another provider, while the built-in PermissionError is a locked file.
+# Checked first. Names, so this module imports no provider SDK.
 _BY_TYPE = {
     "APIConnectionError": ErrorClass.TRANSIENT,
     "APITimeoutError": ErrorClass.TRANSIENT,
     "ConnectionError": ErrorClass.TRANSIENT,
     "InternalServerError": ErrorClass.TRANSIENT,
-    # httpx's base class for timeouts, refused or dropped connections and
-    # protocol errors. The Gemini SDK lets these through unwrapped.
+    # httpx's base class. The Gemini SDK lets these through unwrapped.
     "TransportError": ErrorClass.TRANSIENT,
-    # Output that missed its schema is a prompt or schema bug that every retry
-    # would repeat while billing for it, so it is surfaced, not retried.
+    # A schema miss would repeat on every retry, so surface it.
     "JSONDecodeError": ErrorClass.PERMANENT,
     "StructuredOutputError": ErrorClass.PERMANENT,
     "ValidationError": ErrorClass.PERMANENT,
@@ -61,13 +41,11 @@ _BY_TYPE = {
     "PermissionDeniedError": ErrorClass.UNAVAILABLE,
     "ProviderUnavailable": ErrorClass.UNAVAILABLE,
     "RateLimitError": ErrorClass.RATE_LIMITED,
-    # Another provider may well accept the file this one refused.
+    # Another provider may accept the file.
     "UnsupportedFile": ErrorClass.UNAVAILABLE,
 }
 
-# Checked second, and only for codes that mean one thing. 400 is deliberately
-# absent: it covers both a broken request and a prompt that is too long, and
-# only the message can tell those apart.
+# Checked second. 400 is absent: only the message can explain it.
 _BY_STATUS = {
     408: ErrorClass.TRANSIENT,
     409: ErrorClass.TRANSIENT,
@@ -83,9 +61,7 @@ _BY_STATUS = {
     529: ErrorClass.RATE_LIMITED,
 }
 
-# Checked last: a provider with no typed exceptions and no status code leaves
-# nothing but the text. Unavailable runs first so that "context length
-# exceeded", which arrives as an ordinary 400, is not read as a caller bug.
+# Checked last. Unavailable first, so "context length" is not a bug.
 _BY_MESSAGE = (
     (
         ErrorClass.UNAVAILABLE,
@@ -121,11 +97,14 @@ _BY_MESSAGE = (
 def classify_error(error: Exception) -> ErrorClass:
     """Decide what to do about one failed model call.
 
-    Three sources of evidence, strongest first: the exception's class name (or
-    that of a parent class, so one entry covers a family such as httpx's
-    timeouts), its HTTP status, then its message. Anything matching none of them
-    is treated as permanent — better to surface a bug than to spend the whole
-    chain on it.
+    Checks the class name (and parents), then the HTTP status, then the message.
+    Anything else is permanent, so a bug is surfaced rather than retried.
+
+    Args:
+        error: What went wrong.
+
+    Returns:
+        How to react.
     """
     for error_type in type(error).__mro__:
         by_type = _BY_TYPE.get(error_type.__name__)

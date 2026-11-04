@@ -1,3 +1,5 @@
+"""Model providers: neutral types, adapters and the fallback chain."""
+
 from .base import (
     Attachment,
     ChatResponse,
@@ -9,9 +11,6 @@ from .base import (
     Usage,
 )
 from .errors import ErrorClass, classify_error
-
-# Last, and not alphabetically: a chain is built out of provider names, so this
-# one reads the registry above rather than the other way round.
 from .fallback import (
     AllModelsFailed,
     CooldownRecord,
@@ -20,7 +19,7 @@ from .fallback import (
     load_chain,
 )
 from .gemini_provider import GeminiProvider
-from .model_registry import ModelProviderRegistry, registry
+from .model_registry import ModelProviderRegistry, build_registry
 from .openai_provider import OpenAIProvider
 
 __all__ = [
@@ -40,7 +39,7 @@ __all__ = [
     "ToolResult",
     "UnsupportedFile",
     "Usage",
+    "build_registry",
     "classify_error",
     "load_chain",
-    "registry",
 ]

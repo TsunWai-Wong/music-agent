@@ -1,72 +1,65 @@
+"""Load skill documents from disk on demand."""
+
 from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-logger = logging.getLogger(__name__)
+from .models import JsonObject
 
-# Per document, not across the concatenation: trimming the joined block would
-# cut whichever skill happened to be last in half. Same principle as
-# MAX_LYRICS_CHARS — a section too big is trimmed where it is produced.
-MAX_DOC_CHARS = 4_000
+if TYPE_CHECKING:
+    from src.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class Skill(BaseModel):
-    """One skill directory, as read from disk.
-
-    Frozen for the same reason ToolCall and Usage are: it is a value read once
-    at scan time, and nothing downstream has any business editing it.
-    """
+    """One skill directory, as read from disk."""
 
     model_config = ConfigDict(frozen=True)
 
     name: str
     description: str
     doc: str
-    # From the optional schema.json. Left as plain dicts rather than ToolSchema
-    # because nothing registers them yet — see the note in load_skill.
-    tools: list[dict] = Field(default_factory=list)
+    # From the optional schema.json. Nothing registers these yet.
+    tools: list[JsonObject] = Field(default_factory=list)
 
 
 class SkillRegistry:
     """Registry with on-demand skill loading."""
 
-    def __init__(self, skills_dir: str | Path, catalog: dict[str, Skill] | None = None):
-        self.skills_dir = Path(skills_dir)
-        # An inherited catalog is a fork's (see below); scanning is skipped
-        # because the disk was already read once to build it.
+    def __init__(
+        self, settings: Settings, catalog: dict[str, Skill] | None = None
+    ) -> None:
+        """Read the catalog from disk, unless one is given.
+
+        Args:
+            settings: Application settings.
+            catalog: A catalog to reuse.
+        """
+        self.settings = settings
+        self.skills_dir = settings.skills_dir
         self._catalog: dict[str, Skill] = {} if catalog is None else catalog
         self._active: dict[str, Skill] = {}
         if catalog is None:
             self._scan_skills()
 
     def fork_registry(self) -> SkillRegistry:
-        """A registry over the same catalog, with nothing loaded.
+        """Return a registry for one session: same catalog, nothing loaded.
 
-        What cannot be shared between concurrent sessions is _active: the
-        assembler rebuilds the instruction from it on every request, so one
-        session's load_skill would appear in another's instructions mid-loop.
-        The catalog underneath is read-only after the scan, so there is no
-        reason for each session to pay for its own copy.
-
-        Constructing a second SkillRegistry does the same job, but it re-reads
-        every SKILL.md off disk. Forking is what makes a per-session registry
-        cheap enough to build on every scheduled run.
+        Loaded skills must not leak into another session's instructions.
         """
-        return SkillRegistry(self.skills_dir, catalog=self._catalog) # use the same _catalog, but has a new _active
+        return SkillRegistry(self.settings, catalog=self._catalog)
 
-    def _scan_skills(self):
+    def _scan_skills(self) -> None:
         """Scan the skills directory and build the catalog."""
         if not self.skills_dir.is_dir():
-            # An absent directory means no skills yet, not a broken install:
-            # this runs at startup, so raising here would take the app down
-            # before a single skill had been written.
             return
 
-        # Sorted, so the menu the model reads is in the same order every run.
+        # Sorted, so the model's menu is stable between runs.
         for skill_dir in sorted(self.skills_dir.iterdir()):
             if not skill_dir.is_dir():
                 continue
@@ -76,7 +69,6 @@ class SkillRegistry:
                 continue
 
             doc = skill_md.read_text()
-            # Extract first line after "# " as description
             first_heading = ""
             for line in doc.splitlines():
                 if line.startswith("# "):
@@ -95,16 +87,7 @@ class SkillRegistry:
             )
 
     def get_menu(self) -> str:
-        """Generate the skill menu for the model.
-
-        Empty when nothing is installed, so ContextAssembler drops the section
-        rather than advertising a menu with nothing on it. How to use the menu
-        is the load_skill tool description's job, not this string's.
-
-        The [loaded] marker cannot go stale: it and the docs section are both
-        rendered from _active on the same request, so the menu never claims a
-        skill the model can no longer read.
-        """
+        """Return the skill menu for the model. Empty when no skills exist."""
         return "\n".join(
             f"- {name}: {skill.description}"
             + (" [loaded]" if name in self._active else "")
@@ -112,13 +95,9 @@ class SkillRegistry:
         )
 
     def get_active_docs(self) -> str:
-        """The full instructions for every loaded skill.
+        """Return the full docs of every loaded skill.
 
-        Rebuilt from _active on every request, and that is the whole point: a
-        doc returned as a tool result would sit in the history where compact()
-        strips it from older turns, and the skill would silently stop applying
-        mid-conversation. Rederived into the instruction instead, it survives
-        compaction because it was never subject to it.
+        Lives in the instruction, not history, so compaction never removes it.
         """
         return "\n\n".join(
             f"## {name}\n{self._cap_doc(name, skill.doc)}"
@@ -141,10 +120,6 @@ class SkillRegistry:
             return f"Skill '{name}' is already loaded."
 
         self._active[name] = self._catalog[name]
-        # The doc itself is deliberately not returned here — get_active_docs()
-        # puts it in the instruction on the very next model call, since the
-        # assembler is rebuilt every iteration of the agent loop. Returning it
-        # as well would just pay for the same text twice.
         return (
             f"Loaded skill '{name}'. Its full instructions are now in the "
             f"[Active skills] section of your instructions; follow them."
@@ -157,20 +132,15 @@ class SkillRegistry:
         del self._active[name]
         return f"Unloaded skill '{name}'."
 
-    @staticmethod
-    def _cap_doc(name: str, doc: str) -> str:
-        """Trim one skill doc, loudly.
-
-        This block is immune to compaction, so an oversized skill raises the
-        floor of every later request in the session — worth a warning rather
-        than a silent trim.
-        """
-        if len(doc) <= MAX_DOC_CHARS:
+    def _cap_doc(self, name: str, doc: str) -> str:
+        """Trim one skill doc and warn, since compaction cannot shrink it."""
+        max_chars = self.settings.skill_doc_max_chars
+        if len(doc) <= max_chars:
             return doc
         logger.warning(
             "Skill '%s' doc truncated: %d -> %d chars",
             name,
             len(doc),
-            MAX_DOC_CHARS,
+            max_chars,
         )
-        return doc[:MAX_DOC_CHARS] + "\n…[truncated]"
+        return doc[:max_chars] + "\n…[truncated]"
