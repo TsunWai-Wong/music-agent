@@ -18,6 +18,7 @@ class MusicBrainzAdapter:
             http: The client for the API.
             web_url: The start of MusicBrainz page links.
         """
+        self.source = http.source
         self._http = http
         self._web_url = web_url.rstrip("/")
 

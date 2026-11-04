@@ -18,6 +18,7 @@ class WikidataAdapter:
             http: The client for the query service.
             language: The language of labels and of name matching.
         """
+        self.source = http.source
         self._http = http
         self._language = language
 
@@ -58,7 +59,8 @@ class WikidataAdapter:
         recording = "{ ?item wdt:P31/wdt:P279* wd:Q2188189 . }"
         release = "{ ?item wdt:P31/wdt:P279* wd:Q482994 . }"
         kinds = {"artist": artist, "recording": recording, "release": release}
-        kind = kinds.get(subject_type or "") or f"{artist} UNION {recording} UNION {release}"
+        any_kind = f"{artist} UNION {recording} UNION {release}"
+        kind = kinds.get(subject_type or "", any_kind)
         label = f"{json.dumps(name, ensure_ascii=False)}@{self._language}"
         return self._run_query(f"?item rdfs:label {label} . {kind}")
 

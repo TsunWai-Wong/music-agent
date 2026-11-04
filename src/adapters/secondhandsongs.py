@@ -18,6 +18,7 @@ class SecondHandSongsAdapter:
         Args:
             http: The client for the API.
         """
+        self.source = http.source
         self._http = http
 
     def find_covers(self, title: str, artist: str | None, limit: int) -> list[Cover]:

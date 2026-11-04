@@ -14,6 +14,7 @@ class LastfmAdapter:
         Args:
             http: The client for the API.
         """
+        self.source = http.source
         self._http = http
 
     def get_chart(
@@ -61,9 +62,7 @@ class LastfmAdapter:
                 for rank, entry in enumerate(rows, start=1)
             ]
 
-    def _pick_method(
-        self, scope: str, kind: str
-    ) -> tuple[str, str, str, str | None]:
+    def _pick_method(self, scope: str, kind: str) -> tuple[str, str, str, str | None]:
         """Return the API method, response keys and target parameter of a chart."""
         match (scope, kind):
             case ("global", "tracks"):

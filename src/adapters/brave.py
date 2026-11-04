@@ -18,6 +18,7 @@ class BraveAdapter:
         Args:
             http: The client for the API.
         """
+        self.source = http.source
         self._http = http
 
     def search_web(

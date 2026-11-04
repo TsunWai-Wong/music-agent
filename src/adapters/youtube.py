@@ -30,6 +30,7 @@ class YouTubeAdapter:
             cover_keywords: Title words that mark a cover.
             official_keywords: Words that mark an official video or channel.
         """
+        self.source = http.source
         self._http = http
         self._watch_url = watch_url
         self._live_keywords = live_keywords
@@ -102,6 +103,7 @@ class YouTubeAdapter:
                 (entry.get("contentDetails") or {}).get("duration")
             ),
             kind=self._classify_video(title, channel),
+            official_channel=self._is_official_channel(channel),
         )
 
     def _classify_video(self, title: str, channel: str) -> str:
@@ -110,13 +112,14 @@ class YouTubeAdapter:
             return "cover"
         if self._has_word(title, self._live_keywords):
             return "live"
-        # Channel names run words together, as in "ArtistVEVO".
-        lowered = channel.lower()
-        if self._has_word(title, self._official_keywords) or any(
-            word.lower() in lowered for word in self._official_keywords
-        ):
+        if self._has_word(title, self._official_keywords):
             return "official"
-        return "other"
+        return "official" if self._is_official_channel(channel) else "other"
+
+    def _is_official_channel(self, channel: str) -> bool:
+        """Check a channel name. Words run together, as in "ArtistVEVO"."""
+        lowered = channel.lower()
+        return any(word.lower() in lowered for word in self._official_keywords)
 
     @staticmethod
     def _has_word(text: str, words: Sequence[str]) -> bool:

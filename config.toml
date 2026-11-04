@@ -145,6 +145,16 @@ news_language = "en"
 news_limit = 10
 web_limit = 5
 
+# The most results any tool returns. Stays within every API's own limit.
+result_limit_max = 20
+
+# Videos read per YouTube search, at most 50. Fixed so a new limit doesn't
+# miss the cache and cost another 100 quota units.
+youtube_fetch_size = 25
+
+# Decides between news articles published at the same time. Higher wins.
+news_source_trust = { brave = 2, newsapi = 1 }
+
 # Memory types not listed here never expire.
 [memory_ttl_days]
 current = 90

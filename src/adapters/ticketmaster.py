@@ -16,6 +16,7 @@ class TicketmasterAdapter:
             http: The client for the API.
             page_size: How many events to read before filtering by artist.
         """
+        self.source = http.source
         self._http = http
         self._page_size = page_size
 
@@ -72,8 +73,9 @@ class TicketmasterAdapter:
         day = parse_datetime((dates.get("start") or {}).get("localDate"))
         embedded = entry.get("_embedded") or {}
         performers = [item.get("name") for item in embedded.get("attractions") or []]
+        wanted = artist.casefold()
         matched = next(
-            (name for name in performers if name and name.casefold() == artist.casefold()),
+            (name for name in performers if name and name.casefold() == wanted),
             None,
         )
         if not day or not matched:
