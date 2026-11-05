@@ -1,5 +1,6 @@
 """Search music news and the web."""
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from src.adapters.brave import BraveAdapter
@@ -13,6 +14,24 @@ from src.services.common import (
     pick_limit,
     try_fetch,
 )
+
+
+def _count_matches(query_words: set[str], text: str | None) -> int:
+    """Count the query words found in a text.
+
+    English words must match whole, so "live" doesn't match "alive". Other
+    words match anywhere, because Chinese has no spaces between words.
+
+    Args:
+        query_words: The lowercase words of the query.
+        text: The text to search.
+
+    Returns:
+        How many of the words were found.
+    """
+    lowered = (text or "").casefold()
+    english = set(re.findall(r"[a-z0-9]+", lowered))
+    return sum(word in (english if word.isascii() else lowered) for word in query_words)
 
 
 class NewsService:
@@ -48,28 +67,30 @@ class NewsService:
             limit: The maximum number of articles.
 
         Returns:
-            The articles, newest first. If one source fails, the other's
-            articles come with a warning.
+            The articles: most query words in the title, then in the snippet,
+            then newest. If one source fails, the other's articles come with a
+            warning.
         """
         size = pick_limit(
             limit, self._settings.news_limit, self._settings.result_limit_max
         )
         since = max(1, days or self._settings.news_days)
         lang = language or self._settings.news_language
+        fetch_size = self._settings.news_fetch_size
         with ThreadPoolExecutor(max_workers=2) as pool:
             brave_job = pool.submit(
                 try_fetch,
                 self._brave.source,
-                lambda: self._brave.search_news(query, since, lang, size),
+                lambda: self._brave.search_news(query, since, lang, fetch_size),
             )
             newsapi_job = pool.submit(
                 try_fetch,
                 self._newsapi.source,
-                lambda: self._newsapi.search_news(query, since, lang, size),
+                lambda: self._newsapi.search_news(query, since, lang, fetch_size),
             )
         brave, newsapi = brave_job.result(), newsapi_job.result()
         return build_result(
-            self._merge_articles([*brave.items, *newsapi.items])[:size],
+            self._merge_articles([*brave.items, *newsapi.items], query)[:size],
             [brave, newsapi],
         )
 
@@ -97,12 +118,18 @@ class NewsService:
             lambda: self._brave.search_web(query, freshness, size),
         )
 
-    def _merge_articles(self, articles: list[Article]) -> list[Article]:
-        """Sort by recency then source trust, then drop repeats by URL and title."""
+    def _merge_articles(self, articles: list[Article], query: str) -> list[Article]:
+        """Rank articles for the query, then drop repeats by URL and title."""
+        words = set(re.findall(r"\w+", query.casefold()))
         trust = self._settings.news_source_trust
         ordered = sorted(
             articles,
-            key=lambda article: (article.published, trust.get(article.source, 0)),
+            key=lambda article: (
+                _count_matches(words, article.title),
+                _count_matches(words, article.snippet),
+                article.published,
+                trust.get(article.source, 0),
+            ),
             reverse=True,
         )
         unique_urls = dedupe_items(ordered, lambda article: article.url)

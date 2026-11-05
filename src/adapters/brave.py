@@ -77,12 +77,14 @@ class BraveAdapter:
         """
         today = dt.datetime.now(dt.UTC).date()
         start = today - dt.timedelta(days=days)
+        # Brave rejects "zh". It only has the two Chinese scripts.
+        search_lang = {"zh": "zh-hant"}.get(language, language)
         fetched = self._http.get_json(
             "news/search",
             {
                 "q": query,
                 "count": limit,
-                "search_lang": language,
+                "search_lang": search_lang,
                 "freshness": f"{start}to{today}",
             },
         )

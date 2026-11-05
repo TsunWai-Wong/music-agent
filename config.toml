@@ -152,6 +152,10 @@ result_limit_max = 20
 # miss the cache and cost another 100 quota units.
 youtube_fetch_size = 25
 
+# Articles read from each news source before ranking. Fixed so a new limit
+# doesn't miss the cache.
+news_fetch_size = 20
+
 # Decides between news articles published at the same time. Higher wins.
 news_source_trust = { brave = 2, newsapi = 1 }
 

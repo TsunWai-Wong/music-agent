@@ -190,6 +190,7 @@ class Settings(BaseSettings):
     web_limit: PositiveInt
     result_limit_max: PositiveInt
     youtube_fetch_size: PositiveInt
+    news_fetch_size: PositiveInt
     news_source_trust: dict[str, NonNegativeInt]
 
     @classmethod
