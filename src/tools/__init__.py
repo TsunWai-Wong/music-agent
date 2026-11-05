@@ -1,0 +1,28 @@
+"""The music tools the agent sees. Each one returns a ToolResult as JSON."""
+
+from agent.tool_registry import ToolRegistry
+from src.services import Services
+from src.tools.charts_awards import build_chart_award_tools
+from src.tools.concerts import build_concert_tools
+from src.tools.music_info import build_music_info_tools
+from src.tools.news_web import build_news_web_tools
+from src.tools.performances import build_performance_tools
+
+
+def register_all(registry: ToolRegistry, services: Services) -> None:
+    """Add every music tool to a registry.
+
+    Args:
+        registry: The registry the agent reads.
+        services: The services behind the tools.
+    """
+    tools = [
+        *build_music_info_tools(services.catalog),
+        *build_chart_award_tools(services.charts, services.awards),
+        *build_performance_tools(services.performances),
+        *build_concert_tools(services.events),
+        *build_news_web_tools(services.news),
+    ]
+    for tool in tools:
+        # Read-only, and the HTTP client and cache are safe across threads.
+        registry.register_tool(tool.__name__, tool, parallel_safe=True)
