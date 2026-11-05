@@ -10,10 +10,13 @@ from src.core.schema import Cover, ToolResult, Video
 from src.services.common import build_result, dedupe_items, pick_limit, try_fetch
 
 
-def _rank_live(video: Video, artist: str) -> tuple[bool, bool, int]:
-    """Sort key: live videos, then official channels, then the most views."""
+def _rank_live(
+    video: Video, artist: str, title: str | None
+) -> tuple[bool, bool, bool, int]:
+    """Sort key: song title match, live, official channel, then the most views."""
+    has_title = not title or title.casefold() in video.title.casefold()
     official = video.official_channel or video.channel.casefold() == artist.casefold()
-    return (video.kind != "live", not official, -(video.views or 0))
+    return (not has_title, video.kind != "live", not official, -(video.views or 0))
 
 
 def _merge_covers(covers: Sequence[Cover], videos: Sequence[Video]) -> list[Cover]:
@@ -90,7 +93,8 @@ class PerformanceService:
             limit: The maximum number of videos.
 
         Returns:
-            The videos: live first, then official channels, then most viewed.
+            The videos: song title matches first, then live videos, then
+            official channels, then most viewed.
         """
         size = pick_limit(
             limit, self._settings.live_limit, self._settings.result_limit_max
@@ -106,7 +110,7 @@ class PerformanceService:
             ),
         )
         videos = [video for video in attempt.items if video.kind != "cover"]
-        videos.sort(key=lambda video: _rank_live(video, artist))
+        videos.sort(key=lambda video: _rank_live(video, artist, title))
         return build_result(videos[:size], [attempt])
 
     def find_covers(

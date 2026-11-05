@@ -41,17 +41,25 @@ class MusicBrainzAdapter:
         """
         if type not in ("artist", "recording", "release"):
             raise ProviderError(self._http.source, f"unknown type: {type}")
-        clauses = [f'{type}:"{self._escape_text(query)}"']
-        if artist and type != "artist":
-            clauses.append(f'artist:"{self._escape_text(artist)}"')
-        fetched = self._http.get_json(
-            type, {"query": " AND ".join(clauses), "limit": limit, "fmt": "json"}
+        name_query = self._build_name_query(type, query)
+        if not artist or type == "artist":
+            return self._run_search(type, name_query, limit)
+
+        artist_name = self._escape_text(artist)
+        matches = self._run_search(
+            type, f'{name_query} AND artist:"{artist_name}"', limit
         )
-        with guard_parsing(self._http.source):
-            return [
-                self._map_match(entry, type, fetched)
-                for entry in fetched.data[f"{type}s"]
-            ]
+        if matches:
+            return matches
+        # Works don't index artist aliases, so "Eason Chan" needs the artist's ID.
+        artists = self._run_search(
+            "artist", self._build_name_query("artist", artist), 1
+        )
+        if not artists:
+            return []
+        return self._run_search(
+            type, f"{name_query} AND arid:{artists[0].ids.mbid}", limit
+        )
 
     def get_credits(self, mbid: str) -> list[Credit]:
         """Read who performed on, wrote or produced a recording.
@@ -85,6 +93,22 @@ class MusicBrainzAdapter:
                 for work_relation in work.get("relations", []):
                     found.extend(self._map_relation(work_relation, url, fetched))
             return found
+
+    def _run_search(self, type: str, query: str, limit: int) -> list[MusicMatch]:
+        """Run one search query and map its results."""
+        fetched = self._http.get_json(
+            type, {"query": query, "limit": limit, "fmt": "json"}
+        )
+        with guard_parsing(self._http.source):
+            return [
+                self._map_match(entry, type, fetched)
+                for entry in fetched.data[f"{type}s"]
+            ]
+
+    def _build_name_query(self, type: str, name: str) -> str:
+        """Build a query that matches a main name or an alias."""
+        escaped = self._escape_text(name)
+        return f'({type}:"{escaped}" OR alias:"{escaped}")'
 
     def _map_match(self, entry: JsonObject, type: str, fetched: Fetched) -> MusicMatch:
         """Map one search result to the schema."""

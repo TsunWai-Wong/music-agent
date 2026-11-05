@@ -45,6 +45,8 @@ class CatalogService:
             lambda: self._musicbrainz.search_music(
                 query, type or self._settings.search_music_type, artist, size
             ),
+            empty_note="No matches. Try another spelling, the name in its "
+            "original script, or web_search.",
         )
 
     def get_credits(self, mbid: str) -> ToolResult[Credit]:
