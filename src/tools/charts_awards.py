@@ -40,14 +40,16 @@ def build_chart_award_tools(
         subject: str,
         mbid: str | None = None,
         subject_type: str | None = None,
+        artist: str | None = None,
     ) -> str:
-        """Get awards and nominations for an artist or a work.
+        """Get awards and nominations for an artist or a work. Often incomplete.
 
         Args:
             subject: Artist or work name.
             mbid: MusicBrainz ID from search_music. Gives the best match.
-            subject_type: One of artist, recording, release.
+            subject_type: One of artist, recording, release. Set it with an mbid.
+            artist: Performer of a song or album. Narrows the search.
         """
-        return awards.get_awards(subject, mbid, subject_type).model_dump_json()
+        return awards.get_awards(subject, mbid, subject_type, artist).model_dump_json()
 
     return [get_chart, get_awards]

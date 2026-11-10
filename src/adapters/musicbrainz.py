@@ -127,6 +127,30 @@ class MusicBrainzAdapter:
             return RecordingCredits(artists + writers)
         return RecordingCredits(artists + borrowed + writers, borrowed[0].url)
 
+    def get_album_wikidata_ids(self, mbid: str) -> list[str]:
+        """Read the Wikidata IDs that MusicBrainz links to a release's album.
+
+        Args:
+            mbid: The release's ID.
+
+        Returns:
+            Wikidata item IDs, such as "Q155169".
+
+        Raises:
+            ProviderError: The ID is invalid or the call failed.
+        """
+        mbid = check_mbid(self._http.source, mbid)
+        fetched = self._http.get_json(
+            f"release/{mbid}",
+            {"inc": "release-groups release-group-level-rels url-rels", "fmt": "json"},
+        )
+        with guard_parsing(self._http.source):
+            return [
+                relation["url"]["resource"].rstrip("/").rsplit("/", 1)[-1]
+                for relation in fetched.data["release-group"].get("relations", [])
+                if relation["type"] == "wikidata"
+            ]
+
     def _run_search(self, type: str, query: str, limit: int) -> list[MusicMatch]:
         """Run one search query and map its results."""
         fetched = self._http.get_json(

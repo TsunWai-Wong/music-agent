@@ -70,6 +70,7 @@ class ChartEntry(Item):
 class Award(Item):
     """An award won or a nomination."""
 
+    subject: str | None = None
     award: str
     year: int | None = None
     result: str

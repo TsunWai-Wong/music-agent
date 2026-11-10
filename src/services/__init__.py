@@ -37,7 +37,7 @@ def build_services(settings: Settings) -> Services:
     return Services(
         catalog=CatalogService(adapters.musicbrainz, settings),
         charts=ChartService(adapters.lastfm, settings),
-        awards=AwardService(adapters.wikidata),
+        awards=AwardService(adapters.wikidata, adapters.musicbrainz),
         performances=PerformanceService(
             adapters.youtube, adapters.secondhandsongs, settings
         ),
