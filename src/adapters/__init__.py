@@ -116,6 +116,7 @@ def build_adapters(settings: Settings) -> Adapters:
                 headers={**app_agent, "Accept": "application/json"},
             ),
             web_url=settings.musicbrainz_web_url,
+            page_size=settings.musicbrainz_page_size,
         ),
         wikidata=WikidataAdapter(
             _build_client(

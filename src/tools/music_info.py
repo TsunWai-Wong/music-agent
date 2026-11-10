@@ -33,7 +33,7 @@ def build_music_info_tools(catalog: CatalogService) -> list[Callable[..., str]]:
         return catalog.search_music(query, type, artist, limit).model_dump_json()
 
     def get_credits(mbid: str) -> str:
-        """Get who wrote, produced, mixed or played on a song.
+        """Get who wrote, produced, mixed or played on a song. Often incomplete.
 
         Args:
             mbid: Recording ID from search_music.

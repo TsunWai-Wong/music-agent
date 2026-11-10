@@ -128,12 +128,18 @@ youtube_official_keywords = ["official", "vevo"]
 # Wikidata
 wikidata_language = "en"
 
+# Results per MusicBrainz browse call. MusicBrainz allows at most 100.
+musicbrainz_page_size = 100
+
 # Results to read before keeping only the requested artist's concerts
 ticketmaster_page_size = 100
 
 # Tool defaults
 search_music_type = "recording"
 search_music_limit = 5
+# Recordings of a song read when the chosen one has no credits. One call
+# per page, about 1 second each. 0 turns the fallback off.
+credits_max_recordings = 200
 chart_scope = "global"
 chart_kind = "tracks"
 chart_limit = 10

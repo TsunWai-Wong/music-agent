@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import (
+    Field,
     NonNegativeFloat,
     NonNegativeInt,
     PositiveFloat,
@@ -178,6 +179,8 @@ class Settings(BaseSettings):
     ticketmaster_page_size: PositiveInt
     search_music_type: NonBlankStr
     search_music_limit: PositiveInt
+    credits_max_recordings: NonNegativeInt
+    musicbrainz_page_size: Annotated[int, Field(ge=1, le=100)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
