@@ -24,11 +24,12 @@ def build_performance_tools(
         limit: int | None = None,
     ) -> str:
         """Find live performance videos of an artist or song.
+        Returns only videos that look live and name the song.
 
         Args:
             artist: Artist name.
-            title: Song title. Leave empty for any song.
-            year: Only performances from this year.
+            title: Song title, as the artist writes it. Leave empty for any song.
+            year: Year of the performance.
             limit: Maximum number of videos.
         """
         return performances.find_live(artist, title, year, limit).model_dump_json()
@@ -38,11 +39,11 @@ def build_performance_tools(
         artist: str | None = None,
         limit: int | None = None,
     ) -> str:
-        """Find cover versions of a song.
+        """Find cover versions of a song: released covers, then YouTube uploads.
 
         Args:
             title: Song title.
-            artist: Original artist. Helps matching.
+            artist: Original artist. Needed to find the right song.
             limit: Maximum number of covers.
         """
         return performances.find_covers(title, artist, limit).model_dump_json()

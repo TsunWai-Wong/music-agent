@@ -103,7 +103,6 @@ cache_dir = ".cache/http"
 # How long each API's responses are cached. 0 turns caching off.
 cache_ttl_musicbrainz_s = 604800
 cache_ttl_wikidata_s = 604800
-cache_ttl_secondhandsongs_s = 604800
 cache_ttl_youtube_s = 86400
 cache_ttl_lastfm_s = 21600
 cache_ttl_ticketmaster_s = 21600
@@ -113,7 +112,6 @@ cache_ttl_newsapi_s = 3600
 # Minimum gap between requests to each API. 0 means no limit.
 rate_interval_musicbrainz_s = 1.0
 rate_interval_wikidata_s = 0.0
-rate_interval_secondhandsongs_s = 6.0
 rate_interval_youtube_s = 0.0
 rate_interval_lastfm_s = 0.2
 rate_interval_ticketmaster_s = 0.2
@@ -121,9 +119,17 @@ rate_interval_brave_s = 1.0
 rate_interval_newsapi_s = 0.0
 
 # Words that decide a YouTube video's kind
-youtube_live_keywords = ["live", "concert", "unplugged", "tour"]
-youtube_cover_keywords = ["cover"]
+youtube_live_keywords = [
+  "live", "concert", "unplugged", "tour",
+  "演唱會", "演唱会", "現場", "现场", "ライブ", "라이브",
+]
+youtube_cover_keywords = ["cover", "翻唱", "カバー", "커버"]
 youtube_official_keywords = ["official", "vevo"]
+# Marks a video as neither live nor a cover. Wins over the words above.
+youtube_other_keywords = [
+  "karaoke", "ktv", "lyrics", "lyric", "instrumental", "tutorial", "lesson",
+  "reaction", "歌詞", "歌词", "伴奏",
+]
 
 # Wikidata
 wikidata_language = "en"
@@ -144,7 +150,16 @@ chart_scope = "global"
 chart_kind = "tracks"
 chart_limit = 10
 live_limit = 5
+# Added to a live search. The Han word is used when the artist or title has
+# Chinese characters, as it finds about twice as many live videos.
+live_query_word = "live"
+live_query_word_han = "演唱會"
 covers_limit = 10
+cover_query_word = "cover"
+# Top recordings checked for a link to the song, and recordings of the song
+# read for covers. One MusicBrainz call each, or per page, about 1 second.
+covers_recording_checks = 3
+covers_max_recordings = 200
 concerts_limit = 10
 news_days = 30
 news_language = "en"

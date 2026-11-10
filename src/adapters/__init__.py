@@ -9,7 +9,6 @@ from src.adapters.brave import BraveAdapter
 from src.adapters.lastfm import LastfmAdapter
 from src.adapters.musicbrainz import MusicBrainzAdapter
 from src.adapters.newsapi import NewsApiAdapter
-from src.adapters.secondhandsongs import SecondHandSongsAdapter
 from src.adapters.ticketmaster import TicketmasterAdapter
 from src.adapters.wikidata import WikidataAdapter
 from src.adapters.youtube import YouTubeAdapter
@@ -27,7 +26,6 @@ class Adapters:
     wikidata: WikidataAdapter
     lastfm: LastfmAdapter
     youtube: YouTubeAdapter
-    secondhandsongs: SecondHandSongsAdapter
     ticketmaster: TicketmasterAdapter
     brave: BraveAdapter
     newsapi: NewsApiAdapter
@@ -101,7 +99,6 @@ def build_adapters(settings: Settings) -> Adapters:
     app_agent = {"User-Agent": settings.app_user_agent}
     lastfm_key = _read_secret(settings.lastfm_api_key)
     youtube_key = _read_secret(settings.youtube_api_key)
-    shs_key = _read_secret(settings.shs_api_key)
     ticketmaster_key = _read_secret(settings.ticketmaster_api_key)
     brave_key = _read_secret(settings.brave_search_api_key)
     newsapi_key = _read_secret(settings.newsapi_key)
@@ -152,19 +149,7 @@ def build_adapters(settings: Settings) -> Adapters:
             live_keywords=settings.youtube_live_keywords,
             cover_keywords=settings.youtube_cover_keywords,
             official_keywords=settings.youtube_official_keywords,
-        ),
-        secondhandsongs=SecondHandSongsAdapter(
-            _build_client(
-                settings,
-                cache,
-                "secondhandsongs",
-                settings.shs_base_url,
-                headers={
-                    **app_agent,
-                    "Accept": "application/json",
-                    **({"X-API-Key": shs_key} if shs_key else {}),
-                },
-            )
+            other_keywords=settings.youtube_other_keywords,
         ),
         ticketmaster=TicketmasterAdapter(
             _build_client(

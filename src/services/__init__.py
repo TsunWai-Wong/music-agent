@@ -39,7 +39,7 @@ def build_services(settings: Settings) -> Services:
         charts=ChartService(adapters.lastfm, settings),
         awards=AwardService(adapters.wikidata, adapters.musicbrainz),
         performances=PerformanceService(
-            adapters.youtube, adapters.secondhandsongs, settings
+            adapters.youtube, adapters.musicbrainz, settings
         ),
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),

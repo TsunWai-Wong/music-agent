@@ -20,6 +20,7 @@ class YouTubeAdapter:
         live_keywords: Sequence[str],
         cover_keywords: Sequence[str],
         official_keywords: Sequence[str],
+        other_keywords: Sequence[str],
     ) -> None:
         """Set up the adapter.
 
@@ -29,6 +30,8 @@ class YouTubeAdapter:
             live_keywords: Title words that mark a live video.
             cover_keywords: Title words that mark a cover.
             official_keywords: Words that mark an official video or channel.
+            other_keywords: Title words that mark a video as none of the above,
+                such as karaoke or lyrics. They win over the other words.
         """
         self.source = http.source
         self._http = http
@@ -36,21 +39,14 @@ class YouTubeAdapter:
         self._live_keywords = live_keywords
         self._cover_keywords = cover_keywords
         self._official_keywords = official_keywords
+        self._other_keywords = other_keywords
 
-    def search_videos(
-        self,
-        query: str,
-        limit: int,
-        published_after: str | None = None,
-        published_before: str | None = None,
-    ) -> list[Video]:
+    def search_videos(self, query: str, limit: int) -> list[Video]:
         """Search videos and read their views and durations.
 
         Args:
             query: The search text.
             limit: The maximum number of videos.
-            published_after: First day to include, as YYYY-MM-DD.
-            published_before: Day to stop before, as YYYY-MM-DD.
 
         Returns:
             The videos, in YouTube's relevance order.
@@ -65,8 +61,6 @@ class YouTubeAdapter:
                 "type": "video",
                 "q": query,
                 "maxResults": limit,
-                "publishedAfter": self._format_time(published_after),
-                "publishedBefore": self._format_time(published_before),
             },
         )
         with guard_parsing(self._http.source):
@@ -108,6 +102,8 @@ class YouTubeAdapter:
 
     def _classify_video(self, title: str, channel: str) -> str:
         """Label a video from its title and channel. A best guess only."""
+        if self._has_word(title, self._other_keywords):
+            return "other"
         if self._has_word(title, self._cover_keywords):
             return "cover"
         if self._has_word(title, self._live_keywords):
@@ -123,10 +119,17 @@ class YouTubeAdapter:
 
     @staticmethod
     def _has_word(text: str, words: Sequence[str]) -> bool:
-        """Check for whole words, so that "live" doesn't match "alive"."""
-        return any(
-            re.search(rf"\b{re.escape(word)}\b", text, re.IGNORECASE) for word in words
-        )
+        """Check for words. A Latin word must stand alone, so "live" misses "alive".
+
+        Chinese or Japanese words have no spaces, so they match anywhere.
+        """
+        for word in words:
+            pattern = re.escape(word)
+            if word.isascii():
+                pattern = rf"(?<![a-z]){pattern}(?![a-z])"
+            if re.search(pattern, text, re.IGNORECASE):
+                return True
+        return False
 
     @staticmethod
     def _parse_duration(text: str | None) -> int | None:
@@ -138,8 +141,3 @@ class YouTubeAdapter:
             return None
         days, hours, minutes, seconds = (int(part or 0) for part in match.groups())
         return days * 86400 + hours * 3600 + minutes * 60 + seconds
-
-    @staticmethod
-    def _format_time(day: str | None) -> str | None:
-        """Turn a day into the timestamp the API needs."""
-        return f"{day}T00:00:00Z" if day else None

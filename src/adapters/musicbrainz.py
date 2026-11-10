@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from src.core.cache import Fetched
 from src.core.errors import ProviderError, check_mbid, guard_parsing
 from src.core.http import HttpClient
-from src.core.schema import Credit, Ids, JsonObject, MusicMatch, parse_year
+from src.core.schema import Cover, Credit, Ids, JsonObject, MusicMatch, parse_year
 
 
 @dataclass(frozen=True)
@@ -95,13 +95,7 @@ class MusicBrainzAdapter:
             ProviderError: The ID is invalid or a call failed.
         """
         mbid = check_mbid(self._http.source, mbid)
-        fetched = self._http.get_json(
-            f"recording/{mbid}",
-            {
-                "inc": "artist-credits artist-rels work-rels work-level-rels",
-                "fmt": "json",
-            },
-        )
+        fetched = self._read_recording(mbid)
         url = f"{self._web_url}/recording/{mbid}"
         with guard_parsing(self._http.source):
             data = fetched.data
@@ -126,6 +120,59 @@ class MusicBrainzAdapter:
         if not borrowed:
             return RecordingCredits(artists + writers)
         return RecordingCredits(artists + borrowed + writers, borrowed[0].url)
+
+    def find_covers(
+        self, title: str, artist: str | None, max_recordings: int, checks: int
+    ) -> list[Cover]:
+        """Find released covers of a song, oldest first.
+
+        The song is reached through its top recordings, because a song search
+        knows only the writers, not the performers.
+
+        Args:
+            title: The song title.
+            artist: The original artist.
+            max_recordings: The most recordings of the song to look through.
+            checks: How many top recordings to check for a link to the song.
+
+        Returns:
+            Recordings marked as covers, one per artist. The original artist's
+            own recordings are left out, even if marked.
+
+        Raises:
+            ProviderError: A call failed.
+        """
+        work_id = self._find_work(title, artist, checks)
+        if not work_id:
+            return []
+        original = artist.casefold() if artist else None
+        found: list[Cover] = []
+        for recording, fetched in self._browse_recordings(work_id, max_recordings):
+            with guard_parsing(self._http.source):
+                attributes = [
+                    attribute
+                    for relation in recording.get("relations", [])
+                    if (relation.get("work") or {}).get("id") == work_id
+                    for attribute in relation.get("attributes") or []
+                ]
+                performer = self._join_artists(recording)
+                if "cover" not in attributes or performer.casefold() == original:
+                    continue
+                found.append(
+                    Cover(
+                        source=self._http.source,
+                        url=f"{self._web_url}/recording/{recording['id']}",
+                        fetched_at=fetched.fetched_at,
+                        title=recording["title"],
+                        artist=performer,
+                        year=parse_year(recording.get("first-release-date")),
+                    )
+                )
+        found.sort(key=lambda cover: (cover.year is None, cover.year or 0))
+        oldest: dict[str, Cover] = {}
+        for cover in found:
+            oldest.setdefault(cover.artist.casefold(), cover)
+        return list(oldest.values())
 
     def get_album_wikidata_ids(self, mbid: str) -> list[str]:
         """Read the Wikidata IDs that MusicBrainz links to a release's album.
@@ -179,7 +226,6 @@ class MusicBrainzAdapter:
             case _:
                 name = entry["title"]
                 date = entry.get("date")
-        credits = entry.get("artist-credit") or []
         return MusicMatch(
             source=self._http.source,
             url=f"{self._web_url}/{type}/{entry['id']}",
@@ -187,10 +233,7 @@ class MusicBrainzAdapter:
             ids=Ids(mbid=entry["id"]),
             type=type,
             name=name,
-            artist="".join(
-                f"{credit['name']}{credit.get('joinphrase', '')}" for credit in credits
-            )
-            or None,
+            artist=self._join_artists(entry) or None,
             year=parse_year(date),
             match_score=entry["score"],
         )
@@ -204,37 +247,66 @@ class MusicBrainzAdapter:
         other variants have a disambiguation, so they are skipped.
         """
         best: list[Credit] = []
-        offset = 0
+        for recording, fetched in self._browse_recordings(work_id, max_recordings):
+            with guard_parsing(self._http.source):
+                if (
+                    recording.get("disambiguation")
+                    or recording.get("video")
+                    or self._read_artist_ids(recording) != artist_ids
+                ):
+                    continue
+                url = f"{self._web_url}/recording/{recording['id']}"
+                credits = self._map_relations(recording, url, fetched)
+            if len(credits) > len(best):
+                best = credits
+        return best
+
+    def _find_work(self, title: str, artist: str | None, checks: int) -> str | None:
+        """Find a song's ID through its top recordings."""
+        for match in self.search_music(title, "recording", artist, checks):
+            if not match.ids.mbid:
+                continue
+            fetched = self._read_recording(match.ids.mbid)
+            with guard_parsing(self._http.source):
+                for relation in fetched.data.get("relations", []):
+                    if relation.get("work"):
+                        return relation["work"]["id"]
+        return None
+
+    def _read_recording(self, mbid: str) -> Fetched:
+        """Read a recording with its artists, credits and songs."""
+        return self._http.get_json(
+            f"recording/{mbid}",
+            {
+                "inc": "artist-credits artist-rels work-rels work-level-rels",
+                "fmt": "json",
+            },
+        )
+
+    def _browse_recordings(
+        self, work_id: str, max_recordings: int
+    ) -> list[tuple[JsonObject, Fetched]]:
+        """Read a song's recordings, page by page, with the page each came in."""
+        found: list[tuple[JsonObject, Fetched]] = []
         total = max_recordings
-        while offset < min(total, max_recordings):
+        while len(found) < min(total, max_recordings):
             fetched = self._http.get_json(
                 "recording",
                 {
                     "work": work_id,
-                    "inc": "artist-credits artist-rels",
-                    "limit": min(self._page_size, max_recordings - offset),
-                    "offset": offset,
+                    "inc": "artist-credits artist-rels work-rels",
+                    "limit": min(self._page_size, max_recordings - len(found)),
+                    "offset": len(found),
                     "fmt": "json",
                 },
             )
             with guard_parsing(self._http.source):
                 total = fetched.data["recording-count"]
                 page = fetched.data["recordings"]
-                for recording in page:
-                    if (
-                        recording.get("disambiguation")
-                        or recording.get("video")
-                        or self._read_artist_ids(recording) != artist_ids
-                    ):
-                        continue
-                    url = f"{self._web_url}/recording/{recording['id']}"
-                    credits = self._map_relations(recording, url, fetched)
-                    if len(credits) > len(best):
-                        best = credits
             if not page:
                 break
-            offset += len(page)
-        return best
+            found.extend((recording, fetched) for recording in page)
+        return found
 
     def _map_relations(
         self, entity: JsonObject, url: str, fetched: Fetched
@@ -252,6 +324,14 @@ class MusicBrainzAdapter:
                 self._make_credit(artist["name"], role, instrument, url, fetched)
             )
         return found
+
+    @staticmethod
+    def _join_artists(entity: JsonObject) -> str:
+        """Join an entity's credited artists, as in "Queen & David Bowie"."""
+        return "".join(
+            f"{credit['name']}{credit.get('joinphrase', '')}"
+            for credit in entity.get("artist-credit") or []
+        )
 
     @staticmethod
     def _read_artist_ids(entity: JsonObject) -> set[str]:

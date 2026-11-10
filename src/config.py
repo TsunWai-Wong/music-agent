@@ -66,7 +66,6 @@ class Settings(BaseSettings):
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
-    shs_api_key: SecretStr | None = None
     ticketmaster_api_key: SecretStr | None = None
     brave_search_api_key: SecretStr | None = None
     newsapi_key: SecretStr | None = None
@@ -76,7 +75,6 @@ class Settings(BaseSettings):
     lastfm_base_url: NonBlankStr
     youtube_base_url: NonBlankStr
     youtube_watch_url: NonBlankStr
-    shs_base_url: NonBlankStr
     ticketmaster_base_url: NonBlankStr
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
@@ -158,7 +156,6 @@ class Settings(BaseSettings):
     cache_dir: Path
     cache_ttl_musicbrainz_s: NonNegativeInt
     cache_ttl_wikidata_s: NonNegativeInt
-    cache_ttl_secondhandsongs_s: NonNegativeInt
     cache_ttl_youtube_s: NonNegativeInt
     cache_ttl_lastfm_s: NonNegativeInt
     cache_ttl_ticketmaster_s: NonNegativeInt
@@ -166,7 +163,6 @@ class Settings(BaseSettings):
     cache_ttl_newsapi_s: NonNegativeInt
     rate_interval_musicbrainz_s: NonNegativeFloat
     rate_interval_wikidata_s: NonNegativeFloat
-    rate_interval_secondhandsongs_s: NonNegativeFloat
     rate_interval_youtube_s: NonNegativeFloat
     rate_interval_lastfm_s: NonNegativeFloat
     rate_interval_ticketmaster_s: NonNegativeFloat
@@ -175,6 +171,7 @@ class Settings(BaseSettings):
     youtube_live_keywords: list[str]
     youtube_cover_keywords: list[str]
     youtube_official_keywords: list[str]
+    youtube_other_keywords: list[str]
     wikidata_language: NonBlankStr
     ticketmaster_page_size: PositiveInt
     search_music_type: NonBlankStr
@@ -185,7 +182,12 @@ class Settings(BaseSettings):
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
     live_limit: PositiveInt
+    live_query_word: NonBlankStr
+    live_query_word_han: NonBlankStr
     covers_limit: PositiveInt
+    cover_query_word: NonBlankStr
+    covers_recording_checks: PositiveInt
+    covers_max_recordings: NonNegativeInt
     concerts_limit: PositiveInt
     news_days: PositiveInt
     news_language: NonBlankStr
