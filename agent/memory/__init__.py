@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..llm_service import LLMService
+from ..prompts import PromptRegistry
 from .database import Database
 from .embedder import load_embedder
 from .memory_store import UserMemoryStore
@@ -37,7 +38,10 @@ __all__ = [
 
 
 def build_memory(
-    settings: Settings, llm: LLMService | None = None, user_id: str | None = None
+    settings: Settings,
+    prompts: PromptRegistry,
+    llm: LLMService | None = None,
+    user_id: str | None = None,
 ) -> tuple[MemoryWriter, UserMemoryStore]:
     """Build the store and its writer.
 
@@ -45,6 +49,7 @@ def build_memory(
 
     Args:
         settings: Application settings.
+        prompts: Where the writer's prompts are read from.
         llm: The model service. None builds one from settings.
         user_id: Whose memories. None uses the configured default.
 
@@ -66,6 +71,7 @@ def build_memory(
         settings,
         store,
         llm or LLMService(settings),
+        prompts,
         user_id or settings.memory_default_user_id,
     )
     return writer, store

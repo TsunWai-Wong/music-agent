@@ -24,6 +24,8 @@ class ToolCall(BaseModel):
     id: str
     name: str
     arguments: JsonObject = Field(default_factory=dict)
+    # Gemini's thought signature, base64 so the event log stays JSON-safe.
+    signature: str | None = None
 
 
 class ToolResult(BaseModel):

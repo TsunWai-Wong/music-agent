@@ -5,7 +5,16 @@ from __future__ import annotations
 import inspect
 import re
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Literal, Self, get_args, get_origin, get_type_hints
+from types import NoneType, UnionType
+from typing import (
+    TYPE_CHECKING,
+    Literal,
+    Self,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -129,6 +138,14 @@ class ToolRegistry:
 
         return summary, param_docs
 
+    @staticmethod
+    def _unwrap_optional(hint: object) -> object:
+        """Turn `X | None` into `X`. Any other hint stays as it is."""
+        if get_origin(hint) not in (Union, UnionType):
+            return hint
+        members = [arg for arg in get_args(hint) if arg is not NoneType]
+        return members[0] if len(members) == 1 else hint
+
     def _read_tool(self, handler: Callable, wants_state: bool = False) -> JsonObject:
         """Build a tool schema from a handler's signature and docstring."""
         summary, param_docs = self._parse_docstring(inspect.getdoc(handler) or "")
@@ -138,7 +155,7 @@ class ToolRegistry:
         for name, param in inspect.signature(handler).parameters.items():
             if wants_state and name == STATE_PARAM:
                 continue
-            hint = hints.get(name, str)
+            hint = self._unwrap_optional(hints.get(name, str))
             origin = get_origin(hint) or hint
             properties[name] = {
                 "type": PY_TO_JSON.get(origin, "string"),

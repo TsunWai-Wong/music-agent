@@ -4,7 +4,7 @@ import datetime as dt
 import re
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 
 JsonObject = dict[str, Any]
 
@@ -29,7 +29,8 @@ class Item(BaseModel):
 class ToolResult[T: Item](BaseModel):
     """What a tool returns to the model."""
 
-    items: list[T] = Field(default_factory=list)
+    # SerializeAsAny keeps each subclass's fields in the JSON.
+    items: list[SerializeAsAny[T]] = Field(default_factory=list)
     sources_used: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     error: str | None = None
@@ -69,6 +70,7 @@ class ChartEntry(Item):
 class Award(Item):
     """An award won or a nomination."""
 
+    subject: str | None = None
     award: str
     year: int | None = None
     result: str
@@ -84,6 +86,7 @@ class Video(Item):
     views: int | None = None
     duration_s: int | None = None
     kind: str
+    official_channel: bool = False
 
 
 class Cover(Item):

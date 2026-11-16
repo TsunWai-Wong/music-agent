@@ -24,6 +24,9 @@ llm_exhausted_rest_seconds = 15.0
 skills_dir = "skills"
 skill_doc_max_chars = 4000
 
+# Prompts, one Markdown file each
+prompts_dir = "prompts"
+
 # Guardrails
 tool_output_max_chars = 50000
 attempt_budget_max = 24
@@ -83,7 +86,8 @@ evaluator_max_attempts = 3
 evaluator_backoff_seconds = 2.0
 
 # Tracing
-tracing_project_name = "agent-in-sandbox"
+tracing_project_name = "music-agent"
+tracing_probe_timeout_s = 1.0
 
 # Local model server
 server_max_tokens = 1024
@@ -103,7 +107,6 @@ cache_dir = ".cache/http"
 # How long each API's responses are cached. 0 turns caching off.
 cache_ttl_musicbrainz_s = 604800
 cache_ttl_wikidata_s = 604800
-cache_ttl_secondhandsongs_s = 604800
 cache_ttl_youtube_s = 86400
 cache_ttl_lastfm_s = 21600
 cache_ttl_ticketmaster_s = 21600
@@ -113,7 +116,6 @@ cache_ttl_newsapi_s = 3600
 # Minimum gap between requests to each API. 0 means no limit.
 rate_interval_musicbrainz_s = 1.0
 rate_interval_wikidata_s = 0.0
-rate_interval_secondhandsongs_s = 6.0
 rate_interval_youtube_s = 0.0
 rate_interval_lastfm_s = 0.2
 rate_interval_ticketmaster_s = 0.2
@@ -121,12 +123,23 @@ rate_interval_brave_s = 1.0
 rate_interval_newsapi_s = 0.0
 
 # Words that decide a YouTube video's kind
-youtube_live_keywords = ["live", "concert", "unplugged", "tour"]
-youtube_cover_keywords = ["cover"]
+youtube_live_keywords = [
+  "live", "concert", "unplugged", "tour",
+  "演唱會", "演唱会", "現場", "现场", "ライブ", "라이브",
+]
+youtube_cover_keywords = ["cover", "翻唱", "カバー", "커버"]
 youtube_official_keywords = ["official", "vevo"]
+# Marks a video as neither live nor a cover. Wins over the words above.
+youtube_other_keywords = [
+  "karaoke", "ktv", "lyrics", "lyric", "instrumental", "tutorial", "lesson",
+  "reaction", "歌詞", "歌词", "伴奏",
+]
 
 # Wikidata
 wikidata_language = "en"
+
+# Results per MusicBrainz browse call. MusicBrainz allows at most 100.
+musicbrainz_page_size = 100
 
 # Results to read before keeping only the requested artist's concerts
 ticketmaster_page_size = 100
@@ -134,16 +147,42 @@ ticketmaster_page_size = 100
 # Tool defaults
 search_music_type = "recording"
 search_music_limit = 5
+# Recordings of a song read when the chosen one has no credits. One call
+# per page, about 1 second each. 0 turns the fallback off.
+credits_max_recordings = 200
 chart_scope = "global"
 chart_kind = "tracks"
 chart_limit = 10
 live_limit = 5
+# Added to a live search. The Han word is used when the artist or title has
+# Chinese characters, as it finds about twice as many live videos.
+live_query_word = "live"
+live_query_word_han = "演唱會"
 covers_limit = 10
+cover_query_word = "cover"
+# Top recordings checked for a link to the song, and recordings of the song
+# read for covers. One MusicBrainz call each, or per page, about 1 second.
+covers_recording_checks = 3
+covers_max_recordings = 200
 concerts_limit = 10
 news_days = 30
 news_language = "en"
 news_limit = 10
 web_limit = 5
+
+# The most results any tool returns. Stays within every API's own limit.
+result_limit_max = 20
+
+# Videos read per YouTube search, at most 50. Fixed so a new limit doesn't
+# miss the cache and cost another 100 quota units.
+youtube_fetch_size = 25
+
+# Articles read from each news source before ranking. Fixed so a new limit
+# doesn't miss the cache.
+news_fetch_size = 20
+
+# Decides between news articles published at the same time. Higher wins.
+news_source_trust = { brave = 2, newsapi = 1 }
 
 # Memory types not listed here never expire.
 [memory_ttl_days]

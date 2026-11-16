@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import mimetypes
 from pathlib import Path
@@ -172,10 +173,14 @@ class GeminiProvider:
             parts: list[JsonObject] = []
             if message.text:
                 parts.append({"text": message.text})
-            parts.extend(
-                {"function_call": {"name": call.name, "args": call.arguments}}
-                for call in message.tool_calls
-            )
+            for call in message.tool_calls:
+                part: JsonObject = {
+                    "function_call": {"name": call.name, "args": call.arguments}
+                }
+                # Gemini 3 rejects a call sent back without its signature.
+                if call.signature:
+                    part["thought_signature"] = base64.b64decode(call.signature)
+                parts.append(part)
             # Gemini rejects a content with no parts.
             return {"role": "model", "parts": parts or [{"text": ""}]}
 
@@ -221,6 +226,9 @@ class GeminiProvider:
                 id=f"gemini-{index}-{abs(hash(json.dumps(dict(p.function_call.args), sort_keys=True, default=str)))}",
                 name=p.function_call.name,
                 arguments=dict(p.function_call.args or {}),
+                signature=base64.b64encode(p.thought_signature).decode()
+                if p.thought_signature
+                else None,
             )
             for index, p in enumerate(parts)
             if getattr(p, "function_call", None)

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from .context_assembler import split_at_turn
 from .event_store import HISTORY_SUMMARIZED, Event, RunState
 from .middleware import CONTINUE, Decision, Middleware
-from .prompts import Prompt
+from .prompts import PromptRegistry
 
 if TYPE_CHECKING:
     from src.config import Settings
@@ -25,6 +25,7 @@ class ContextBudget(Middleware):
         self,
         settings: Settings,
         llm: LLMService,
+        prompts: PromptRegistry,
         token_budget: int | None = None,
         summary_model: str | None = None,
     ) -> None:
@@ -33,10 +34,12 @@ class ContextBudget(Middleware):
         Args:
             settings: Application settings.
             llm: The model service.
+            prompts: Where the summary prompt is read from.
             token_budget: A fixed budget. None follows the next model in the chain.
             summary_model: The model that writes summaries.
         """
         self.llm = llm
+        self._summary_prompt = prompts.get_prompt("summary")
         self.token_budget = token_budget
         self.compress_threshold = settings.context_compress_threshold
         self.keep_last_turns = settings.context_keep_last_turns
@@ -79,7 +82,7 @@ class ContextBudget(Middleware):
         try:
             response = self.llm.send_chat(
                 messages=[self.llm.build_user_message(transcript)],
-                system=Prompt.get_summary_prompt(),
+                system=self._summary_prompt,
                 model=self.summary_model,
             )
         except Exception:

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import (
+    Field,
     NonNegativeFloat,
     NonNegativeInt,
     PositiveFloat,
@@ -65,7 +66,6 @@ class Settings(BaseSettings):
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
-    shs_api_key: SecretStr | None = None
     ticketmaster_api_key: SecretStr | None = None
     brave_search_api_key: SecretStr | None = None
     newsapi_key: SecretStr | None = None
@@ -75,7 +75,6 @@ class Settings(BaseSettings):
     lastfm_base_url: NonBlankStr
     youtube_base_url: NonBlankStr
     youtube_watch_url: NonBlankStr
-    shs_base_url: NonBlankStr
     ticketmaster_base_url: NonBlankStr
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
@@ -96,6 +95,7 @@ class Settings(BaseSettings):
     llm_exhausted_rest_seconds: NonNegativeFloat
     skills_dir: Path
     skill_doc_max_chars: PositiveInt
+    prompts_dir: Path
     tool_output_max_chars: PositiveInt
     attempt_budget_max: PositiveInt
     attempt_budget_min: NonNegativeInt
@@ -144,6 +144,7 @@ class Settings(BaseSettings):
     evaluator_max_attempts: PositiveInt
     evaluator_backoff_seconds: NonNegativeFloat
     tracing_project_name: NonBlankStr
+    tracing_probe_timeout_s: PositiveFloat
     server_max_tokens: PositiveInt
     server_chat_temp: NonNegativeFloat
     server_chat_top_p: PositiveFloat
@@ -157,7 +158,6 @@ class Settings(BaseSettings):
     cache_dir: Path
     cache_ttl_musicbrainz_s: NonNegativeInt
     cache_ttl_wikidata_s: NonNegativeInt
-    cache_ttl_secondhandsongs_s: NonNegativeInt
     cache_ttl_youtube_s: NonNegativeInt
     cache_ttl_lastfm_s: NonNegativeInt
     cache_ttl_ticketmaster_s: NonNegativeInt
@@ -165,7 +165,6 @@ class Settings(BaseSettings):
     cache_ttl_newsapi_s: NonNegativeInt
     rate_interval_musicbrainz_s: NonNegativeFloat
     rate_interval_wikidata_s: NonNegativeFloat
-    rate_interval_secondhandsongs_s: NonNegativeFloat
     rate_interval_youtube_s: NonNegativeFloat
     rate_interval_lastfm_s: NonNegativeFloat
     rate_interval_ticketmaster_s: NonNegativeFloat
@@ -174,20 +173,32 @@ class Settings(BaseSettings):
     youtube_live_keywords: list[str]
     youtube_cover_keywords: list[str]
     youtube_official_keywords: list[str]
+    youtube_other_keywords: list[str]
     wikidata_language: NonBlankStr
     ticketmaster_page_size: PositiveInt
     search_music_type: NonBlankStr
     search_music_limit: PositiveInt
+    credits_max_recordings: NonNegativeInt
+    musicbrainz_page_size: Annotated[int, Field(ge=1, le=100)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
     live_limit: PositiveInt
+    live_query_word: NonBlankStr
+    live_query_word_han: NonBlankStr
     covers_limit: PositiveInt
+    cover_query_word: NonBlankStr
+    covers_recording_checks: PositiveInt
+    covers_max_recordings: NonNegativeInt
     concerts_limit: PositiveInt
     news_days: PositiveInt
     news_language: NonBlankStr
     news_limit: PositiveInt
     web_limit: PositiveInt
+    result_limit_max: PositiveInt
+    youtube_fetch_size: PositiveInt
+    news_fetch_size: PositiveInt
+    news_source_trust: dict[str, NonNegativeInt]
 
     @classmethod
     def settings_customise_sources(

@@ -4,47 +4,60 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from openinference.instrumentation import OITracer, TraceConfig
-from openinference.semconv.trace import DocumentAttributes, SpanAttributes
+import httpx
+from openinference.instrumentation import Message as SpanMessage
+from openinference.instrumentation import (
+    OITracer,
+    TokenCount,
+    TraceConfig,
+    get_llm_attributes,
+)
+from openinference.instrumentation import ToolCall as SpanToolCall
 from opentelemetry import trace
 
 if TYPE_CHECKING:
     from openinference.instrumentation._spans import OpenInferenceSpan
+
     from src.config import Settings
+
+    from ..providers import ChatResponse, Message, ToolCall
 
 logger = logging.getLogger(__name__)
 
-# No lyrics: they would make every trace megabytes wide.
-DOCUMENT_FIELDS = ("title", "artist", "year")
-
 
 def setup_tracing(settings: Settings) -> None:
-    """Send traces to Phoenix and auto-instrument model calls.
+    """Send traces to Phoenix.
 
-    Call once at startup. If Phoenix is down, spans are dropped with a warning.
+    Call once at startup. If Phoenix is down, tracing stays off with a warning.
 
     Args:
         settings: Application settings.
     """
     endpoint = settings.phoenix_collector_endpoint
+    try:
+        httpx.get(endpoint, timeout=settings.tracing_probe_timeout_s)
+    except httpx.HTTPError as error:
+        logger.warning(
+            "Tracing is off: Phoenix is not reachable at %s (%s)", endpoint, error
+        )
+        return
     os.environ.setdefault("PHOENIX_COLLECTOR_ENDPOINT", endpoint)
-    # Read when the Elasticsearch client is built, so set it before then.
-    os.environ.setdefault(
-        "OTEL_PYTHON_INSTRUMENTATION_ELASTICSEARCH_CAPTURE_SEARCH_QUERY", "raw"
-    )
 
     from phoenix.otel import register
 
     project_name = settings.tracing_project_name
-    register(project_name=project_name, auto_instrument=True, protocol="http/protobuf")
-    logger.info(
-        "Tracing enabled: project '%s' -> %s",
-        project_name,
-        os.environ["PHOENIX_COLLECTOR_ENDPOINT"],
+    # Batch export, so a stopped Phoenix never blocks the agent.
+    # No auto-instrumentation: llm.chat spans already record every provider.
+    register(
+        project_name=project_name,
+        batch=True,
+        protocol="http/protobuf",
+        verbose=False,
     )
+    logger.info("Tracing enabled: project '%s' -> %s", project_name, endpoint)
 
 
 def get_tracer(name: str) -> OITracer:
@@ -61,33 +74,63 @@ def get_tracer(name: str) -> OITracer:
     return OITracer(trace.get_tracer(name), config=TraceConfig())
 
 
-def set_documents(
-    span: OpenInferenceSpan,
-    documents: Sequence[Mapping[str, object]],
-    scores: Sequence[float] | None = None,
+def set_chat_input(
+    span: OpenInferenceSpan, messages: Sequence[Message], system: str | None
 ) -> None:
-    """Record a ranked document list on a span.
+    """Record the system text and messages sent to a model.
 
     Args:
-        span: The span to write to.
-        documents: The documents, best first.
-        scores: Their scores, if any.
+        span: The LLM span to write to.
+        messages: The conversation.
+        system: The system instruction.
     """
-    for index, document in enumerate(documents):
-        prefix = f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.{index}.{DocumentAttributes.DOCUMENT_ID}"
-        span.set_attribute(prefix, str(document.get("id", index)))
+    inputs = [SpanMessage(role="system", content=system)] if system else []
+    inputs += [_convert_message(message) for message in messages]
+    span.set_attributes(get_llm_attributes(input_messages=inputs))
 
-        content = " - ".join(
-            str(document[field]) for field in DOCUMENT_FIELDS if document.get(field)
+
+def set_chat_output(span: OpenInferenceSpan, response: ChatResponse) -> None:
+    """Record a model's reply and its token counts.
+
+    Args:
+        span: The LLM span to write to.
+        response: The model's response.
+    """
+    reply = SpanMessage(
+        role="assistant",
+        content=response.text or "",
+        tool_calls=_convert_tool_calls(response.tool_calls),
+    )
+    usage = response.usage
+    tokens = (
+        TokenCount(
+            prompt=usage.input_tokens,
+            completion=usage.output_tokens,
+            total=usage.total_tokens,
         )
-        span.set_attribute(
-            f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.{index}."
-            f"{DocumentAttributes.DOCUMENT_CONTENT}",
-            content,
+        if usage
+        else None
+    )
+    span.set_attributes(get_llm_attributes(output_messages=[reply], token_count=tokens))
+
+
+def _convert_message(message: Message) -> SpanMessage:
+    """Return a message in span form. Attachments are left out."""
+    converted = SpanMessage(
+        role=message.role,
+        content=message.text,
+        tool_calls=_convert_tool_calls(message.tool_calls),
+    )
+    if message.tool_result:
+        converted["tool_call_id"] = message.tool_result.call_id
+    return converted
+
+
+def _convert_tool_calls(calls: Sequence[ToolCall]) -> list[SpanToolCall]:
+    """Return tool calls in span form. Thought signatures are left out."""
+    return [
+        SpanToolCall(
+            id=call.id, function={"name": call.name, "arguments": call.arguments}
         )
-        if scores is not None:
-            span.set_attribute(
-                f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.{index}."
-                f"{DocumentAttributes.DOCUMENT_SCORE}",
-                scores[index],
-            )
+        for call in calls
+    ]

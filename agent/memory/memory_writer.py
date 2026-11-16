@@ -15,7 +15,7 @@ from ..event_store import USER_MESSAGE, Event, RunState
 from ..middleware import CONTINUE, Decision, Middleware
 from ..models import JsonObject
 from ..monitoring import get_tracer
-from ..prompts import Prompt
+from ..prompts import PromptRegistry
 from .memory_store import UserMemoryStore
 from .types import INFERRED, MemoryContent, MemoryContents, MemoryOperation
 
@@ -36,6 +36,7 @@ class MemoryWriter(Middleware):
         settings: Settings,
         store: UserMemoryStore,
         llm: LLMService,
+        prompts: PromptRegistry,
         user_id: str,
     ) -> None:
         """Set up the writer.
@@ -44,12 +45,15 @@ class MemoryWriter(Middleware):
             settings: Application settings.
             store: Where memories are written.
             llm: The model service.
+            prompts: Where the extract and reconcile prompts are read from.
             user_id: Whose memories.
         """
         self.settings = settings
         self.store = store
         self.llm = llm
         self.user_id = user_id
+        self._extract_prompt = prompts.get_prompt("extract")
+        self._reconcile_prompt = prompts.get_prompt("reconcile")
         # One worker, so extractions queue instead of racing into the store.
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="memory")
 
@@ -122,7 +126,7 @@ class MemoryWriter(Middleware):
         try:
             response = self.llm.send_chat(
                 messages=[self.llm.build_user_message(transcript)],
-                system=Prompt.get_extract_prompt(),
+                system=self._extract_prompt,
                 text_format=MemoryContents,
             )
         except Exception:
@@ -185,7 +189,7 @@ class MemoryWriter(Middleware):
         try:
             response = self.llm.send_chat(
                 messages=[self.llm.build_user_message(payload)],
-                system=Prompt.get_reconcile_prompt(),
+                system=self._reconcile_prompt,
                 text_format=MemoryOperation,
             )
         except Exception as error:

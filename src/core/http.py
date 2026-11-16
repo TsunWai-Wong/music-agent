@@ -120,9 +120,7 @@ class HttpClient:
                 time.sleep(max(wait_s, self._backoff_s * 2 ** (attempt - 1)))
             self._limiter.wait_turn()
             try:
-                response = self._client.get(
-                    url, params={**query, **self._auth_params}
-                )
+                response = self._client.get(url, params={**query, **self._auth_params})
             except httpx.TimeoutException:
                 reason = "timeout"
                 continue

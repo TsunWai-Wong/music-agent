@@ -16,6 +16,7 @@ class NewsApiAdapter:
         Args:
             http: The client for the API.
         """
+        self.source = http.source
         self._http = http
 
     def search_news(
