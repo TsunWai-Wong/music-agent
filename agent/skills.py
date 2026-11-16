@@ -131,6 +131,10 @@ class SkillRegistry:
             for name, skill in self._catalog.items()
         )
 
+    def is_loaded(self, name: str) -> bool:
+        """Say whether a skill is loaded in this registry."""
+        return name in self._active
+
     def get_active_docs(self) -> str:
         """Return the full docs of every loaded skill.
 

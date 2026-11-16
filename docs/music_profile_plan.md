@@ -179,8 +179,9 @@ There are three tracks that can run at the same time:
 3. The harness runs `uv run --script <file> <args>`.
    - `uv` reads the script's dependency list from a comment block at its top (PEP 723). It installs them in a private environment. No setup is needed.
    - No shell is used. The arguments are passed as a list, so the model cannot add extra commands.
-4. The script gets only the env vars listed for its skill in `config.toml`, plus `PATH` and `HOME`. It never sees the LLM keys.
-5. The harness saves stdout to a file and returns an `output_id`. It also returns the exit code, the end of stderr, and the start of stdout.
+   - On timeout, the harness kills the script's whole process group. Killing only `uv` leaves its Python child running.
+4. The script gets only the env vars listed for its skill in `config.toml`, plus `skill_script_base_env` (`PATH` and `HOME`). It never sees the LLM keys.
+5. If the exit code is 0, the harness saves stdout to a file and returns an `output_id`. Otherwise `output_id` is null. It also returns the exit code, the end of stderr, and the start of stdout.
 6. The model passes the `output_id` to the next tool.
 
 Why an `output_id`? The facts never pass through the model. A small model like Gemma may drop or change lines when it copies 30 facts.
@@ -196,7 +197,7 @@ Safety: on the host, a script runs with your user rights. It can read your files
 **Do:**
 - Add `agent/skill_scripts.py` with a `SkillScriptRunner` class. Its `run_skill_script(skill, script, args)` method is the tool.
 - Follow the checks in "How it works: running a script".
-- Use `subprocess.run` with a list of arguments and no shell.
+- Use `subprocess.Popen` with a list of arguments, no shell and `start_new_session=True`. On timeout, kill the process group with `os.killpg`. `subprocess.run` kills only `uv`, and the script keeps running.
 - Read env var values from `.env` with `dotenv_values()`. `Settings` does not copy `.env` into `os.environ`.
 - Add to `config.toml`:
   ```toml
@@ -204,8 +205,9 @@ Safety: on the host, a script runs with your user rights. It can read your files
   skill_script_timeout_seconds = 60
   skill_script_output_max_chars = 2000
   skill_output_dir = ".cache/skill_outputs"
+  skill_script_base_env = ["PATH", "HOME"]
 
-  # Env vars each skill's scripts may see, besides PATH and HOME.
+  # Env vars each skill's scripts may see, besides skill_script_base_env.
   [skill_script_env]
   build-music-profile = [
     "SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN",

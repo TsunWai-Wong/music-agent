@@ -14,6 +14,7 @@ from agent.monitoring import setup_tracing
 from agent.prompts import PromptRegistry
 from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
+from agent.skill_scripts import SkillScriptRunner
 from agent.skills import SkillRegistry
 from agent.tool_registry import ToolRegistry
 from src.config import Settings
@@ -57,6 +58,8 @@ def build_agent(
     skills = SkillRegistry(settings)
     tools.register_tool("load_skill", skills.load_skill)
     tools.register_tool("unload_skill", skills.unload_skill)
+    scripts = SkillScriptRunner(settings, skills, Settings.model_config["env_file"])
+    tools.register_tool("run_skill_script", scripts.run_skill_script)
     middleware = MiddlewareRegistry()
     middleware.register_middleware(ToolResultSanitizer(settings))
     store = None
