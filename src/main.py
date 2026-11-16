@@ -4,6 +4,7 @@ from agent.agent import Agent, AgentLoopError
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.middleware import MiddlewareRegistry
+from agent.monitoring import setup_tracing
 from agent.prompts import Prompt
 from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
@@ -62,8 +63,10 @@ def run_chat(agent: Agent) -> None:
 
 
 def main() -> None:
-    """Start the agent and the question loop."""
-    run_chat(build_agent(Settings()))
+    """Start tracing, the agent and the question loop."""
+    settings = Settings()
+    setup_tracing(settings)
+    run_chat(build_agent(settings))
 
 
 if __name__ == "__main__":

@@ -143,6 +143,7 @@ class Settings(BaseSettings):
     evaluator_max_attempts: PositiveInt
     evaluator_backoff_seconds: NonNegativeFloat
     tracing_project_name: NonBlankStr
+    tracing_probe_timeout_s: PositiveFloat
     server_max_tokens: PositiveInt
     server_chat_temp: NonNegativeFloat
     server_chat_top_p: PositiveFloat
