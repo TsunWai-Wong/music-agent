@@ -12,6 +12,8 @@ docker compose up -d
 - `PHOENIX_COLLECTOR_ENDPOINT` in `.env` must point there.
 - Auth is off, so the port only listens on `127.0.0.1`.
 - Traces are kept in the `phoenix-data` volume. `docker compose down` keeps them, and `docker compose down -v` deletes them.
+- `docker compose down -v` also deletes your memories. See `docs/memory.md`.
+- The same command starts Postgres, so `POSTGRES_PASSWORD` must be set in `.env`.
 
 ## See the traces
 

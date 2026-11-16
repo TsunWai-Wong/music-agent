@@ -4,3 +4,4 @@ PLAN.md
 .venv
 __pycache__/
 .cache/
+agent/memory/models/
