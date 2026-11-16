@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     llm_exhausted_rest_seconds: NonNegativeFloat
     skills_dir: Path
     skill_doc_max_chars: PositiveInt
+    prompts_dir: Path
     tool_output_max_chars: PositiveInt
     attempt_budget_max: PositiveInt
     attempt_budget_min: NonNegativeInt

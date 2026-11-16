@@ -24,6 +24,9 @@ llm_exhausted_rest_seconds = 15.0
 skills_dir = "skills"
 skill_doc_max_chars = 4000
 
+# Prompts, one Markdown file each
+prompts_dir = "prompts"
+
 # Guardrails
 tool_output_max_chars = 50000
 attempt_budget_max = 24

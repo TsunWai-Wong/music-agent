@@ -1,11 +1,13 @@
 """Ask the music agent questions from the command line."""
 
+import datetime as dt
+
 from agent.agent import Agent, AgentLoopError
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.middleware import MiddlewareRegistry
 from agent.monitoring import setup_tracing
-from agent.prompts import Prompt
+from agent.prompts import PromptRegistry
 from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
 from agent.tool_registry import ToolRegistry
@@ -27,11 +29,12 @@ def build_agent(settings: Settings) -> Agent:
     register_all(tools, build_services(settings))
     middleware = MiddlewareRegistry()
     middleware.register_middleware(ToolResultSanitizer(settings))
+    prompts = PromptRegistry(settings.prompts_dir)
     return Agent(
         settings,
         tools,
         LLMService(settings),
-        Prompt.get_agent_prompt(),
+        prompts.get_prompt("music", today=dt.date.today().isoformat()),
         middleware=middleware,
     )
 
