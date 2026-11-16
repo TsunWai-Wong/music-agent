@@ -58,7 +58,7 @@ run_skill_script("build-music-profile", "spotify_facts.py", [...])   agent/skill
   │   env:  only the Spotify variables from .env
   │   stdout (facts as JSON) is saved to a file, named by an output_id
   ▼
-save_facts("spotify", output_id)                                     agent/memory/fact_tools.py
+save_facts("spotify", output_id)                                     agent/memory/memory_tools.py
   │   diff with the stored Spotify facts, then write
   ▼
 Postgres + pgvector
@@ -406,7 +406,7 @@ D     →  new. Add it.
 
 **Do:**
 - In `memory_store.py`, add `replace_facts(user_id, source, facts)`. It runs the diff and returns how many facts were added, removed and kept.
-- Add `agent/memory/fact_tools.py` with the tool `save_facts(source, output_id)`:
+- Add `agent/memory/memory_tools.py` with the tool `save_facts(source, output_id)`:
   - Read the output file from `skill_output_dir`.
   - Check it with pydantic. The `source` in the file must match the argument.
   - Refuse `source = "chat"`, so the model can never wipe chat memories.
@@ -439,7 +439,7 @@ Why both? "Recommend me something" does not look like "Long-time favourite artis
 **Why:** The agent needs the whole profile before it recommends music.
 
 **Do:**
-- In `agent/memory/fact_tools.py`, add `list_facts(source)`. It returns the active facts from one source, grouped by type.
+- In `agent/memory/memory_tools.py`, add `list_facts(source)`. It returns the active facts from one source, grouped by type.
 - Take the user id from the agent, as in Step 9.
 - Add one line to `prompts/music.md`: "Before you recommend music, call list_facts with source "spotify"."
 
