@@ -126,7 +126,11 @@ class SkillRegistry:
         )
 
     def unload_skill(self, name: str) -> str:
-        """Unload a skill to free up context space."""
+        """Unload a skill to free up context space.
+
+        Args:
+            name: Skill name, exactly as it appears in the skill menu.
+        """
         if name not in self._active:
             return f"Skill '{name}' is not loaded."
         del self._active[name]
