@@ -1,21 +1,25 @@
-"""Extract memories from a conversation after a run, and record them.
+"""Record memories: chat memories after a run, and facts from skill scripts.
 
-Each draft is compared with stored rows before a verb is chosen, because the
-extractor never sees those rows.
+Each chat draft is compared with stored rows before a verb is chosen, because
+the extractor never sees those rows.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from ..event_store import USER_MESSAGE, Event, RunState
+from pydantic import BaseModel
+
+from ..event_store import AGENT_MESSAGE, USER_MESSAGE, Event, RunState
 from ..middleware import CONTINUE, Decision, Middleware
 from ..models import JsonObject
 from ..monitoring import get_tracer
 from ..prompts import PromptRegistry
+from ..skill_scripts import resolve_output
 from .memory_store import UserMemoryStore
 from .types import INFERRED, MemoryContent, MemoryContents, MemoryOperation
 
@@ -23,9 +27,23 @@ if TYPE_CHECKING:
     from src.config import Settings
 
     from ..llm_service import LLMService
+    from ..providers import ToolCall
 
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)
+
+
+class _ScriptOutput(BaseModel):
+    """The part of a skill script's tool result that points at its stdout."""
+
+    output_id: str
+
+
+class _FactFile(BaseModel):
+    """What a fact script prints: its source and its facts."""
+
+    source: str
+    facts: list[MemoryContent]
 
 
 class MemoryWriter(Middleware):
@@ -68,6 +86,34 @@ class MemoryWriter(Middleware):
             self.flush_turns(state, reason)
         return CONTINUE
 
+    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
+        """Save the facts a skill script printed, and add the counts.
+
+        Any script stdout shaped like a fact file is saved. So the agent
+        needs no save tool, and the script runner knows nothing of memory.
+        """
+        fact_file = self._read_fact_file(output)
+        if fact_file is None:
+            return output
+        try:
+            saved: JsonObject = self.store.replace_facts(
+                self.user_id, fact_file.source, fact_file.facts
+            )
+        except Exception as error:
+            # A failed save must not cost the run.
+            logger.exception("could not save facts")
+            saved = {"error": str(error)}
+        return json.dumps(json.loads(output) | {"saved_facts": saved})
+
+    def _read_fact_file(self, output: str) -> _FactFile | None:
+        """Return the facts behind a tool result, or None if it has none."""
+        try:
+            output_id = _ScriptOutput.model_validate_json(output).output_id
+            path = resolve_output(self.settings.skill_output_dir, output_id)
+            return _FactFile.model_validate_json(path.read_text())
+        except (ValueError, OSError):
+            return None
+
     def _check_due(self, state: RunState) -> str | None:
         """Return why a flush is due, or None.
 
@@ -83,7 +129,7 @@ class MemoryWriter(Middleware):
             return "age"
         return None
 
-    def flush_turns(self, state: RunState, reason: str = "manual") -> None:
+    def flush_turns(self, state: RunState, reason: str) -> None:
         """Start an extraction and move the watermark.
 
         Args:
@@ -101,7 +147,7 @@ class MemoryWriter(Middleware):
             through_seq=events[-1].seq,
             turns=len(events),
         )
-        transcript = render_transcript(
+        transcript = _render_transcript(
             events,
             self.settings.memory_max_events_per_flush,
             self.settings.memory_max_text_chars,
@@ -225,19 +271,12 @@ class MemoryWriter(Middleware):
         self, draft: MemoryContent, verdict: MemoryOperation, run_id: str
     ) -> JsonObject | None:
         """Apply a verdict to the store."""
-        payload = draft.model_dump(mode="json") | {"source_run_id": run_id}
         try:
             if verdict.verb == "add":
-                return self.store.add_memory(self.user_id, payload)
+                return self.store.add_memory(self.user_id, draft, run_id)
             if verdict.verb == "update":
                 return self.store.update_memory(
-                    self.user_id,
-                    verdict.target_id,
-                    {
-                        "content": draft.content,
-                        "memory_type": draft.memory_type.value,
-                        "confidence": draft.confidence,
-                    },
+                    self.user_id, verdict.target_id, draft, run_id
                 )
             if verdict.verb == "invalidate":
                 return self.store.delete_memory(
@@ -246,11 +285,11 @@ class MemoryWriter(Middleware):
         except KeyError as error:
             # The target went inactive since the read. Rare.
             logger.warning("Reconcile target vanished (%s); adding instead", error)
-            return self.store.add_memory(self.user_id, payload)
+            return self.store.add_memory(self.user_id, draft, run_id)
         return None
 
 
-def render_transcript(events: list[Event], max_events: int, max_chars: int) -> str:
+def _render_transcript(events: list[Event], max_events: int, max_chars: int) -> str:
     """Flatten unwritten events for the extractor.
 
     Includes both sides: "yes, do it that way" means nothing alone.
@@ -263,7 +302,7 @@ def render_transcript(events: list[Event], max_events: int, max_chars: int) -> s
     Returns:
         The transcript.
     """
-    labels = {"user_message": "User", "agent_message": "Assistant"}
+    labels = {USER_MESSAGE: "User", AGENT_MESSAGE: "Assistant"}
     blocks = []
     for event in events[-max_events:]:
         text = event.text

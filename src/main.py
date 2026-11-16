@@ -8,7 +8,7 @@ import psycopg
 from agent.agent import Agent, AgentLoopError
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
-from agent.memory import MemoryWriter, UserMemoryStore, build_memory
+from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
 from agent.middleware import MiddlewareRegistry
 from agent.monitoring import setup_tracing
 from agent.prompts import PromptRegistry
@@ -61,11 +61,14 @@ def build_agent(
     scripts = SkillScriptRunner(settings, skills, Settings.model_config["env_file"])
     tools.register_tool("run_skill_script", scripts.run_skill_script)
     middleware = MiddlewareRegistry()
-    middleware.register_middleware(ToolResultSanitizer(settings))
     store = None
+    user_id = settings.memory_default_user_id
     if memory:
         writer, store = memory
+        # Before the sanitizer, so it reads the raw tool output.
         middleware.register_middleware(writer)
+        tools.register_tool("list_facts", MemoryTools(store, user_id).list_facts)
+    middleware.register_middleware(ToolResultSanitizer(settings))
     return Agent(
         settings,
         tools,
@@ -74,7 +77,7 @@ def build_agent(
         skills=skills,
         middleware=middleware,
         memories=store,
-        user_id=settings.memory_default_user_id,
+        user_id=user_id,
     )
 
 

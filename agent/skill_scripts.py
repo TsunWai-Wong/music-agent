@@ -18,6 +18,26 @@ if TYPE_CHECKING:
     from .skills import SkillRegistry
 
 
+def resolve_output(output_dir: Path, output_id: str) -> Path:
+    """Return the file that holds a script's saved stdout.
+
+    Args:
+        output_dir: The folder that script outputs are saved in.
+        output_id: The id that run_skill_script returned.
+
+    Returns:
+        The file's path. The file may not exist.
+
+    Raises:
+        ValueError: The id points outside the output folder.
+    """
+    output_dir = output_dir.resolve()
+    path = (output_dir / f"{output_id}.txt").resolve()
+    if path.parent != output_dir:
+        raise ValueError(f"Bad output_id '{output_id}'.")
+    return path
+
+
 class SkillScriptRunner:
     """Run scripts from `skills/<skill>/scripts/` with a filtered env."""
 
@@ -130,5 +150,5 @@ class SkillScriptRunner:
         output_dir = self.settings.skill_output_dir
         output_dir.mkdir(parents=True, exist_ok=True)
         output_id = uuid.uuid4().hex
-        (output_dir / f"{output_id}.txt").write_text(stdout)
+        resolve_output(output_dir, output_id).write_text(stdout)
         return output_id

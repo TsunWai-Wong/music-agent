@@ -58,8 +58,8 @@ run_skill_script("build-music-profile", "spotify_facts.py", [...])   agent/skill
   │   env:  only the Spotify variables from .env
   │   stdout (facts as JSON) is saved to a file, named by an output_id
   ▼
-save_facts("spotify", output_id)                                     agent/memory/memory_tools.py
-  │   diff with the stored Spotify facts, then write
+MemoryWriter.after_tool (no tool call)                               agent/memory/memory_writer.py
+  │   sees a fact file, diffs it with the stored Spotify facts, then writes
   ▼
 Postgres + pgvector
 ```
@@ -77,7 +77,7 @@ skills/build-music-profile/
 What is portable, and what is not:
 
 - **Portable:** the whole skill folder. Claude Code, Codex and other harnesses can read `SKILL.md` and run the script.
-- **Ours:** `run_skill_script`, `save_facts`, `list_facts` and the memory store. Another harness needs its own way to save the facts.
+- **Ours:** `run_skill_script`, the fact saving in `MemoryWriter`, `list_facts` and the memory store. Another harness needs its own way to save the facts.
 
 ## Step order
 
@@ -239,7 +239,7 @@ Safety: on the host, a script runs with your user rights. It can read your files
   - `event`: something that happened on a date.
 - Each row has a confidence: 3 = the user said it, 2 = implied, 1 = a guess.
 - Each row has an `embedding`. It is a list of 768 numbers that captures the meaning of the text. pgvector uses it to find rows with a similar meaning.
-- Today, only `MemoryWriter` writes memories. After a chat, it asks the LLM what to remember. This plan adds a second writer: `save_facts`.
+- Today, only `MemoryWriter` writes memories. After a chat, it asks the LLM what to remember. This plan adds a second path: it saves the facts a skill script prints.
 
 ---
 
@@ -252,7 +252,7 @@ Safety: on the host, a script runs with your user rights. It can read your files
   `ALTER TABLE memory.user_memories ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'chat';`
   It must come before the view, so the view picks up the new column.
 - In `memory_store.py`, add `source` to `_COLUMNS` and `INSERT_SQL`.
-- Let `add_memory()` take a `source`, the same way it takes `source_run_id`.
+- Store a `source` on every insert. `add_memory()` is for chat, so it uses `chat`.
 - Add an optional `source` filter to `list_active()`.
 - A tombstone keeps the source of the row it retires.
 
@@ -383,7 +383,7 @@ The output looks like this. Each fact has the same fields as `MemoryContent`, so
 
 ### How it works: the diff
 
-`save_facts` does not wipe everything and write it again. It compares.
+Saving facts does not wipe everything and write it again. It compares.
 
 ```
 New facts from the script:  A  B  D
@@ -400,26 +400,27 @@ D     →  new. Add it.
 
 ---
 
-## Step 9: Add the `save_facts` tool
+## Step 9: Save facts automatically
 
-**Why:** The facts must get from the script's output into memory, without passing through the model.
+**Why:** The facts must get from the script's output into memory, without passing through the model. The agent should not need a tool call to save them.
 
 **Do:**
 - In `memory_store.py`, add `replace_facts(user_id, source, facts)`. It runs the diff and returns how many facts were added, removed and kept.
-- Add `agent/memory/memory_tools.py` with the tool `save_facts(source, output_id)`:
-  - Read the output file from `skill_output_dir`.
-  - Check it with pydantic. The `source` in the file must match the argument.
-  - Refuse `source = "chat"`, so the model can never wipe chat memories.
-  - Call `replace_facts()`.
-- Take the user id from the agent. Never make it a tool argument.
-- The tool is not parallel-safe, because it writes.
-- Update the note in `agent/memory/__init__.py`. It says the agent has no memory tools.
+- In `MemoryWriter`, add an `after_tool` hook:
+  - If a tool result has an `output_id`, read that saved stdout.
+  - If it is a valid fact file (`source` and `facts`), call `replace_facts()`.
+  - Add the counts to the tool result as `saved_facts`.
+  - Leave anything else alone. `SkillScriptRunner` stays generic and knows nothing of memory.
+- `replace_facts()` refuses `source = "chat"`, so a script can never wipe chat memories.
+- Register the writer before `ToolResultSanitizer`, so it reads the raw tool output.
+- Take the user id from the agent.
+- Update the note in `agent/memory/__init__.py`.
 
 **Done when:**
-- The first save adds all the facts.
-- A second save of the same output adds 0 and removes 0.
+- The first run of the script adds all the facts.
+- A second run with the same facts adds 0 and removes 0.
 - Chat memories are the same before and after.
-- A broken output file returns a clear error and writes nothing.
+- Output that is not a fact file is left unchanged and writes nothing.
 
 **Needs:** Steps 4 and 5.
 
@@ -474,7 +475,8 @@ Why both? "Recommend me something" does not look like "Long-time favourite artis
      If a Spotify variable is missing, tell the user to run this, then stop:
      `uv run --env-file .env --script skills/build-music-profile/scripts/spotify_login.py --scopes user-top-read`
      Never run spotify_login.py yourself.
-  3. Call save_facts("spotify", output_id).
+  3. The facts are saved for you. The result's saved_facts says
+     how many were added and removed.
   4. Call list_facts("spotify").
   5. Tell the user what you found in 3 to 5 short lines:
      long-time favourites, what they play lately, main genres.
@@ -489,7 +491,7 @@ Why both? "Recommend me something" does not look like "Long-time favourite artis
 1. `SPOTIFY_REFRESH_TOKEN` is set in `.env`.
 2. Start the agent. Say "Build my music profile."
 3. The agent loads the skill, runs the script, saves the facts and reports.
-4. The Phoenix trace shows `load_skill`, `run_skill_script`, `save_facts` and `list_facts`.
+4. The Phoenix trace shows `load_skill`, `run_skill_script` and `list_facts`.
 5. Start a new chat. Ask "Recommend me an album." The answer fits your taste.
 6. Copy the skill folder to `.claude/skills/`. Claude Code can run `spotify_facts.py` with the same command.
 
