@@ -16,6 +16,7 @@ from ..monitoring import get_tracer
 from .database import Database
 from .embedder import DOCUMENT_PROMPT, QUERY_PROMPT, Embedder, format_pgvector
 from .types import (
+    CHAT_SOURCE,
     MemoryContent,
     MemoryType,
     Operation,
@@ -35,16 +36,18 @@ PATCHABLE = frozenset({"content", "memory_type", "confidence"})
 
 _COLUMNS = """
     id, user_id, op, memory_type, content, confidence,
-    supersedes_id, source_run_id, embedding_model, created_at, expires_at
+    supersedes_id, source_run_id, source, embedding_model, created_at,
+    expires_at
 """
 
 INSERT_SQL = f"""
 INSERT INTO memory.user_memories (
     user_id, op, memory_type, content, confidence,
-    supersedes_id, source_run_id, embedding, embedding_model, expires_at
+    supersedes_id, source_run_id, source, embedding, embedding_model,
+    expires_at
 ) VALUES (
     %(user_id)s, %(op)s, %(memory_type)s, %(content)s, %(confidence)s,
-    %(supersedes_id)s, %(source_run_id)s, %(embedding)s::vector,
+    %(supersedes_id)s, %(source_run_id)s, %(source)s, %(embedding)s::vector,
     %(embedding_model)s, %(expires_at)s
 )
 RETURNING {_COLUMNS}
@@ -55,6 +58,7 @@ SELECT {_COLUMNS}
 FROM memory.active_memories
 WHERE user_id = %(user_id)s
   AND (%(types)s::text[] IS NULL OR memory_type = ANY(%(types)s))
+  AND (%(source)s::text IS NULL OR source = %(source)s)
   AND confidence >= %(min_confidence)s
 ORDER BY memory_type, created_at DESC
 """
@@ -105,7 +109,8 @@ class UserMemoryStore:
 
         Args:
             user_id: The owner.
-            data: Fields of a MemoryContent, plus an optional source_run_id.
+            data: Fields of a MemoryContent, plus an optional source_run_id
+                and source. The source defaults to chat.
 
         Returns:
             The new row.
@@ -115,6 +120,7 @@ class UserMemoryStore:
             user_id,
             Operation.ADD,
             draft,
+            source=data.get("source", CHAT_SOURCE),
             source_run_id=data.get("source_run_id", ""),
         )
 
@@ -149,6 +155,7 @@ class UserMemoryStore:
             user_id,
             Operation.UPDATE,
             MemoryContent.model_validate(merged),
+            source=target["source"],
             supersedes_id=memory_id,
             source_run_id=target.get("source_run_id", ""),
         )
@@ -182,6 +189,7 @@ class UserMemoryStore:
             confidence=target["confidence"],
             supersedes_id=memory_id,
             source_run_id=source_run_id,
+            source=target["source"],
         )
 
     def _insert_draft(
@@ -189,6 +197,7 @@ class UserMemoryStore:
         user_id: str,
         op: Operation,
         draft: MemoryContent,
+        source: str,
         supersedes_id: int | None = None,
         source_run_id: str = "",
     ) -> JsonObject:
@@ -202,6 +211,7 @@ class UserMemoryStore:
             confidence=draft.confidence,
             supersedes_id=supersedes_id,
             source_run_id=source_run_id,
+            source=source,
             embedding=vector,
             embedding_model=self.settings.embedding_model_name if vector else "",
             # Never from the caller: a model's TTL means nothing.
@@ -236,6 +246,7 @@ class UserMemoryStore:
         user_id: str,
         types: Iterable[str] | None = None,
         min_confidence: int = 1,
+        source: str | None = None,
     ) -> list[JsonObject]:
         """Return memories in force, in a stable order.
 
@@ -243,6 +254,7 @@ class UserMemoryStore:
             user_id: The owner.
             types: Memory types to include. None includes all.
             min_confidence: The lowest confidence to include.
+            source: Only rows from this source. None includes all.
 
         Returns:
             The rows.
@@ -252,6 +264,7 @@ class UserMemoryStore:
             {
                 "user_id": user_id,
                 "types": [MemoryType(t).value for t in types] if types else None,
+                "source": source,
                 "min_confidence": min_confidence,
             },
         )
