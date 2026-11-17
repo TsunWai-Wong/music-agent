@@ -67,16 +67,17 @@ def build_agent(
     skills = SkillRegistry(settings)
     tools.register_tool("load_skill", skills.load_skill)
     tools.register_tool("unload_skill", skills.unload_skill)
+    user_id = settings.memory_default_user_id
     scripts = SkillScriptRunner(
         settings,
         skills,
         _build_script_backend(settings),
         Settings.model_config["env_file"],
+        user_id,
     )
     tools.register_tool("run_skill_script", scripts.run_skill_script)
     middleware = MiddlewareRegistry()
     store = None
-    user_id = settings.memory_default_user_id
     if memory:
         writer, store = memory
         # Before the sanitizer, so it reads the raw tool output.

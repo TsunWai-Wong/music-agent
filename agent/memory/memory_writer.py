@@ -109,7 +109,9 @@ class MemoryWriter(Middleware):
         """Return the facts behind a tool result, or None if it has none."""
         try:
             output_id = _ScriptOutput.model_validate_json(output).output_id
-            path = resolve_output(self.settings.skill_output_dir, output_id)
+            path = resolve_output(
+                self.settings.skill_output_dir, self.user_id, output_id
+            )
             return _FactFile.model_validate_json(path.read_text())
         except (ValueError, OSError):
             return None

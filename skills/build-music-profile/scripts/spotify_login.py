@@ -5,7 +5,8 @@
 """Get a Spotify refresh token for the build-music-profile skill.
 
 Run it once, by hand. It opens the Spotify login page, catches the redirect
-on a local server and prints the refresh token to paste into `.env`.
+on a local server and prints the refresh token to paste into the user's
+`.user_env/<user_id>.env`.
 """
 
 from __future__ import annotations

@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     skill_script_timeout_seconds: PositiveInt
     skill_script_output_max_chars: PositiveInt
     skill_output_dir: Path
+    user_env_dir: Path
     skill_script_base_env: list[NonBlankStr]
     skill_script_env: dict[str, list[NonBlankStr]]
     skill_script_network: list[NonBlankStr]

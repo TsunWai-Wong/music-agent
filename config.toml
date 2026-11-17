@@ -31,6 +31,9 @@ skill_script_timeout_seconds = 60
 # Caps both the stdout start and the stderr end returned to the model.
 skill_script_output_max_chars = 2000
 skill_output_dir = ".cache/skill_outputs"
+# Each user's secrets for skill scripts: <user_id>.env, mode 0600.
+# Its values win over .env.
+user_env_dir = ".user_env"
 # Passed to every host script, not to Docker. Each skill's own list is in
 # [skill_script_env].
 skill_script_base_env = ["PATH", "HOME"]

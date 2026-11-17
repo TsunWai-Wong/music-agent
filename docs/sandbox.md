@@ -75,6 +75,27 @@ Limits:
 - The run folder is mounted read-write, so a script can write files to it. Only the timeout limits how much.
 - The uid per slot works on Docker Desktop, which lets any container uid use a mounted folder. On Linux, uid 20000 can't open a 0700 folder owned by the app user. Linux needs a `chown` per run, or Firecracker.
 
+## Users
+
+Each `SkillScriptRunner` belongs to one user. `src/main.py` passes `memory_default_user_id`. A user_id may only have ASCII letters, digits, `-` and `_`. Any other id is refused.
+
+Secrets:
+- A user's secrets live in `<user_env_dir>/<user_id>.env`. With the default `user_env_dir` in `config.toml`, that is `.user_env/local-user.env`.
+- The file must have mode 0600. Run `chmod 600 .user_env/<user_id>.env`. If the group or others can access it, the script call fails.
+- Its values win over `.env`. A var it doesn't set comes from `.env`.
+- Put values that belong to one person here, like `SPOTIFY_REFRESH_TOKEN`. Keep values every user shares in `.env`, like the Spotify client id and secret.
+- If the file is missing, every value comes from `.env`.
+- Both files are read on every call, so a new value needs no restart.
+- `.user_env/` is in `.gitignore`. It is not under `.cache/`, so deleting the caches keeps the secrets.
+
+Outputs:
+- A script's stdout is saved as `<skill_output_dir>/<user_id>/<output_id>.txt`.
+- `resolve_output(output_dir, user_id, output_id)` only looks in that user's folder. So another user's output_id finds nothing.
+
+Limits:
+- With the `host` backend, a script runs as your OS user. It can read every user's env file and outputs. Only `docker` keeps users apart.
+- All users share the `sandbox_max_runs` slots.
+
 ## Network
 
 Most skills get `--network none`. Skills listed in `skill_script_network` in `config.toml` reach the internet, but only through a Squid proxy.
