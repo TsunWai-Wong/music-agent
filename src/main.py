@@ -1,41 +1,84 @@
 """Ask the music agent questions from the command line."""
 
 import datetime as dt
+import logging
+import readline  # noqa: F401  Lets input() erase whole Chinese characters.
+
+import psycopg
 
 from agent.agent import Agent, AgentLoopError
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
+from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
 from agent.middleware import MiddlewareRegistry
 from agent.monitoring import setup_tracing
 from agent.prompts import PromptRegistry
 from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
+from agent.skill_scripts import SkillScriptRunner
+from agent.skills import SkillRegistry
 from agent.tool_registry import ToolRegistry
 from src.config import Settings
 from src.services import build_services
 from src.tools import register_all
 
+logger = logging.getLogger(__name__)
 
-def build_agent(settings: Settings) -> Agent:
-    """Build the agent with every music tool.
+
+def _build_memory(
+    settings: Settings, prompts: PromptRegistry
+) -> tuple[MemoryWriter, UserMemoryStore] | None:
+    """Return the memory writer and store, or None to run without memory."""
+    if settings.database_url is None:
+        logger.warning("DATABASE_URL is not set; running without memory.")
+        return None
+    try:
+        return build_memory(settings, prompts)
+    except psycopg.OperationalError as error:
+        logger.warning("Postgres is unavailable; running without memory. %s", error)
+        return None
+
+
+def build_agent(
+    settings: Settings,
+    prompts: PromptRegistry,
+    memory: tuple[MemoryWriter, UserMemoryStore] | None,
+) -> Agent:
+    """Build the agent with every music tool, the skills and the memory.
 
     Args:
         settings: Application settings.
+        prompts: Where the system prompt is read from.
+        memory: The memory writer and store. None runs without memory.
 
     Returns:
         The agent.
     """
     tools = ToolRegistry()
     register_all(tools, build_services(settings))
+    skills = SkillRegistry(settings)
+    tools.register_tool("load_skill", skills.load_skill)
+    tools.register_tool("unload_skill", skills.unload_skill)
+    scripts = SkillScriptRunner(settings, skills, Settings.model_config["env_file"])
+    tools.register_tool("run_skill_script", scripts.run_skill_script)
     middleware = MiddlewareRegistry()
+    store = None
+    user_id = settings.memory_default_user_id
+    if memory:
+        writer, store = memory
+        # Before the sanitizer, so it reads the raw tool output.
+        middleware.register_middleware(writer)
+        tools.register_tool("list_facts", MemoryTools(store, user_id).list_facts)
     middleware.register_middleware(ToolResultSanitizer(settings))
-    prompts = PromptRegistry(settings.prompts_dir)
     return Agent(
         settings,
         tools,
         LLMService(settings),
         prompts.get_prompt("music", today=dt.date.today().isoformat()),
+        skills=skills,
         middleware=middleware,
+        memories=store,
+        user_id=user_id,
     )
 
 
@@ -49,11 +92,21 @@ def _ask_agent(agent: Agent, session: Session, question: str) -> str:
         return f"No model could answer: {error}"
 
 
-def run_chat(agent: Agent) -> None:
+def _save_memories(writer: MemoryWriter, session: Session) -> None:
+    """Save the turns not saved yet, and wait for every save to finish."""
+    # The writer only saves every few turns, so a short chat needs this.
+    if session.event_store.list_unrecorded():
+        print("Saving memories…")
+        writer.flush_turns(session.begin_run("exit"), "exit")
+    writer.wait_for_flush()
+
+
+def run_chat(agent: Agent, writer: MemoryWriter | None) -> None:
     """Answer questions in one session until the user quits.
 
     Args:
         agent: The agent that answers.
+        writer: Saves memories when the chat ends. None skips saving.
     """
     session = Session.begin_session()
     try:
@@ -63,13 +116,18 @@ def run_chat(agent: Agent) -> None:
                 print(_ask_agent(agent, session, question))
     except (EOFError, KeyboardInterrupt):
         print()
+    if writer:
+        _save_memories(writer, session)
 
 
 def main() -> None:
-    """Start tracing, the agent and the question loop."""
+    """Start tracing, memory, the agent and the question loop."""
     settings = Settings()
     setup_tracing(settings)
-    run_chat(build_agent(settings))
+    prompts = PromptRegistry(settings.prompts_dir)
+    memory = _build_memory(settings, prompts)
+    writer = memory[0] if memory and settings.memory_enabled else None
+    run_chat(build_agent(settings, prompts, memory), writer)
 
 
 if __name__ == "__main__":

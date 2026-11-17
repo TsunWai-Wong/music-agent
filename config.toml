@@ -24,6 +24,15 @@ llm_exhausted_rest_seconds = 15.0
 skills_dir = "skills"
 skill_doc_max_chars = 4000
 
+# Skill scripts. They run on the host, with only the env vars below.
+skill_script_command = ["uv", "run", "--script"]
+skill_script_timeout_seconds = 60
+# Caps both the stdout start and the stderr end returned to the model.
+skill_script_output_max_chars = 2000
+skill_output_dir = ".cache/skill_outputs"
+# Passed to every script. Each skill's own list is in [skill_script_env].
+skill_script_base_env = ["PATH", "HOME"]
+
 # Prompts, one Markdown file each
 prompts_dir = "prompts"
 
@@ -187,3 +196,11 @@ news_source_trust = { brave = 2, newsapi = 1 }
 # Memory types not listed here never expire.
 [memory_ttl_days]
 current = 90
+
+# Env vars each skill's scripts may see, besides skill_script_base_env.
+# Values are read from .env.
+[skill_script_env]
+build-music-profile = [
+  "SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET", "SPOTIFY_REFRESH_TOKEN",
+  "SPOTIFY_TOKEN_URL", "SPOTIFY_API_URL",
+]

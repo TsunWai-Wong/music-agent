@@ -16,6 +16,7 @@ from ..monitoring import get_tracer
 from .database import Database
 from .embedder import DOCUMENT_PROMPT, QUERY_PROMPT, Embedder, format_pgvector
 from .types import (
+    CHAT_SOURCE,
     MemoryContent,
     MemoryType,
     Operation,
@@ -28,44 +29,44 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 tracer = get_tracer(__name__)
 
-SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-
-# Nothing else may be patched, so callers cannot rewrite provenance.
-PATCHABLE = frozenset({"content", "memory_type", "confidence"})
+_SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 _COLUMNS = """
     id, user_id, op, memory_type, content, confidence,
-    supersedes_id, source_run_id, embedding_model, created_at, expires_at
+    supersedes_id, source_run_id, source, embedding_model, created_at,
+    expires_at
 """
 
-INSERT_SQL = f"""
+_INSERT_SQL = f"""
 INSERT INTO memory.user_memories (
     user_id, op, memory_type, content, confidence,
-    supersedes_id, source_run_id, embedding, embedding_model, expires_at
+    supersedes_id, source_run_id, source, embedding, embedding_model,
+    expires_at
 ) VALUES (
     %(user_id)s, %(op)s, %(memory_type)s, %(content)s, %(confidence)s,
-    %(supersedes_id)s, %(source_run_id)s, %(embedding)s::vector,
+    %(supersedes_id)s, %(source_run_id)s, %(source)s, %(embedding)s::vector,
     %(embedding_model)s, %(expires_at)s
 )
 RETURNING {_COLUMNS}
 """
 
-ACTIVE_SQL = f"""
+_ACTIVE_SQL = f"""
 SELECT {_COLUMNS}
 FROM memory.active_memories
 WHERE user_id = %(user_id)s
   AND (%(types)s::text[] IS NULL OR memory_type = ANY(%(types)s))
+  AND (%(source)s::text IS NULL OR source = %(source)s)
   AND confidence >= %(min_confidence)s
-ORDER BY memory_type, created_at DESC
+ORDER BY memory_type, id
 """
 
-GET_SQL = f"""
+_GET_SQL = f"""
 SELECT {_COLUMNS}
 FROM memory.active_memories
 WHERE user_id = %(user_id)s AND id = %(id)s
 """
 
-VECTOR_SQL = f"""
+_VECTOR_SQL = f"""
 SELECT {_COLUMNS}, 1 - (embedding <=> %(query_vector)s::vector) AS score
 FROM memory.active_memories
 WHERE user_id = %(user_id)s
@@ -97,64 +98,55 @@ class UserMemoryStore:
         """Create the schema, table and view if missing. Safe to repeat."""
         with self.db as conn:
             with conn.cursor() as cur:
-                cur.execute(SCHEMA_PATH.read_text())
+                cur.execute(_SCHEMA_PATH.read_text())
         logger.info("Memory schema present.")
 
-    def add_memory(self, user_id: str, data: JsonObject) -> JsonObject:
-        """Record a new memory.
+    def add_memory(
+        self, user_id: str, draft: MemoryContent, source_run_id: str
+    ) -> JsonObject:
+        """Record a new memory learned in chat.
 
         Args:
             user_id: The owner.
-            data: Fields of a MemoryContent, plus an optional source_run_id.
+            draft: The memory.
+            source_run_id: The run that found it.
 
         Returns:
             The new row.
         """
-        draft = MemoryContent.model_validate(data)
         return self._insert_draft(
-            user_id,
-            Operation.ADD,
-            draft,
-            source_run_id=data.get("source_run_id", ""),
+            user_id, Operation.ADD, draft, CHAT_SOURCE, source_run_id=source_run_id
         )
 
     def update_memory(
-        self, user_id: str, memory_id: int, data: JsonObject
+        self, user_id: str, memory_id: int, draft: MemoryContent, source_run_id: str
     ) -> JsonObject:
         """Supersede a memory with a revised version.
 
         Args:
             user_id: The owner.
             memory_id: The memory to supersede.
-            data: The fields to change.
+            draft: The revised memory.
+            source_run_id: The run that decided this.
 
         Returns:
             The new row.
 
         Raises:
             KeyError: It is not an active memory of this user.
-            ValueError: A field cannot be patched.
         """
-        target = self.get_memory(user_id, memory_id)
-        if target is None:
-            raise KeyError(f"no active memory {memory_id} for this user")
-
-        unknown = set(data) - PATCHABLE
-        if unknown:
-            raise ValueError(f"fields are not patchable: {sorted(unknown)}")
-
-        merged = {field: target[field] for field in PATCHABLE}
-        merged.update(data)
+        target = self._get_memory(user_id, memory_id)
         return self._insert_draft(
             user_id,
             Operation.UPDATE,
-            MemoryContent.model_validate(merged),
+            draft,
+            target["source"],
             supersedes_id=memory_id,
-            source_run_id=target.get("source_run_id", ""),
+            source_run_id=source_run_id,
         )
 
     def delete_memory(
-        self, user_id: str, memory_id: int, source_run_id: str = ""
+        self, user_id: str, memory_id: int, source_run_id: str
     ) -> JsonObject:
         """Retire a memory by inserting a tombstone.
 
@@ -169,89 +161,141 @@ class UserMemoryStore:
         Raises:
             KeyError: It is not an active memory of this user.
         """
-        target = self.get_memory(user_id, memory_id)
-        if target is None:
-            raise KeyError(f"no active memory {memory_id} for this user")
+        target = self._get_memory(user_id, memory_id)
+        return self._insert_tombstone(user_id, target, source_run_id)
 
-        # CHECK constraints need a type and confidence, so reuse the target's.
-        return self._insert_row(
-            user_id=user_id,
-            op=Operation.INVALIDATE.value,
-            memory_type=target["memory_type"],
-            content=None,
-            confidence=target["confidence"],
-            supersedes_id=memory_id,
-            source_run_id=source_run_id,
-        )
+    def replace_facts(
+        self, user_id: str, source: str, facts: list[MemoryContent]
+    ) -> dict[str, int]:
+        """Make one source's memories match a new list of facts.
+
+        Facts are compared by exact text. New texts are added, and gone texts
+        get a tombstone. Rows from other sources are never touched. A save
+        that stops halfway is fixed by running it again.
+
+        Args:
+            user_id: The owner.
+            source: Where the facts come from, like "spotify". Never chat.
+            facts: The full new list for this source.
+
+        Returns:
+            How many facts were added, removed and kept.
+
+        Raises:
+            ValueError: The source is chat.
+        """
+        if source == CHAT_SOURCE:
+            raise ValueError("Chat memories cannot be replaced.")
+        stored = {
+            row["content"]: row for row in self.list_active(user_id, source=source)
+        }
+        new = {fact.content: fact for fact in facts}
+        added = [fact for text, fact in new.items() if text not in stored]
+        removed = [row for text, row in stored.items() if text not in new]
+
+        for fact in added:
+            self._insert_draft(user_id, Operation.ADD, fact, source)
+        for row in removed:
+            self._insert_tombstone(user_id, row)
+        return {
+            "added": len(added),
+            "removed": len(removed),
+            "kept": len(new) - len(added),
+        }
 
     def _insert_draft(
         self,
         user_id: str,
         op: Operation,
         draft: MemoryContent,
+        source: str,
         supersedes_id: int | None = None,
         source_run_id: str = "",
     ) -> JsonObject:
         """Embed a draft and insert it, deriving its expiry."""
         vector = self._embed_text(draft.content, DOCUMENT_PROMPT)
-        return self._insert_row(
-            user_id=user_id,
-            op=op.value,
-            memory_type=draft.memory_type.value,
-            content=draft.content,
-            confidence=draft.confidence,
-            supersedes_id=supersedes_id,
-            source_run_id=source_run_id,
-            embedding=vector,
-            embedding_model=self.settings.embedding_model_name if vector else "",
-            # Never from the caller: a model's TTL means nothing.
-            expires_at=compute_expiry(
-                draft.memory_type,
-                draft.confidence,
-                self.settings.memory_ttl_days,
-                self.settings.memory_inferred_ttl_days,
-            ),
-        )
-
-    def _insert_row(self, **params: object) -> JsonObject:
-        """Run the only INSERT. Defaults cover what a tombstone leaves empty."""
         return self._fetch_one(
-            INSERT_SQL,
+            _INSERT_SQL,
             {
-                "supersedes_id": None,
-                "source_run_id": "",
-                "embedding": None,
-                "embedding_model": "",
-                "expires_at": None,
-                **params,
+                "user_id": user_id,
+                "op": op.value,
+                "memory_type": draft.memory_type.value,
+                "content": draft.content,
+                "confidence": draft.confidence,
+                "supersedes_id": supersedes_id,
+                "source_run_id": source_run_id,
+                "source": source,
+                "embedding": vector,
+                "embedding_model": (
+                    self.settings.embedding_model_name if vector else ""
+                ),
+                # Never from the caller: a model's TTL means nothing.
+                "expires_at": compute_expiry(
+                    draft.memory_type,
+                    draft.confidence,
+                    self.settings.memory_ttl_days,
+                    self.settings.memory_inferred_ttl_days,
+                ),
             },
         )
 
-    def get_memory(self, user_id: str, memory_id: int) -> JsonObject | None:
-        """Return one active memory by id, scoped to the user."""
-        return self._fetch_one(GET_SQL, {"user_id": user_id, "id": memory_id})
+    def _insert_tombstone(
+        self, user_id: str, target: JsonObject, source_run_id: str = ""
+    ) -> JsonObject:
+        """Insert a tombstone that retires an active row."""
+        # CHECK constraints need a type and confidence, so reuse the target's.
+        return self._fetch_one(
+            _INSERT_SQL,
+            {
+                "user_id": user_id,
+                "op": Operation.INVALIDATE.value,
+                "memory_type": target["memory_type"],
+                "content": None,
+                "confidence": target["confidence"],
+                "supersedes_id": target["id"],
+                "source_run_id": source_run_id,
+                "source": target["source"],
+                "embedding": None,
+                "embedding_model": "",
+                "expires_at": None,
+            },
+        )
+
+    def _get_memory(self, user_id: str, memory_id: int) -> JsonObject:
+        """Return one active memory of this user.
+
+        Raises:
+            KeyError: It is not an active memory of this user.
+        """
+        row = self._fetch_one(_GET_SQL, {"user_id": user_id, "id": memory_id})
+        if row is None:
+            raise KeyError(f"no active memory {memory_id} for this user")
+        return row
 
     def list_active(
         self,
         user_id: str,
         types: Iterable[str] | None = None,
         min_confidence: int = 1,
+        source: str | None = None,
     ) -> list[JsonObject]:
-        """Return memories in force, in a stable order.
+        """Return memories in force, grouped by type, oldest first.
 
         Args:
             user_id: The owner.
             types: Memory types to include. None includes all.
             min_confidence: The lowest confidence to include.
+            source: Only rows from this source. None includes all.
 
         Returns:
             The rows.
         """
         return self._fetch_all(
-            ACTIVE_SQL,
+            _ACTIVE_SQL,
             {
                 "user_id": user_id,
                 "types": [MemoryType(t).value for t in types] if types else None,
+                "source": source,
                 "min_confidence": min_confidence,
             },
         )
@@ -309,7 +353,7 @@ class UserMemoryStore:
         if vector is None:
             return []
         return self._fetch_all(
-            VECTOR_SQL,
+            _VECTOR_SQL,
             {
                 "user_id": user_id,
                 "query_vector": vector,

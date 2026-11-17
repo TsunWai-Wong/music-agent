@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS memory.user_memories (
 CREATE INDEX IF NOT EXISTS user_memories_user_type
     ON memory.user_memories (user_id, memory_type);
 
+-- Where a row came from. A re-sync replaces only its own source.
+-- Must come before the view, so the view picks up the column.
+ALTER TABLE memory.user_memories
+    ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'chat';
+
 -- Excludes tombstones, superseded rows and expired rows.
 CREATE OR REPLACE VIEW memory.active_memories AS
 SELECT m.*

@@ -38,6 +38,9 @@ STATED = 3
 IMPLIED = 2
 INFERRED = 1
 
+# The source of memories learned in chat. Matches the default in schema.sql.
+CHAT_SOURCE = "chat"
+
 
 def compute_expiry(
     memory_type: MemoryType,

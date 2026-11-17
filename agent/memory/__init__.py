@@ -1,7 +1,8 @@
 """User memory: an append-only store and a writer that feeds it.
 
-The agent has no memory tools. Reading happens when context is assembled, and
-writing happens after the run.
+Chat memories are recalled when context is assembled and written after the
+run. The writer also saves facts that skill scripts print, and MemoryTools
+lists them.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from ..prompts import PromptRegistry
 from .database import Database
 from .embedder import load_embedder
 from .memory_store import UserMemoryStore
+from .memory_tools import MemoryTools
 from .memory_writer import MemoryWriter
 from .types import (
     MemoryContent,
@@ -29,6 +31,7 @@ __all__ = [
     "MemoryContent",
     "MemoryContents",
     "MemoryOperation",
+    "MemoryTools",
     "MemoryType",
     "MemoryWriter",
     "UserMemoryStore",
