@@ -30,6 +30,13 @@ class DeciderApi(StrEnum):
     CLOUDFLARE = "cloudflare"
 
 
+class SkillScriptBackend(StrEnum):
+    """Where skill scripts run."""
+
+    HOST = "host"
+    DOCKER = "docker"
+
+
 class Settings(BaseSettings):
     """All application settings, typed and validated."""
 
@@ -63,6 +70,7 @@ class Settings(BaseSettings):
     decider_api: DeciderApi
     decider_gateway_id: str | None = None
     evaluator_model: str | None = None
+    skill_script_backend: SkillScriptBackend
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
@@ -124,15 +132,16 @@ class Settings(BaseSettings):
     browser_page_text_chars: PositiveInt
     browser_element_name_chars: PositiveInt
     sandbox_image: NonBlankStr
-    sandbox_user: NonBlankStr
-    sandbox_timeout_seconds: PositiveInt
+    sandbox_script_commands: dict[
+        NonBlankStr, Annotated[list[NonBlankStr], Field(min_length=1)]
+    ]
+    sandbox_run_dir: Path
+    sandbox_max_runs: PositiveInt
+    sandbox_uid_base: PositiveInt
     sandbox_memory_limit: NonBlankStr
     sandbox_cpus: NonBlankStr
     sandbox_pids_limit: PositiveInt
     sandbox_tmpfs_size: NonBlankStr
-    sandbox_network: bool
-    sandbox_stdout_chars: PositiveInt
-    sandbox_stderr_chars: PositiveInt
     memory_enabled: bool
     memory_default_user_id: NonBlankStr
     memory_search_limit: PositiveInt

@@ -1,4 +1,4 @@
-"""Run a loaded skill's scripts on the host."""
+"""Run a loaded skill's scripts through a backend: the host or a sandbox."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import signal
 import subprocess
 import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from dotenv import dotenv_values
 
@@ -38,21 +38,122 @@ def resolve_output(output_dir: Path, output_id: str) -> Path:
     return path
 
 
+def pick_command(commands: dict[str, list[str]], path: Path) -> list[str]:
+    """Return the command that runs a script with this file suffix.
+
+    Args:
+        commands: The command for each allowed suffix.
+        path: The script file.
+
+    Returns:
+        The command, without the script and its arguments.
+
+    Raises:
+        ValueError: No command is set for the suffix.
+    """
+    command = commands.get(path.suffix)
+    if command is None:
+        allowed = ", ".join(sorted(commands))
+        raise ValueError(
+            f"Script '{path.name}' has suffix '{path.suffix}'. Allowed: {allowed}."
+        )
+    return command
+
+
+class ScriptBackend(Protocol):
+    """Somewhere a skill script can run."""
+
+    def run_script(
+        self, path: Path, args: list[str], env: dict[str, str]
+    ) -> tuple[int, str, str]:
+        """Run the script.
+
+        Args:
+            path: The script file.
+            args: Command-line arguments for the script.
+            env: The skill's env vars.
+
+        Returns:
+            The exit code, stdout and stderr. The exit code is -1 if the
+            script timed out or could not start.
+        """
+        ...
+
+
+class HostScriptBackend:
+    """Run skill scripts as processes on the host."""
+
+    def __init__(self, settings: Settings) -> None:
+        """Set up the backend.
+
+        Args:
+            settings: Application settings.
+        """
+        self.settings = settings
+
+    def run_script(
+        self, path: Path, args: list[str], env: dict[str, str]
+    ) -> tuple[int, str, str]:
+        """Run the script with the skill's env plus skill_script_base_env.
+
+        Args:
+            path: The script file.
+            args: Command-line arguments for the script.
+            env: The skill's env vars.
+
+        Returns:
+            The exit code, stdout and stderr. The exit code is -1 on a timeout.
+        """
+        command = [
+            *pick_command(self.settings.skill_script_commands, path),
+            str(path),
+            *args,
+        ]
+        base_env = {
+            name: os.environ[name]
+            for name in self.settings.skill_script_base_env
+            if name in os.environ
+        }
+        timeout = self.settings.skill_script_timeout_seconds
+        with subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env={**base_env, **env},
+            start_new_session=True,
+        ) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                # Kill the whole group: uv's child Python outlives a plain kill.
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.communicate()
+                return -1, "", f"Script timed out after {timeout}s"
+            return proc.returncode, stdout, stderr
+
+
 class SkillScriptRunner:
     """Run scripts from `skills/<skill>/scripts/` with a filtered env."""
 
     def __init__(
-        self, settings: Settings, skills: SkillRegistry, env_file: Path
+        self,
+        settings: Settings,
+        skills: SkillRegistry,
+        backend: ScriptBackend,
+        env_file: Path,
     ) -> None:
         """Set up the runner.
 
         Args:
             settings: Application settings.
             skills: The registry that knows which skills are loaded.
+            backend: Where the scripts run.
             env_file: The .env file that script env values are read from.
         """
         self.settings = settings
         self.skills = skills
+        self.backend = backend
         self.env_file = env_file
 
     def run_skill_script(
@@ -75,12 +176,10 @@ class SkillScriptRunner:
         """
         path = self._resolve_script(skill, script)
         # str(), since a small model may send numbers despite the schema.
-        command = [
-            *self._pick_command(path),
-            str(path),
-            *(str(arg) for arg in args or []),
-        ]
-        exit_code, stdout, stderr = self._run_script(command, self._build_env(skill))
+        str_args = [str(arg) for arg in args or []]
+        exit_code, stdout, stderr = self.backend.run_script(
+            path, str_args, self._build_env(skill)
+        )
         max_chars = self.settings.skill_script_output_max_chars
         return json.dumps(
             {
@@ -107,59 +206,18 @@ class SkillScriptRunner:
             raise ValueError(f"No script '{script}' in skill '{skill}'.")
         return path
 
-    def _pick_command(self, path: Path) -> list[str]:
-        """Return the command that runs a script with this file suffix.
-
-        Raises:
-            ValueError: No command is set for the suffix.
-        """
-        commands = self.settings.skill_script_commands
-        command = commands.get(path.suffix)
-        if command is None:
-            allowed = ", ".join(sorted(commands))
-            raise ValueError(
-                f"Script '{path.name}' has suffix '{path.suffix}'. Allowed: {allowed}."
-            )
-        return command
-
     def _build_env(self, skill: str) -> dict[str, str]:
-        """Return the base env vars plus the ones listed for this skill.
+        """Return the env vars listed for this skill, with values from .env.
 
         Read on every call, so a value added to .env needs no restart.
         """
-        env = {
-            name: os.environ[name]
-            for name in self.settings.skill_script_base_env
-            if name in os.environ
-        }
         values = dotenv_values(self.env_file)
+        env: dict[str, str] = {}
         for name in self.settings.skill_script_env.get(skill, []):
             value = values.get(name)
             if value:
                 env[name] = value
         return env
-
-    def _run_script(
-        self, command: list[str], env: dict[str, str]
-    ) -> tuple[int, str, str]:
-        """Run the command and return its exit code, stdout and stderr."""
-        timeout = self.settings.skill_script_timeout_seconds
-        with subprocess.Popen(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=env,
-            start_new_session=True,
-        ) as proc:
-            try:
-                stdout, stderr = proc.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                # Kill the whole group: uv's child Python outlives a plain kill.
-                os.killpg(proc.pid, signal.SIGKILL)
-                proc.communicate()
-                return -1, "", f"Script timed out after {timeout}s"
-            return proc.returncode, stdout, stderr
 
     def _save_output(self, stdout: str) -> str:
         """Save stdout to the output folder and return its output_id."""

@@ -7,6 +7,7 @@ import readline  # noqa: F401  Lets input() erase whole Chinese characters.
 import psycopg
 
 from agent.agent import Agent, AgentLoopError
+from agent.docker_sandbox import DockerSandbox
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
@@ -15,10 +16,10 @@ from agent.monitoring import setup_tracing
 from agent.prompts import PromptRegistry
 from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
-from agent.skill_scripts import SkillScriptRunner
+from agent.skill_scripts import HostScriptBackend, ScriptBackend, SkillScriptRunner
 from agent.skills import SkillRegistry
 from agent.tool_registry import ToolRegistry
-from src.config import Settings
+from src.config import Settings, SkillScriptBackend
 from src.services import build_services
 from src.tools import register_all
 
@@ -37,6 +38,13 @@ def _build_memory(
     except psycopg.OperationalError as error:
         logger.warning("Postgres is unavailable; running without memory. %s", error)
         return None
+
+
+def _build_script_backend(settings: Settings) -> ScriptBackend:
+    """Return the backend that SKILL_SCRIPT_BACKEND picks."""
+    if settings.skill_script_backend is SkillScriptBackend.DOCKER:
+        return DockerSandbox(settings)
+    return HostScriptBackend(settings)
 
 
 def build_agent(
@@ -59,7 +67,12 @@ def build_agent(
     skills = SkillRegistry(settings)
     tools.register_tool("load_skill", skills.load_skill)
     tools.register_tool("unload_skill", skills.unload_skill)
-    scripts = SkillScriptRunner(settings, skills, Settings.model_config["env_file"])
+    scripts = SkillScriptRunner(
+        settings,
+        skills,
+        _build_script_backend(settings),
+        Settings.model_config["env_file"],
+    )
     tools.register_tool("run_skill_script", scripts.run_skill_script)
     middleware = MiddlewareRegistry()
     store = None

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent.skill_scripts import SkillScriptRunner
+from agent.skill_scripts import HostScriptBackend, SkillScriptRunner
 from agent.skills import SkillRegistry
 from src.config import Settings
 
@@ -33,7 +33,9 @@ def runner(tmp_path: Path) -> SkillScriptRunner:
     )
     registry = SkillRegistry(settings)
     registry.load_skill("demo")
-    return SkillScriptRunner(settings, registry, tmp_path / ".env")
+    return SkillScriptRunner(
+        settings, registry, HostScriptBackend(settings), tmp_path / ".env"
+    )
 
 
 def test_shell_script_runs(runner: SkillScriptRunner) -> None:
@@ -65,3 +67,32 @@ def test_other_suffix_refused(runner: SkillScriptRunner) -> None:
     """A script with an unknown suffix is refused."""
     with pytest.raises(ValueError, match="suffix '.txt'"):
         runner.run_skill_script("demo", "notes.txt")
+
+
+class _EnvRecorder:
+    """A backend that records the env it gets and runs nothing."""
+
+    def __init__(self) -> None:
+        """Start with no env recorded."""
+        self.env: dict[str, str] | None = None
+
+    def run_script(
+        self, path: Path, args: list[str], env: dict[str, str]
+    ) -> tuple[int, str, str]:
+        """Record env and report success."""
+        self.env = env
+        return 0, "", ""
+
+
+def test_backend_gets_only_skill_env(runner: SkillScriptRunner) -> None:
+    """The backend gets the skill's own vars, not PATH or HOME."""
+    runner.env_file.write_text("DEMO_TOKEN=abc\nOTHER=x\n")
+    runner.settings = runner.settings.model_copy(
+        update={"skill_script_env": {"demo": ["DEMO_TOKEN"]}}
+    )
+    recorder = _EnvRecorder()
+    runner.backend = recorder
+
+    runner.run_skill_script("demo", "hello.sh")
+
+    assert recorder.env == {"DEMO_TOKEN": "abc"}

@@ -9,8 +9,6 @@ import sys
 import tarfile
 from pathlib import Path
 
-import pytest
-
 from src.config import Settings
 
 _JOB_INIT = Path(__file__).resolve().parents[2] / "infra" / "sandbox" / "job-init"
@@ -47,17 +45,6 @@ def _run_init(tmp_path: Path) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
-
-
-def _is_image_ready(image: str) -> bool:
-    """Return True if Docker is running and the image is built."""
-    try:
-        proc = subprocess.run(
-            ["docker", "image", "inspect", image], capture_output=True, check=False
-        )
-    except FileNotFoundError:
-        return False
-    return proc.returncode == 0
 
 
 def test_runs_job(tmp_path: Path) -> None:
@@ -108,11 +95,9 @@ def test_refuses_path_outside_job(tmp_path: Path) -> None:
     assert not (tmp_path / "result.tar").exists()
 
 
-def test_image_runs_job(tmp_path: Path) -> None:
+def test_image_runs_job(tmp_path: Path, docker_settings: Settings) -> None:
     """The image imports httpx with no network and a read-only root."""
-    settings = Settings()
-    if not _is_image_ready(settings.sandbox_image):
-        pytest.skip(f"Docker is not running or {settings.sandbox_image} is not built")
+    settings = docker_settings
     _make_job(tmp_path / "job.tar", {"run.sh": 'python3 -c "import httpx"\n'})
 
     proc = subprocess.run(
@@ -129,7 +114,7 @@ def test_image_runs_job(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=settings.sandbox_timeout_seconds,
+        timeout=settings.skill_script_timeout_seconds,
         check=False,
     )
 
