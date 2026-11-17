@@ -2,6 +2,7 @@
 
 import datetime as dt
 import logging
+import readline  # noqa: F401  Lets input() erase whole Chinese characters.
 
 import psycopg
 

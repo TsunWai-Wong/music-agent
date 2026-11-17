@@ -5,3 +5,4 @@ PLAN.md
 __pycache__/
 .cache/
 agent/memory/models/
+traces/
