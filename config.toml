@@ -25,7 +25,8 @@ skills_dir = "skills"
 skill_doc_max_chars = 4000
 
 # Skill scripts. They run on the host, with only the env vars below.
-skill_script_command = ["uv", "run", "--script"]
+# Command for each script suffix. Other suffixes are refused.
+skill_script_commands = { ".py" = ["uv", "run", "--script"], ".sh" = ["bash"] }
 skill_script_timeout_seconds = 60
 # Caps both the stdout start and the stderr end returned to the model.
 skill_script_output_max_chars = 2000

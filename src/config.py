@@ -95,7 +95,9 @@ class Settings(BaseSettings):
     llm_exhausted_rest_seconds: NonNegativeFloat
     skills_dir: Path
     skill_doc_max_chars: PositiveInt
-    skill_script_command: Annotated[list[NonBlankStr], Field(min_length=1)]
+    skill_script_commands: dict[
+        NonBlankStr, Annotated[list[NonBlankStr], Field(min_length=1)]
+    ]
     skill_script_timeout_seconds: PositiveInt
     skill_script_output_max_chars: PositiveInt
     skill_output_dir: Path

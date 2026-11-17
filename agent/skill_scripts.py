@@ -65,7 +65,8 @@ class SkillScriptRunner:
 
         Args:
             skill: Skill name. The skill must be loaded.
-            script: File name in the skill's scripts folder, like "facts.py".
+            script: File name in the skill's scripts folder, like "facts.py"
+                or "setup.sh".
             args: Command-line arguments for the script.
 
         Returns:
@@ -75,7 +76,7 @@ class SkillScriptRunner:
         path = self._resolve_script(skill, script)
         # str(), since a small model may send numbers despite the schema.
         command = [
-            *self.settings.skill_script_command,
+            *self._pick_command(path),
             str(path),
             *(str(arg) for arg in args or []),
         ]
@@ -105,6 +106,21 @@ class SkillScriptRunner:
         if path.parent != scripts_dir or not path.is_file():
             raise ValueError(f"No script '{script}' in skill '{skill}'.")
         return path
+
+    def _pick_command(self, path: Path) -> list[str]:
+        """Return the command that runs a script with this file suffix.
+
+        Raises:
+            ValueError: No command is set for the suffix.
+        """
+        commands = self.settings.skill_script_commands
+        command = commands.get(path.suffix)
+        if command is None:
+            allowed = ", ".join(sorted(commands))
+            raise ValueError(
+                f"Script '{path.name}' has suffix '{path.suffix}'. Allowed: {allowed}."
+            )
+        return command
 
     def _build_env(self, skill: str) -> dict[str, str]:
         """Return the base env vars plus the ones listed for this skill.
