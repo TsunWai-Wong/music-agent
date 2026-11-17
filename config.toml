@@ -63,6 +63,7 @@ browser_page_text_chars = 3000
 browser_element_name_chars = 90
 
 # Docker sandbox
+# Built from infra/sandbox/Dockerfile. See docs/sandbox.md.
 sandbox_image = "agent-sandbox:latest"
 sandbox_user = "1000:1000"
 sandbox_timeout_seconds = 30

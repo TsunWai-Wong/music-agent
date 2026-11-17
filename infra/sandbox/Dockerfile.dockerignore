@@ -1,0 +1,4 @@
+# Only these files go into the build. Keeps .env and caches out.
+*
+!skills/*/scripts/*.py
+!infra/sandbox/job-init
