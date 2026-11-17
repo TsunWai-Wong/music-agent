@@ -34,6 +34,9 @@ skill_output_dir = ".cache/skill_outputs"
 # Passed to every host script, not to Docker. Each skill's own list is in
 # [skill_script_env].
 skill_script_base_env = ["PATH", "HOME"]
+# Skills whose scripts reach the internet through the proxy in Docker.
+# Other skills get no network. Host scripts always have network.
+skill_script_network = ["build-music-profile"]
 
 # Prompts, one Markdown file each
 prompts_dir = "prompts"
@@ -77,6 +80,8 @@ sandbox_memory_limit = "512m"
 sandbox_cpus = "1.0"
 sandbox_pids_limit = 100
 sandbox_tmpfs_size = "100m"
+# Slot i uses the internal network "<prefix>-i". The app creates it.
+sandbox_network_prefix = "agent-sandbox-slot"
 
 # Memory
 memory_enabled = true

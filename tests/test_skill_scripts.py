@@ -70,17 +70,19 @@ def test_other_suffix_refused(runner: SkillScriptRunner) -> None:
 
 
 class _EnvRecorder:
-    """A backend that records the env it gets and runs nothing."""
+    """A backend that records the env and network it gets and runs nothing."""
 
     def __init__(self) -> None:
-        """Start with no env recorded."""
+        """Start with nothing recorded."""
         self.env: dict[str, str] | None = None
+        self.network: bool | None = None
 
     def run_script(
-        self, path: Path, args: list[str], env: dict[str, str]
+        self, path: Path, args: list[str], env: dict[str, str], network: bool
     ) -> tuple[int, str, str]:
-        """Record env and report success."""
+        """Record env and network, and report success."""
         self.env = env
+        self.network = network
         return 0, "", ""
 
 
@@ -96,3 +98,19 @@ def test_backend_gets_only_skill_env(runner: SkillScriptRunner) -> None:
     runner.run_skill_script("demo", "hello.sh")
 
     assert recorder.env == {"DEMO_TOKEN": "abc"}
+
+
+@pytest.mark.parametrize(("listed", "network"), [([], False), (["demo"], True)])
+def test_network_only_for_listed_skills(
+    runner: SkillScriptRunner, listed: list[str], network: bool
+) -> None:
+    """Only skills in skill_script_network get network."""
+    runner.settings = runner.settings.model_copy(
+        update={"skill_script_network": listed}
+    )
+    recorder = _EnvRecorder()
+    runner.backend = recorder
+
+    runner.run_skill_script("demo", "hello.sh")
+
+    assert recorder.network is network

@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     decider_gateway_id: str | None = None
     evaluator_model: str | None = None
     skill_script_backend: SkillScriptBackend
+    sandbox_proxy_url: NonBlankStr
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
@@ -111,6 +112,7 @@ class Settings(BaseSettings):
     skill_output_dir: Path
     skill_script_base_env: list[NonBlankStr]
     skill_script_env: dict[str, list[NonBlankStr]]
+    skill_script_network: list[NonBlankStr]
     prompts_dir: Path
     tool_output_max_chars: PositiveInt
     attempt_budget_max: PositiveInt
@@ -142,6 +144,7 @@ class Settings(BaseSettings):
     sandbox_cpus: NonBlankStr
     sandbox_pids_limit: PositiveInt
     sandbox_tmpfs_size: NonBlankStr
+    sandbox_network_prefix: NonBlankStr
     memory_enabled: bool
     memory_default_user_id: NonBlankStr
     memory_search_limit: PositiveInt

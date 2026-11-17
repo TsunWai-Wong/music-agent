@@ -64,7 +64,7 @@ class ScriptBackend(Protocol):
     """Somewhere a skill script can run."""
 
     def run_script(
-        self, path: Path, args: list[str], env: dict[str, str]
+        self, path: Path, args: list[str], env: dict[str, str], network: bool
     ) -> tuple[int, str, str]:
         """Run the script.
 
@@ -72,6 +72,7 @@ class ScriptBackend(Protocol):
             path: The script file.
             args: Command-line arguments for the script.
             env: The skill's env vars.
+            network: Whether the script may reach the internet.
 
         Returns:
             The exit code, stdout and stderr. The exit code is -1 if the
@@ -92,7 +93,7 @@ class HostScriptBackend:
         self.settings = settings
 
     def run_script(
-        self, path: Path, args: list[str], env: dict[str, str]
+        self, path: Path, args: list[str], env: dict[str, str], network: bool
     ) -> tuple[int, str, str]:
         """Run the script with the skill's env plus skill_script_base_env.
 
@@ -100,6 +101,7 @@ class HostScriptBackend:
             path: The script file.
             args: Command-line arguments for the script.
             env: The skill's env vars.
+            network: Ignored. Host scripts always have network.
 
         Returns:
             The exit code, stdout and stderr. The exit code is -1 on a timeout.
@@ -178,7 +180,10 @@ class SkillScriptRunner:
         # str(), since a small model may send numbers despite the schema.
         str_args = [str(arg) for arg in args or []]
         exit_code, stdout, stderr = self.backend.run_script(
-            path, str_args, self._build_env(skill)
+            path,
+            str_args,
+            self._build_env(skill),
+            network=skill in self.settings.skill_script_network,
         )
         max_chars = self.settings.skill_script_output_max_chars
         return json.dumps(
