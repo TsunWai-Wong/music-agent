@@ -21,6 +21,7 @@ from pydantic_settings import (
 )
 
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+KeyProfile = Annotated[list[PositiveFloat], Field(min_length=12, max_length=12)]
 
 
 class DeciderApi(StrEnum):
@@ -214,6 +215,11 @@ class Settings(BaseSettings):
     spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
     itunes_country: NonBlankStr
     itunes_search_limit: Annotated[int, Field(ge=1, le=200)]
+    audio_low_cutoff_hz: PositiveFloat
+    audio_mfcc_count: PositiveInt
+    audio_key_major_profile: KeyProfile
+    audio_key_minor_profile: KeyProfile
+    audio_round_digits: NonNegativeInt
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt

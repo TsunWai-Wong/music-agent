@@ -2,7 +2,7 @@
 
 import datetime as dt
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SerializeAsAny
 
@@ -139,6 +139,34 @@ class ItunesTrack(Item):
     artwork_url: str | None = None
     # Some songs have no 30-second preview.
     preview_url: str | None = None
+
+
+class EstimatedKey(BaseModel):
+    """A clip's likely key, from the Krumhansl-Schmuckler method."""
+
+    tonic: str
+    mode: Literal["major", "minor"]
+    # How well the clip's notes match the key's profile, from -1 to 1.
+    confidence: float
+
+
+class AudioFeatures(BaseModel):
+    """What an audio clip sounds like, in short rounded numbers.
+
+    The three energy fields are shares of the clip's energy, from 0 to 1.
+    """
+
+    # None when the clip has fewer than two beats.
+    tempo_bpm: float | None
+    rms_mean: float
+    rms_std: float
+    low_frequency_energy: float
+    spectral_centroid: float
+    mfcc: list[float]
+    # None when the clip has no notes, as in silence.
+    estimated_key: EstimatedKey | None
+    harmonic_energy: float
+    percussive_energy: float
 
 
 class PlayerItem(BaseModel):
