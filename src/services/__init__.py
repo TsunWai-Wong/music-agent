@@ -56,6 +56,10 @@ def build_services(settings: Settings, user_id: str) -> Services:
         news=NewsService(adapters.brave, adapters.newsapi, settings),
         playback=PlaybackService(spotify, settings.playback_queue_limit),
         playlists=PlaylistService(
-            spotify, settings.spotify_page_size, settings.playlist_songs_max
+            spotify,
+            settings.spotify_page_size,
+            settings.playlist_songs_max,
+            settings.spotify_items_per_call,
+            settings.playlist_public,
         ),
     )

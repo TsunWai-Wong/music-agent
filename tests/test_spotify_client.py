@@ -216,3 +216,19 @@ def test_find_track_no_match(settings: Settings) -> None:
     """find_track returns None when nothing matches."""
     fake = _FakeSpotify([httpx.Response(200, json={"tracks": {"items": []}})])
     assert _make_client(settings, fake).find_track("zzzz") is None
+
+
+def test_find_track_by_field(settings: Settings) -> None:
+    """With an artist, find_track searches the title and artist by field."""
+    fake = _FakeSpotify([httpx.Response(200, json={"tracks": {"items": []}})])
+    _make_client(settings, fake).find_track("Bohemian Rhapsody", "Queen")
+    params = fake.api_calls[0].url.params
+    assert params["q"] == "track:Bohemian Rhapsody artist:Queen"
+
+
+def test_read_track(settings: Settings) -> None:
+    """read_track gets one track by its id."""
+    fake = _FakeSpotify([httpx.Response(200, json={"name": "Hello"})])
+    track = _make_client(settings, fake).read_track("4sPmO7WMQUAf45kwMOtONw")
+    assert track == {"name": "Hello"}
+    assert fake.api_calls[0].url.path.endswith("/tracks/4sPmO7WMQUAf45kwMOtONw")

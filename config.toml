@@ -171,6 +171,10 @@ ticketmaster_page_size = 100
 # Rows per Spotify call for playlists and their songs. Spotify allows at most 50.
 spotify_page_size = 50
 
+# Songs added to or removed from a playlist per Spotify call. Spotify allows
+# at most 100.
+spotify_items_per_call = 100
+
 # Tool defaults
 search_music_type = "recording"
 search_music_limit = 5
@@ -201,6 +205,8 @@ playback_queue_limit = 5
 # Songs that manage_playlist's show reads from one playlist. One Spotify call
 # per spotify_page_size songs.
 playlist_songs_max = 150
+# Whether playlists that manage_playlist creates are public
+playlist_public = false
 
 # The most results any tool returns. Stays within every API's own limit.
 result_limit_max = 20

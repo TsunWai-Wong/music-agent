@@ -156,7 +156,7 @@ class Playback(Item):
 class Playlist(Item):
     """A playlist in the user's Spotify library.
 
-    `songs` is only filled when one playlist is shown.
+    `songs` holds the songs shown, added or removed. It is empty for list.
     """
 
     name: str

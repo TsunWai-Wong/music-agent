@@ -79,11 +79,14 @@ class SpotifyClient:
             raise ProviderError(self.source, "unexpected response")
         return reply
 
-    def find_track(self, query: str) -> JsonObject | None:
+    def find_track(self, title: str, artist: str | None = None) -> JsonObject | None:
         """Return Spotify's top song for a search, or None if nothing matches.
 
         Args:
-            query: The song and artist, such as "Hello Adele".
+            title: The song title. With no artist, any search text, such as
+                "Hello Adele".
+            artist: The artist. When given, the title and artist are searched
+                by field.
 
         Returns:
             Spotify's track object.
@@ -91,12 +94,30 @@ class SpotifyClient:
         Raises:
             ProviderError: The call failed.
         """
+        query = f"track:{title} artist:{artist}" if artist else title
         reply = self.send_request(
             "GET", "/search", {"q": query, "type": "track", "limit": 1}
         )
         with guard_parsing(self.source):
             items = (reply or {})["tracks"]["items"]
             return items[0] if items else None
+
+    def read_track(self, track_id: str) -> JsonObject:
+        """Return Spotify's track object for a track id.
+
+        Args:
+            track_id: The Spotify track id.
+
+        Returns:
+            Spotify's track object.
+
+        Raises:
+            ProviderError: The call failed, as for an unknown id.
+        """
+        reply = self.send_request("GET", f"/tracks/{track_id}")
+        if reply is None:
+            raise ProviderError(self.source, "unexpected response")
+        return reply
 
     def _renew_access_token(self) -> None:
         """Swap the user's refresh token for a new access token.
