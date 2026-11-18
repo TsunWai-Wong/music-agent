@@ -20,8 +20,9 @@ description: Build or update the user's music profile from their Spotify listeni
 
 2. If the exit code is not 0, read stderr, tell the user what to do, and stop.
    - "Missing env vars" names SPOTIFY_REFRESH_TOKEN, or it says "Token request failed":
-     the user must log in to Spotify. Give them this command:
-     `uv run --env-file .env --script skills/build-music-profile/scripts/spotify_login.py --scopes user-top-read`
+     the user must log in to Spotify. Give them this command. It asks for
+     every scope the agent uses, not only this skill's:
+     `uv run --env-file .env --script skills/build-music-profile/scripts/spotify_login.py --scopes user-top-read user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public`
      They paste the printed line into `.user_env/<user_id>.env`, not `.env`,
      and run `chmod 600` on that file. The default user_id is `local-user`.
    - Another variable is missing: tell the user to set it in `.env`.

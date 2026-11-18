@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
+    spotify_client_id: str | None = None
+    spotify_client_secret: SecretStr | None = None
     ticketmaster_api_key: SecretStr | None = None
     brave_search_api_key: SecretStr | None = None
     newsapi_key: SecretStr | None = None
@@ -87,6 +89,8 @@ class Settings(BaseSettings):
     ticketmaster_base_url: NonBlankStr
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
+    spotify_token_url: NonBlankStr
+    spotify_api_url: NonBlankStr
 
     # From config.toml
     agent_max_turns: PositiveInt
@@ -202,6 +206,9 @@ class Settings(BaseSettings):
     search_music_limit: PositiveInt
     credits_max_recordings: NonNegativeInt
     musicbrainz_page_size: Annotated[int, Field(ge=1, le=100)]
+    spotify_page_size: Annotated[int, Field(ge=1, le=50)]
+    spotify_items_per_call: Annotated[int, Field(ge=1, le=100)]
+    spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
@@ -217,6 +224,9 @@ class Settings(BaseSettings):
     news_language: NonBlankStr
     news_limit: PositiveInt
     web_limit: PositiveInt
+    playback_queue_limit: PositiveInt
+    playlist_songs_max: PositiveInt
+    playlist_public: bool
     result_limit_max: PositiveInt
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt

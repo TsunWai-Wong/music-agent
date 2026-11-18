@@ -62,12 +62,12 @@ def build_agent(
     Returns:
         The agent.
     """
+    user_id = settings.memory_default_user_id
     tools = ToolRegistry()
-    register_all(tools, build_services(settings))
+    register_all(tools, build_services(settings, user_id))
     skills = SkillRegistry(settings)
     tools.register_tool("load_skill", skills.load_skill)
     tools.register_tool("unload_skill", skills.unload_skill)
-    user_id = settings.memory_default_user_id
     scripts = SkillScriptRunner(
         settings,
         skills,
