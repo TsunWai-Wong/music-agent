@@ -306,7 +306,6 @@ class UserMemoryStore:
         query: str,
         limit: int,
         threshold: float = 0.0,
-        with_directives: bool = False,
     ) -> list[JsonObject]:
         """Return what is known about this user that is relevant to a query.
 
@@ -315,8 +314,6 @@ class UserMemoryStore:
             query: The search text.
             limit: Most vector matches to return.
             threshold: Drop matches scoring below this.
-            with_directives: Put standing preferences first. They rarely
-                resemble the question, so vector search would miss them.
 
         Returns:
             The rows.
@@ -330,15 +327,6 @@ class UserMemoryStore:
             rows = self._search_vectors(user_id, query, limit) if query else []
             if threshold:
                 rows = [r for r in rows if r.get("score", 0) >= threshold]
-
-            if with_directives:
-                standing = self.list_active(
-                    user_id,
-                    types=self.settings.memory_injected_types,
-                    min_confidence=self.settings.memory_min_inject_confidence,
-                )
-                seen = {row["id"] for row in standing}
-                rows = standing + [r for r in rows if r["id"] not in seen]
 
             # Separates "nothing stored" from "nothing can be read".
             span.set_attribute("retriever.embedded", self.embedder is not None)

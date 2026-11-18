@@ -1,4 +1,4 @@
-"""The tool that lists the facts skill scripts saved."""
+"""Tools that read the user's memories."""
 
 from __future__ import annotations
 
@@ -9,17 +9,27 @@ from .memory_store import UserMemoryStore
 
 
 class MemoryTools:
-    """List one user's facts. The user is never a tool argument."""
+    """Read one user's memories. The user is never a tool argument."""
 
-    def __init__(self, store: UserMemoryStore, user_id: str) -> None:
+    def __init__(
+        self,
+        store: UserMemoryStore,
+        user_id: str,
+        search_limit: int,
+        search_threshold: float,
+    ) -> None:
         """Set up the tools.
 
         Args:
             store: The memory store.
-            user_id: Whose facts. The agent's user.
+            user_id: Whose memories. The agent's user.
+            search_limit: Most memories one search returns.
+            search_threshold: Lowest score a search returns.
         """
         self.store = store
         self.user_id = user_id
+        self.search_limit = search_limit
+        self.search_threshold = search_threshold
 
     def list_facts(self, source: str) -> str:
         """List the saved facts from one source, grouped by type.
@@ -35,3 +45,17 @@ class MemoryTools:
         for row in rows:
             groups[row["memory_type"]].append(row["content"])
         return json.dumps(groups)
+
+    def search_memory(self, query: str) -> str:
+        """Search what you know about the user from earlier chats and their profile.
+
+        Args:
+            query: What to look for, like "home city" or "favourite genres".
+
+        Returns:
+            JSON list of the closest memories.
+        """
+        rows = self.store.search_memories(
+            self.user_id, query, self.search_limit, self.search_threshold
+        )
+        return json.dumps([row["content"] for row in rows])

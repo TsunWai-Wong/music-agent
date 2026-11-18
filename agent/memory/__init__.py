@@ -1,8 +1,8 @@
 """User memory: an append-only store and a writer that feeds it.
 
-Chat memories are recalled when context is assembled and written after the
-run. The writer also saves facts that skill scripts print, and MemoryTools
-lists them.
+Standing preferences are loaded at the start of each question. The model reads
+other memories through MemoryTools. The writer saves chat memories after the
+run, and the facts that skill scripts print.
 """
 
 from __future__ import annotations

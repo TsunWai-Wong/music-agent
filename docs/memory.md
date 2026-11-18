@@ -33,7 +33,7 @@ Notes:
 
 ## How the CLI uses memory
 
-- **Reading.** Before each model call, the agent searches memory with the question. The best matches go into the system prompt under "About this user".
+- **Reading.** At the start of each question, the agent loads the standing preferences (`memory_injected_types`) into the system prompt under "About this user". For anything else, the model calls `search_memory` or `list_facts` when it needs them.
 - **Writing.** `MemoryWriter` asks the model what to remember. It runs after every `memory_flush_every_turns` questions, after `memory_max_age_seconds`, and when you quit the CLI.
 - **Whose memories.** One user for now: `memory_default_user_id` in `config.toml`.
 - **Turning writing off.** Set `memory_enabled = false` in `config.toml`. Reading still works.

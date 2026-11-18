@@ -428,10 +428,10 @@ D     →  new. Add it.
 
 The agent reads memory in two ways.
 
-1. **Automatic recall.** Before each model call, the agent searches memory with the user's question (`Agent._recall_memories`). It adds the closest matches to the prompt. Directives are always added.
-2. **A tool call.** The model calls `list_facts("spotify")` when it needs the whole profile.
+1. **Automatic recall.** At the start of each question, the agent adds the directives to the prompt (`Agent._recall_memories`).
+2. **Tool calls.** The model calls `list_facts("spotify")` when it needs the whole profile, and `search_memory` to find anything else.
 
-Why both? "Recommend me something" does not look like "Long-time favourite artist: Radiohead." Vector search may miss it. The tool always works.
+Why not search automatically? "Recommend me something" does not look like "Long-time favourite artist: Radiohead." Vector search may miss it, and on other questions it adds facts that don't help.
 
 ---
 

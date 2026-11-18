@@ -82,7 +82,14 @@ def build_agent(
         writer, store = memory
         # Before the sanitizer, so it reads the raw tool output.
         middleware.register_middleware(writer)
-        tools.register_tool("list_facts", MemoryTools(store, user_id).list_facts)
+        memory_tools = MemoryTools(
+            store,
+            user_id,
+            settings.memory_search_limit,
+            settings.memory_search_threshold,
+        )
+        tools.register_tool("list_facts", memory_tools.list_facts)
+        tools.register_tool("search_memory", memory_tools.search_memory)
     middleware.register_middleware(ToolResultSanitizer(settings))
     return Agent(
         settings,

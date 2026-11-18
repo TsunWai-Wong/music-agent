@@ -149,6 +149,7 @@ class Settings(BaseSettings):
     memory_enabled: bool
     memory_default_user_id: NonBlankStr
     memory_search_limit: PositiveInt
+    memory_search_threshold: NonNegativeFloat
     memory_neighbour_limit: PositiveInt
     memory_neighbour_threshold: NonNegativeFloat
     memory_max_candidates: PositiveInt
