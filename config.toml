@@ -136,6 +136,7 @@ cache_ttl_lastfm_s = 21600
 cache_ttl_ticketmaster_s = 21600
 cache_ttl_brave_s = 3600
 cache_ttl_newsapi_s = 3600
+cache_ttl_itunes_s = 86400
 
 # Minimum gap between requests to each API. 0 means no limit.
 rate_interval_musicbrainz_s = 1.0
@@ -145,6 +146,8 @@ rate_interval_lastfm_s = 0.2
 rate_interval_ticketmaster_s = 0.2
 rate_interval_brave_s = 1.0
 rate_interval_newsapi_s = 0.0
+# iTunes allows about 20 calls a minute. Preview downloads share this gap.
+rate_interval_itunes_s = 3.5
 
 # Words that decide a YouTube video's kind
 youtube_live_keywords = [
@@ -178,6 +181,11 @@ spotify_items_per_call = 100
 # Songs read per Spotify search. find_track picks the best match among them.
 # Spotify allows at most 10.
 spotify_search_limit = 5
+
+# The iTunes Store to search, as a two-letter country code
+itunes_country = "US"
+# Songs read per iTunes search. iTunes allows at most 200.
+itunes_search_limit = 5
 
 # Tool defaults
 search_music_type = "recording"

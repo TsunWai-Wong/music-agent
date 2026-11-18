@@ -127,6 +127,20 @@ class WebResult(Item):
     published: dt.date | None = None
 
 
+class ItunesTrack(Item):
+    """A song in the iTunes Store. `url` is its store page."""
+
+    title: str
+    artist: str
+    album: str | None = None
+    genre: str | None = None
+    duration_s: int | None = None
+    release_date: dt.date | None = None
+    artwork_url: str | None = None
+    # Some songs have no 30-second preview.
+    preview_url: str | None = None
+
+
 class PlayerItem(BaseModel):
     """A song, podcast episode or ad in the Spotify player."""
 

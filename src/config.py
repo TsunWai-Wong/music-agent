@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     ticketmaster_base_url: NonBlankStr
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
+    itunes_base_url: NonBlankStr
     spotify_token_url: NonBlankStr
     spotify_api_url: NonBlankStr
 
@@ -189,6 +190,7 @@ class Settings(BaseSettings):
     cache_ttl_ticketmaster_s: NonNegativeInt
     cache_ttl_brave_s: NonNegativeInt
     cache_ttl_newsapi_s: NonNegativeInt
+    cache_ttl_itunes_s: NonNegativeInt
     rate_interval_musicbrainz_s: NonNegativeFloat
     rate_interval_wikidata_s: NonNegativeFloat
     rate_interval_youtube_s: NonNegativeFloat
@@ -196,6 +198,7 @@ class Settings(BaseSettings):
     rate_interval_ticketmaster_s: NonNegativeFloat
     rate_interval_brave_s: NonNegativeFloat
     rate_interval_newsapi_s: NonNegativeFloat
+    rate_interval_itunes_s: NonNegativeFloat
     youtube_live_keywords: list[str]
     youtube_cover_keywords: list[str]
     youtube_official_keywords: list[str]
@@ -209,6 +212,8 @@ class Settings(BaseSettings):
     spotify_page_size: Annotated[int, Field(ge=1, le=50)]
     spotify_items_per_call: Annotated[int, Field(ge=1, le=100)]
     spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
+    itunes_country: NonBlankStr
+    itunes_search_limit: Annotated[int, Field(ge=1, le=200)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
