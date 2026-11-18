@@ -11,6 +11,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from openinference.semconv.trace import DocumentAttributes, SpanAttributes
+
 from ..models import JsonObject
 from ..monitoring import get_tracer
 from .database import Database
@@ -327,6 +329,17 @@ class UserMemoryStore:
             rows = self._search_vectors(user_id, query, limit) if query else []
             if threshold:
                 rows = [r for r in rows if r.get("score", 0) >= threshold]
+
+            # Phoenix lists these under the span's retrieved documents.
+            for i, row in enumerate(rows):
+                doc = f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.{i}"
+                span.set_attributes(
+                    {
+                        f"{doc}.{DocumentAttributes.DOCUMENT_ID}": str(row["id"]),
+                        f"{doc}.{DocumentAttributes.DOCUMENT_CONTENT}": row["content"],
+                        f"{doc}.{DocumentAttributes.DOCUMENT_SCORE}": row["score"],
+                    }
+                )
 
             # Separates "nothing stored" from "nothing can be read".
             span.set_attribute("retriever.embedded", self.embedder is not None)
