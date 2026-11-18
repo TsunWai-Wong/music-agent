@@ -208,6 +208,7 @@ class Settings(BaseSettings):
     musicbrainz_page_size: Annotated[int, Field(ge=1, le=100)]
     spotify_page_size: Annotated[int, Field(ge=1, le=50)]
     spotify_items_per_call: Annotated[int, Field(ge=1, le=100)]
+    spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt

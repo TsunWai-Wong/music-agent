@@ -80,7 +80,10 @@ class SpotifyClient:
         return reply
 
     def find_track(self, title: str, artist: str | None = None) -> JsonObject | None:
-        """Return Spotify's top song for a search, or None if nothing matches.
+        """Return Spotify's best song for a search, or None if nothing matches.
+
+        With an artist, a result with the same title whose first artist is
+        that artist wins, ignoring case. Otherwise the top result wins.
 
         Args:
             title: The song title. With no artist, any search text, such as
@@ -95,12 +98,21 @@ class SpotifyClient:
             ProviderError: The call failed.
         """
         query = f"track:{title} artist:{artist}" if artist else title
+        limit = self._settings.spotify_search_limit
         reply = self.send_request(
-            "GET", "/search", {"q": query, "type": "track", "limit": 1}
+            "GET", "/search", {"q": query, "type": "track", "limit": limit}
         )
         with guard_parsing(self.source):
             items = (reply or {})["tracks"]["items"]
-            return items[0] if items else None
+            if not items:
+                return None
+            if artist:
+                wanted = (title.casefold(), artist.casefold())
+                for item in items:
+                    name = item["name"].casefold()
+                    if (name, item["artists"][0]["name"].casefold()) == wanted:
+                        return item
+            return items[0]
 
     def read_track(self, track_id: str) -> JsonObject:
         """Return Spotify's track object for a track id.

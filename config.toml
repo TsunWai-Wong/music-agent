@@ -175,6 +175,10 @@ spotify_page_size = 50
 # at most 100.
 spotify_items_per_call = 100
 
+# Songs read per Spotify search. find_track picks the best match among them.
+# Spotify allows at most 10.
+spotify_search_limit = 5
+
 # Tool defaults
 search_music_type = "recording"
 search_music_limit = 5

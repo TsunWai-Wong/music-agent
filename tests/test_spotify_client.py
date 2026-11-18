@@ -199,17 +199,43 @@ def test_no_content_returns_none(settings: Settings) -> None:
     assert client.send_request("PUT", "/me/player/pause") is None
 
 
+def _make_track(name: str, *artists: str) -> dict[str, object]:
+    """Return a search result shaped like Spotify's."""
+    return {"name": name, "artists": [{"name": artist} for artist in artists]}
+
+
 def test_find_track(settings: Settings) -> None:
-    """find_track returns the top song and asks for one track."""
-    tracks = {"tracks": {"items": [{"name": "Hello"}, {"name": "Hello (Live)"}]}}
-    fake = _FakeSpotify([httpx.Response(200, json=tracks)])
+    """With no artist, find_track returns the top song."""
+    items = [_make_track("Hello (Live)", "Adele"), _make_track("Hello", "Adele")]
+    fake = _FakeSpotify([httpx.Response(200, json={"tracks": {"items": items}})])
     client = _make_client(settings, fake)
     track = client.find_track("Hello Adele")
     assert track is not None
-    assert track["name"] == "Hello"
+    assert track["name"] == "Hello (Live)"
     params = fake.api_calls[0].url.params
     assert params["q"] == "Hello Adele"
-    assert (params["type"], params["limit"]) == ("track", "1")
+    limit = str(settings.spotify_search_limit)
+    assert (params["type"], params["limit"]) == ("track", limit)
+
+
+def test_find_track_prefers_exact_match(settings: Settings) -> None:
+    """With an artist, the same title by that first artist beats the top song."""
+    items = [
+        _make_track("Pink Moon", "AURORA", "Nick Drake"),
+        _make_track("Pink Moon - Remastered", "Nick Drake"),
+        _make_track("pink moon", "nick drake"),
+    ]
+    fake = _FakeSpotify([httpx.Response(200, json={"tracks": {"items": items}})])
+    track = _make_client(settings, fake).find_track("Pink Moon", "Nick Drake")
+    assert track == items[2]
+
+
+def test_find_track_falls_back_to_top(settings: Settings) -> None:
+    """With no exact match, find_track returns the top song."""
+    items = [_make_track("Tyrone - Live", "Erykah Badu"), _make_track("Tyrone", "X")]
+    fake = _FakeSpotify([httpx.Response(200, json={"tracks": {"items": items}})])
+    track = _make_client(settings, fake).find_track("Tyrone", "Erykah Badu")
+    assert track == items[0]
 
 
 def test_find_track_no_match(settings: Settings) -> None:
