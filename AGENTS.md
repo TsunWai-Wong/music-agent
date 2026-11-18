@@ -17,6 +17,6 @@
 - **PEP 8/257 documentation:** All classes, methods, and functions must have appropriate PEP-style (Google style) docstrings describing their purpose and, where useful, their parameters, return values.
 - **Type hints:** All function and method parameters must have explicit type hints, and all functions and methods must have an explicit return type annotation. Use precise types rather than overly broad types such as `Any` whenever practical.
 
-When committing, do not include Claude as the co-author.
+When committing, do not include Claude as the co-author. Start the message with a [Conventional Commits](https://www.conventionalcommits.org/) type, such as `feat:`, `fix:`, `docs:`, `refactor:`, `test:` or `chore:`.
 
 When opening a PR, fill in `.github/pull_request_template.md`. `gh pr create --body` does not use it on its own.
