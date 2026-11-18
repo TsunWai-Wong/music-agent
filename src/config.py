@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
     itunes_base_url: NonBlankStr
+    ffmpeg_path: NonBlankStr
     spotify_token_url: NonBlankStr
     spotify_api_url: NonBlankStr
 
@@ -220,6 +221,9 @@ class Settings(BaseSettings):
     audio_key_major_profile: KeyProfile
     audio_key_minor_profile: KeyProfile
     audio_round_digits: NonNegativeInt
+    audio_max_seconds: PositiveFloat
+    audio_sample_rate: PositiveInt
+    audio_analysis_version: NonBlankStr
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt

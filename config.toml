@@ -202,6 +202,12 @@ audio_key_minor_profile = [
 ]
 # Decimal places in every feature
 audio_round_digits = 3
+# Seconds of a preview to analyse. Previews are about 30 seconds.
+audio_max_seconds = 30.0
+# Samples per second that a preview is decoded at
+audio_sample_rate = 22050
+# Change it when the analysis changes, so old results can be told apart.
+audio_analysis_version = "1"
 
 # Tool defaults
 search_music_type = "recording"

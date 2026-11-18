@@ -2,6 +2,7 @@
 
 from agent.tool_registry import ToolRegistry
 from src.services import Services
+from src.tools.audio import build_audio_tools
 from src.tools.charts_awards import build_chart_award_tools
 from src.tools.concerts import build_concert_tools
 from src.tools.music_info import build_music_info_tools
@@ -24,9 +25,11 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
         *build_performance_tools(services.performances),
         *build_concert_tools(services.events),
         *build_news_web_tools(services.news),
+        *build_audio_tools(services.audio),
     ]
     for tool in read_only_tools:
-        # The HTTP client and cache are safe across threads.
+        # The HTTP client and cache are safe across threads. Each audio
+        # analysis uses its own temp folder.
         registry.register_tool(tool.__name__, tool, parallel_safe=True)
     spotify_tools = [
         *build_playback_tools(services.playback),

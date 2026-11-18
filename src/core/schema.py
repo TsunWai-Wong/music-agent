@@ -169,6 +169,16 @@ class AudioFeatures(BaseModel):
     percussive_energy: float
 
 
+class AudioAnalysis(Item):
+    """The features of a song's preview. `url` is the song's store page."""
+
+    track: ItunesTrack
+    features: AudioFeatures
+    # Seconds of audio that were analysed.
+    sample_seconds: float
+    analysis_version: str
+
+
 class PlayerItem(BaseModel):
     """A song, podcast episode or ad in the Spotify player."""
 
