@@ -7,6 +7,7 @@ import httpx
 from src.adapters import build_adapters
 from src.adapters.spotify import SpotifyClient
 from src.config import Settings
+from src.services.audio import AudioService
 from src.services.awards import AwardService
 from src.services.catalog import CatalogService
 from src.services.charts import ChartService
@@ -27,6 +28,7 @@ class Services:
     performances: PerformanceService
     events: EventService
     news: NewsService
+    audio: AudioService
     playback: PlaybackService
     playlists: PlaylistService
 
@@ -54,6 +56,7 @@ def build_services(settings: Settings, user_id: str) -> Services:
         ),
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),
+        audio=AudioService(adapters.itunes, settings),
         playback=PlaybackService(spotify, settings.playback_queue_limit),
         playlists=PlaylistService(
             spotify,

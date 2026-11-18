@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pydantic import SecretStr
 
 from src.adapters.brave import BraveAdapter
+from src.adapters.itunes import ItunesAdapter
 from src.adapters.lastfm import LastfmAdapter
 from src.adapters.musicbrainz import MusicBrainzAdapter
 from src.adapters.newsapi import NewsApiAdapter
@@ -29,6 +30,7 @@ class Adapters:
     ticketmaster: TicketmasterAdapter
     brave: BraveAdapter
     newsapi: NewsApiAdapter
+    itunes: ItunesAdapter
 
 
 def _build_client(
@@ -186,5 +188,11 @@ def build_adapters(settings: Settings) -> Adapters:
                 headers={"X-Api-Key": newsapi_key},
                 blocked_reason=_explain_missing(newsapi_key, "NEWSAPI_KEY"),
             )
+        ),
+        itunes=ItunesAdapter(
+            _build_client(
+                settings, cache, "itunes", settings.itunes_base_url, headers=app_agent
+            ),
+            country=settings.itunes_country,
         ),
     )

@@ -98,12 +98,31 @@ class HttpClient:
             if cached:
                 return cached
 
-        response = Fetched(self._send_request(url, query), dt.datetime.now(dt.UTC))
+        reply = self._send_request(url, {**query, **self._auth_params})
+        response = Fetched(self._read_object(reply), dt.datetime.now(dt.UTC))
         if self._ttl_s:
             self._cache.write_entry(self.source, key, response)
         return response
 
-    def _send_request(self, url: str, query: Mapping[str, str | int]) -> JsonObject:
+    def get_bytes(self, url: str) -> bytes:
+        """Download a file. Nothing is cached.
+
+        Sends the client's headers, but not its auth params.
+
+        Args:
+            url: The file's full URL. It may be on another host.
+
+        Returns:
+            The file's bytes.
+
+        Raises:
+            ProviderError: The download failed after all retries.
+        """
+        if self._blocked_reason:
+            raise ProviderError(self.source, self._blocked_reason)
+        return self._send_request(url, {}).content
+
+    def _send_request(self, url: str, query: Mapping[str, str | int]) -> httpx.Response:
         """Send a request, retrying on timeouts, 429 and 5xx responses.
 
         Errors never quote httpx's message, because it can hold the URL.
@@ -120,7 +139,7 @@ class HttpClient:
                 time.sleep(max(wait_s, self._backoff_s * 2 ** (attempt - 1)))
             self._limiter.wait_turn()
             try:
-                response = self._client.get(url, params={**query, **self._auth_params})
+                response = self._client.get(url, params=query)
             except httpx.TimeoutException:
                 reason = "timeout"
                 continue
@@ -135,7 +154,7 @@ class HttpClient:
                 continue
             if not response.is_success:
                 raise ProviderError(self.source, f"HTTP {response.status_code}")
-            return self._read_object(response)
+            return response
         raise ProviderError(self.source, reason)
 
     def _read_object(self, response: httpx.Response) -> JsonObject:

@@ -2,7 +2,7 @@
 
 import datetime as dt
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SerializeAsAny
 
@@ -125,6 +125,58 @@ class WebResult(Item):
     title: str
     snippet: str
     published: dt.date | None = None
+
+
+class ItunesTrack(Item):
+    """A song in the iTunes Store. `url` is its store page."""
+
+    title: str
+    artist: str
+    album: str | None = None
+    genre: str | None = None
+    duration_s: int | None = None
+    release_date: dt.date | None = None
+    artwork_url: str | None = None
+    # Some songs have no 30-second preview.
+    preview_url: str | None = None
+
+
+class EstimatedKey(BaseModel):
+    """A clip's likely key, from the Krumhansl-Schmuckler method."""
+
+    tonic: str
+    mode: Literal["major", "minor"]
+    # How well the clip's notes match the key's profile, from -1 to 1.
+    confidence: float
+
+
+class AudioFeatures(BaseModel):
+    """What an audio clip sounds like, in short rounded numbers.
+
+    The three energy fields are shares of the clip's energy, from 0 to 1.
+    """
+
+    # None when the clip has fewer than two beats.
+    tempo_bpm: float | None
+    rms_mean: float
+    rms_std: float
+    low_frequency_energy: float
+    spectral_centroid: float
+    mfcc: list[float]
+    # None when the clip has no notes, as in silence.
+    estimated_key: EstimatedKey | None
+    harmonic_energy: float
+    percussive_energy: float
+
+
+class AudioAnalysis(Item):
+    """The features of a song's preview. `url` is the song's store page."""
+
+    track: ItunesTrack
+    features: AudioFeatures
+    # Seconds of audio that were analysed.
+    sample_seconds: float
+    analysis_version: str
 
 
 class PlayerItem(BaseModel):

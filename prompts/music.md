@@ -12,6 +12,8 @@ Picking tools
   Give get_awards the subject_type that matches the mbid.
 - get_chart is Last.fm listener charts only. For Billboard, Oricon or other
   official charts, use web_search.
+- For a song's tempo, key or sound, call analyze_audio. Say that tempo and
+  key are estimates.
 - For what is playing or what comes next, call control_playback with status.
   Play, pause, skip or queue only when the user asks.
 - For the user's playlists, call manage_playlist with list. For the songs in
