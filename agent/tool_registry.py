@@ -47,6 +47,9 @@ class ParameterSchema(BaseModel):
     description: str = ""
     # Gemini requires this for arrays. None for every other type.
     items: ParameterSchema | None = None
+    # Only for an object, such as a list item that is a Pydantic model.
+    properties: dict[str, ParameterSchema] | None = None
+    required: list[str] | None = None
 
 
 class ParametersSchema(BaseModel):
@@ -146,6 +149,39 @@ class ToolRegistry:
         members = [arg for arg in get_args(hint) if arg is not NoneType]
         return members[0] if len(members) == 1 else hint
 
+    @classmethod
+    def _read_element(cls, element: object) -> JsonObject:
+        """Build the schema of one list item.
+
+        A Pydantic model becomes an object with one property per field. Its
+        fields must be plain types, such as str.
+
+        Args:
+            element: The item type, such as str or a Pydantic model.
+
+        Returns:
+            The item's schema.
+        """
+        if not (isinstance(element, type) and issubclass(element, BaseModel)):
+            return {"type": PY_TO_JSON.get(element, "string")}
+        fields = element.model_fields
+        schema: JsonObject = {
+            "type": "object",
+            "properties": {
+                name: {
+                    "type": PY_TO_JSON.get(
+                        cls._unwrap_optional(field.annotation), "string"
+                    ),
+                    "description": field.description or "",
+                }
+                for name, field in fields.items()
+            },
+        }
+        required = [name for name, field in fields.items() if field.is_required()]
+        if required:
+            schema["required"] = required
+        return schema
+
     def _read_tool(self, handler: Callable, wants_state: bool = False) -> JsonObject:
         """Build a tool schema from a handler's signature and docstring."""
         summary, param_docs = self._parse_docstring(inspect.getdoc(handler) or "")
@@ -164,9 +200,7 @@ class ToolRegistry:
             if origin is list:
                 # A bare list falls back to string elements.
                 element = next(iter(get_args(hint)), str)
-                properties[name]["items"] = {
-                    "type": PY_TO_JSON.get(element, "string")
-                }
+                properties[name]["items"] = self._read_element(element)
             if param.default is inspect.Parameter.empty:
                 required.append(name)
 
