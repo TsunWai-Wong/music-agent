@@ -221,6 +221,7 @@ class Settings(BaseSettings):
     news_language: NonBlankStr
     news_limit: PositiveInt
     web_limit: PositiveInt
+    playback_queue_limit: PositiveInt
     result_limit_max: PositiveInt
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt

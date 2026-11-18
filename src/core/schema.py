@@ -127,6 +127,32 @@ class WebResult(Item):
     published: dt.date | None = None
 
 
+class PlayerItem(BaseModel):
+    """A song, podcast episode or ad in the Spotify player."""
+
+    kind: str
+    name: str | None = None
+    artist: str | None = None
+    url: str | None = None
+
+
+class Playback(Item):
+    """What the Spotify player is doing, or what an action did.
+
+    The song fields are empty when there is no song, as after a pause.
+    """
+
+    action: str
+    kind: str | None = None
+    name: str | None = None
+    artist: str | None = None
+    # An ad or a local file has no Spotify link.
+    url: str | None = None
+    device: str | None = None
+    is_playing: bool | None = None
+    queue: list[PlayerItem] = Field(default_factory=list)
+
+
 def parse_datetime(text: str | None) -> dt.datetime | None:
     """Read an ISO date or time as an aware datetime, so all sort together.
 

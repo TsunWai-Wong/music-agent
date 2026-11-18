@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
+import httpx
+
 from src.adapters import build_adapters
+from src.adapters.spotify import SpotifyClient
 from src.config import Settings
 from src.services.awards import AwardService
 from src.services.catalog import CatalogService
@@ -10,6 +13,7 @@ from src.services.charts import ChartService
 from src.services.events import EventService
 from src.services.news import NewsService
 from src.services.performances import PerformanceService
+from src.services.playback import PlaybackService
 
 
 @dataclass(frozen=True)
@@ -22,18 +26,23 @@ class Services:
     performances: PerformanceService
     events: EventService
     news: NewsService
+    playback: PlaybackService
 
 
-def build_services(settings: Settings) -> Services:
+def build_services(settings: Settings, user_id: str) -> Services:
     """Build every service and the adapters behind them.
 
     Args:
         settings: The application settings.
+        user_id: Whose Spotify the playback service controls.
 
     Returns:
         All the services.
     """
     adapters = build_adapters(settings)
+    spotify = SpotifyClient(
+        settings, user_id, httpx.Client(timeout=settings.http_timeout_s)
+    )
     return Services(
         catalog=CatalogService(adapters.musicbrainz, settings),
         charts=ChartService(adapters.lastfm, settings),
@@ -43,4 +52,5 @@ def build_services(settings: Settings) -> Services:
         ),
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),
+        playback=PlaybackService(spotify, settings.playback_queue_limit),
     )

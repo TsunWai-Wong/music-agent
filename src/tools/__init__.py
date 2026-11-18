@@ -7,6 +7,7 @@ from src.tools.concerts import build_concert_tools
 from src.tools.music_info import build_music_info_tools
 from src.tools.news_web import build_news_web_tools
 from src.tools.performances import build_performance_tools
+from src.tools.spotify_playback import build_playback_tools
 
 
 def register_all(registry: ToolRegistry, services: Services) -> None:
@@ -16,13 +17,16 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
         registry: The registry the agent reads.
         services: The services behind the tools.
     """
-    tools = [
+    read_only_tools = [
         *build_music_info_tools(services.catalog),
         *build_chart_award_tools(services.charts, services.awards),
         *build_performance_tools(services.performances),
         *build_concert_tools(services.events),
         *build_news_web_tools(services.news),
     ]
-    for tool in tools:
-        # Read-only, and the HTTP client and cache are safe across threads.
+    for tool in read_only_tools:
+        # The HTTP client and cache are safe across threads.
         registry.register_tool(tool.__name__, tool, parallel_safe=True)
+    for tool in build_playback_tools(services.playback):
+        # They change the user's player, so calls must run in order.
+        registry.register_tool(tool.__name__, tool, parallel_safe=False)

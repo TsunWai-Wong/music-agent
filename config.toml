@@ -193,6 +193,8 @@ news_days = 30
 news_language = "en"
 news_limit = 10
 web_limit = 5
+# Next songs that control_playback's status shows
+playback_queue_limit = 5
 
 # The most results any tool returns. Stays within every API's own limit.
 result_limit_max = 20
