@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     app_user_agent: NonBlankStr
     lastfm_api_key: SecretStr | None = None
     youtube_api_key: SecretStr | None = None
+    spotify_client_id: str | None = None
+    spotify_client_secret: SecretStr | None = None
     ticketmaster_api_key: SecretStr | None = None
     brave_search_api_key: SecretStr | None = None
     newsapi_key: SecretStr | None = None
@@ -87,6 +89,8 @@ class Settings(BaseSettings):
     ticketmaster_base_url: NonBlankStr
     brave_base_url: NonBlankStr
     newsapi_base_url: NonBlankStr
+    spotify_token_url: NonBlankStr
+    spotify_api_url: NonBlankStr
 
     # From config.toml
     agent_max_turns: PositiveInt

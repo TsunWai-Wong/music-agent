@@ -55,6 +55,30 @@ def resolve_output(output_dir: Path, user_id: str, output_id: str) -> Path:
     return path
 
 
+def read_user_env(user_env_dir: Path, user_id: str) -> dict[str, str | None]:
+    """Return the values in a user's env file, or {} if it is missing.
+
+    Args:
+        user_env_dir: The folder that holds each user's `<user_id>.env`.
+        user_id: Whose file to read.
+
+    Returns:
+        The file's values.
+
+    Raises:
+        ValueError: The user_id is bad, or the group or others may access
+            the file.
+    """
+    path = user_env_dir / f"{_check_user_id(user_id)}.env"
+    try:
+        mode = path.stat().st_mode
+    except FileNotFoundError:
+        return {}
+    if mode & (stat.S_IRWXG | stat.S_IRWXO):
+        raise ValueError(f"'{path}' must have mode 0600. Run: chmod 600 {path}")
+    return dotenv_values(path)
+
+
 def pick_command(commands: dict[str, list[str]], path: Path) -> list[str]:
     """Return the command that runs a script with this file suffix.
 
@@ -242,28 +266,16 @@ class SkillScriptRunner:
         Values come from .env and the user's env file. The user's win.
         Both are read on every call, so a new value needs no restart.
         """
-        values = {**dotenv_values(self.env_file), **self._read_user_env()}
+        values = {
+            **dotenv_values(self.env_file),
+            **read_user_env(self.settings.user_env_dir, self.user_id),
+        }
         env: dict[str, str] = {}
         for name in self.settings.skill_script_env.get(skill, []):
             value = values.get(name)
             if value:
                 env[name] = value
         return env
-
-    def _read_user_env(self) -> dict[str, str | None]:
-        """Return the values in the user's env file, or {} if it is missing.
-
-        Raises:
-            ValueError: The group or others may access the file.
-        """
-        path = self.settings.user_env_dir / f"{self.user_id}.env"
-        try:
-            mode = path.stat().st_mode
-        except FileNotFoundError:
-            return {}
-        if mode & (stat.S_IRWXG | stat.S_IRWXO):
-            raise ValueError(f"'{path}' must have mode 0600. Run: chmod 600 {path}")
-        return dotenv_values(path)
 
     def _save_output(self, stdout: str) -> str:
         """Save stdout to the user's output folder and return its output_id."""
