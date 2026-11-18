@@ -16,13 +16,14 @@ description: Build or update the user's music profile from their Spotify listeni
       "--genres", "5", "--decades", "2", "--rising", "5"])
 
    In a shell, from the project root:
-   `uv run --env-file .env --script <this skill's folder>/scripts/spotify_facts.py --fetch-limit 50 --artists 10 --tracks 10 --genres 5 --decades 2 --rising 5`
+   `uv run --env-file .env --env-file .user_env/<user_id>.env --script <this skill's folder>/scripts/spotify_facts.py --fetch-limit 50 --artists 10 --tracks 10 --genres 5 --decades 2 --rising 5`
 
 2. If the exit code is not 0, read stderr, tell the user what to do, and stop.
    - "Missing env vars" names SPOTIFY_REFRESH_TOKEN, or it says "Token request failed":
      the user must log in to Spotify. Give them this command:
      `uv run --env-file .env --script skills/build-music-profile/scripts/spotify_login.py --scopes user-top-read`
-     They paste the printed token into `.env` as SPOTIFY_REFRESH_TOKEN.
+     They paste the printed line into `.user_env/<user_id>.env`, not `.env`,
+     and run `chmod 600` on that file. The default user_id is `local-user`.
    - Another variable is missing: tell the user to set it in `.env`.
      `.env.example` lists them all.
    - Anything else: show the user the last line of stderr.

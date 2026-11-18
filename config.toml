@@ -24,14 +24,22 @@ llm_exhausted_rest_seconds = 15.0
 skills_dir = "skills"
 skill_doc_max_chars = 4000
 
-# Skill scripts. They run on the host, with only the env vars below.
-skill_script_command = ["uv", "run", "--script"]
+# Skill scripts. SKILL_SCRIPT_BACKEND in .env picks the host or Docker.
+# Command for each script suffix on the host. Other suffixes are refused.
+skill_script_commands = { ".py" = ["uv", "run", "--script"], ".sh" = ["bash"] }
 skill_script_timeout_seconds = 60
 # Caps both the stdout start and the stderr end returned to the model.
 skill_script_output_max_chars = 2000
 skill_output_dir = ".cache/skill_outputs"
-# Passed to every script. Each skill's own list is in [skill_script_env].
+# Each user's secrets for skill scripts: <user_id>.env, mode 0600.
+# Its values win over .env.
+user_env_dir = ".user_env"
+# Passed to every host script, not to Docker. Each skill's own list is in
+# [skill_script_env].
 skill_script_base_env = ["PATH", "HOME"]
+# Skills whose scripts reach the internet through the proxy in Docker.
+# Other skills get no network. Host scripts always have network.
+skill_script_network = ["build-music-profile"]
 
 # Prompts, one Markdown file each
 prompts_dir = "prompts"
@@ -61,17 +69,22 @@ browser_scroll_pixels = 600
 browser_page_text_chars = 3000
 browser_element_name_chars = 90
 
-# Docker sandbox
+# Docker sandbox, used when SKILL_SCRIPT_BACKEND=docker. See docs/sandbox.md.
+# The timeout is skill_script_timeout_seconds.
 sandbox_image = "agent-sandbox:latest"
-sandbox_user = "1000:1000"
-sandbox_timeout_seconds = 30
+# Command for each script suffix inside the container.
+sandbox_script_commands = { ".py" = ["python3"], ".sh" = ["bash"] }
+# Each run gets its own folder here, mounted into the container.
+sandbox_run_dir = ".cache/sandbox_runs"
+# Containers that run at once. Slot i runs as uid sandbox_uid_base + i.
+sandbox_max_runs = 4
+sandbox_uid_base = 20000
 sandbox_memory_limit = "512m"
 sandbox_cpus = "1.0"
 sandbox_pids_limit = 100
 sandbox_tmpfs_size = "100m"
-sandbox_network = false
-sandbox_stdout_chars = 10000
-sandbox_stderr_chars = 5000
+# Slot i uses the internal network "<prefix>-i". The app creates it.
+sandbox_network_prefix = "agent-sandbox-slot"
 
 # Memory
 memory_enabled = true

@@ -201,7 +201,7 @@ Safety: on the host, a script runs with your user rights. It can read your files
 - Read env var values from `.env` with `dotenv_values()`. `Settings` does not copy `.env` into `os.environ`.
 - Add to `config.toml`:
   ```toml
-  skill_script_command = ["uv", "run", "--script"]
+  skill_script_commands = { ".py" = ["uv", "run", "--script"], ".sh" = ["bash"] }
   skill_script_timeout_seconds = 60
   skill_script_output_max_chars = 2000
   skill_output_dir = ".cache/skill_outputs"

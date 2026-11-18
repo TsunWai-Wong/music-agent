@@ -50,7 +50,7 @@ def _fetch_access_token(
         token_url: Spotify's token endpoint.
         client_id: The app's client id.
         client_secret: The app's client secret.
-        refresh_token: The refresh token from `.env`.
+        refresh_token: The user's refresh token.
 
     Returns:
         The access token.
@@ -66,7 +66,7 @@ def _fetch_access_token(
     if token.get("refresh_token", refresh_token) != refresh_token:
         print(
             "Warning: Spotify sent a new refresh token. Run spotify_login.py "
-            "again and update SPOTIFY_REFRESH_TOKEN in .env.",
+            "again and update SPOTIFY_REFRESH_TOKEN in .user_env/<user_id>.env.",
             file=sys.stderr,
         )
     access_token: str = token["access_token"]
