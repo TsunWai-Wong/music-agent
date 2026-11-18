@@ -153,6 +153,19 @@ class Playback(Item):
     queue: list[PlayerItem] = Field(default_factory=list)
 
 
+class Playlist(Item):
+    """A playlist in the user's Spotify library.
+
+    `songs` is only filled when one playlist is shown.
+    """
+
+    name: str
+    owner: str
+    # Spotify may leave it out for a playlist the user only follows.
+    song_count: int | None = None
+    songs: list[PlayerItem] = Field(default_factory=list)
+
+
 def parse_datetime(text: str | None) -> dt.datetime | None:
     """Read an ISO date or time as an aware datetime, so all sort together.
 

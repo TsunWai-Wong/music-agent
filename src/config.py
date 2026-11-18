@@ -206,6 +206,7 @@ class Settings(BaseSettings):
     search_music_limit: PositiveInt
     credits_max_recordings: NonNegativeInt
     musicbrainz_page_size: Annotated[int, Field(ge=1, le=100)]
+    spotify_page_size: Annotated[int, Field(ge=1, le=50)]
     chart_scope: NonBlankStr
     chart_kind: NonBlankStr
     chart_limit: PositiveInt
@@ -222,6 +223,7 @@ class Settings(BaseSettings):
     news_limit: PositiveInt
     web_limit: PositiveInt
     playback_queue_limit: PositiveInt
+    playlist_songs_max: PositiveInt
     result_limit_max: PositiveInt
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt

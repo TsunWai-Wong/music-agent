@@ -8,6 +8,7 @@ from src.tools.music_info import build_music_info_tools
 from src.tools.news_web import build_news_web_tools
 from src.tools.performances import build_performance_tools
 from src.tools.spotify_playback import build_playback_tools
+from src.tools.spotify_playlists import build_playlist_tools
 
 
 def register_all(registry: ToolRegistry, services: Services) -> None:
@@ -27,6 +28,10 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
     for tool in read_only_tools:
         # The HTTP client and cache are safe across threads.
         registry.register_tool(tool.__name__, tool, parallel_safe=True)
-    for tool in build_playback_tools(services.playback):
-        # They change the user's player, so calls must run in order.
+    spotify_tools = [
+        *build_playback_tools(services.playback),
+        *build_playlist_tools(services.playlists),
+    ]
+    for tool in spotify_tools:
+        # They change the user's Spotify, so calls must run in order.
         registry.register_tool(tool.__name__, tool, parallel_safe=False)

@@ -14,6 +14,7 @@ from src.services.events import EventService
 from src.services.news import NewsService
 from src.services.performances import PerformanceService
 from src.services.playback import PlaybackService
+from src.services.playlists import PlaylistService
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class Services:
     events: EventService
     news: NewsService
     playback: PlaybackService
+    playlists: PlaylistService
 
 
 def build_services(settings: Settings, user_id: str) -> Services:
@@ -34,7 +36,7 @@ def build_services(settings: Settings, user_id: str) -> Services:
 
     Args:
         settings: The application settings.
-        user_id: Whose Spotify the playback service controls.
+        user_id: Whose Spotify the playback and playlist services use.
 
     Returns:
         All the services.
@@ -53,4 +55,7 @@ def build_services(settings: Settings, user_id: str) -> Services:
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),
         playback=PlaybackService(spotify, settings.playback_queue_limit),
+        playlists=PlaylistService(
+            spotify, settings.spotify_page_size, settings.playlist_songs_max
+        ),
     )

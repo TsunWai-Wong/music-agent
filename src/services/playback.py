@@ -69,7 +69,7 @@ class PlaybackService:
         if state is None:
             return ToolResult(sources_used=[source], warnings=["Nothing is playing."])
         with guard_parsing(source):
-            current = self._read_item(
+            current = read_player_item(
                 state["currently_playing_type"], state.get("item")
             )
             device = state["device"]["name"]
@@ -101,7 +101,7 @@ class PlaybackService:
         reply = self._spotify.send_request("GET", "/me/player/queue")
         with guard_parsing(self._spotify.source):
             items = (reply or {})["queue"][: self._queue_limit]
-            return [self._read_item(item["type"], item) for item in items]
+            return [read_player_item(item["type"], item) for item in items]
 
     def _change_playback(self, action: str, song: str | None) -> ToolResult[Playback]:
         """Run play, pause, next, previous or queue, and say what was done.
@@ -122,7 +122,7 @@ class PlaybackService:
             return ToolResult(error=f"No song on Spotify matches {song!r}.")
         with guard_parsing(source):
             uri = track["uri"] if track else None
-            picked = self._read_item("track", track) if track else None
+            picked = read_player_item("track", track) if track else None
 
         if action == "play":
             body = {"uris": [uri]} if uri else None
@@ -144,26 +144,26 @@ class PlaybackService:
         )
         return ToolResult(items=[playback], sources_used=[source])
 
-    @staticmethod
-    def _read_item(spotify_type: str, item: JsonObject | None) -> PlayerItem:
-        """Read a track or episode. An ad or unknown item has no details.
 
-        Args:
-            spotify_type: Spotify's type: track, episode, ad or unknown.
-            item: Spotify's track or episode object.
+def read_player_item(spotify_type: str, item: JsonObject | None) -> PlayerItem:
+    """Read a track or episode. An ad or unknown item has no details.
 
-        Returns:
-            The item. Its kind is song, episode, ad or unknown.
-        """
-        if not item or spotify_type not in ("track", "episode"):
-            return PlayerItem(kind="ad" if spotify_type == "ad" else "unknown")
-        if spotify_type == "track":
-            artist = ", ".join(person["name"] for person in item["artists"])
-        else:
-            artist = item["show"]["name"]
-        return PlayerItem(
-            kind="song" if spotify_type == "track" else "episode",
-            name=item["name"],
-            artist=artist,
-            url=item["external_urls"].get("spotify"),
-        )
+    Args:
+        spotify_type: Spotify's type: track, episode, ad or unknown.
+        item: Spotify's track or episode object.
+
+    Returns:
+        The item. Its kind is song, episode, ad or unknown.
+    """
+    if not item or spotify_type not in ("track", "episode"):
+        return PlayerItem(kind="ad" if spotify_type == "ad" else "unknown")
+    if spotify_type == "track":
+        artist = ", ".join(person["name"] for person in item["artists"])
+    else:
+        artist = item["show"]["name"]
+    return PlayerItem(
+        kind="song" if spotify_type == "track" else "episode",
+        name=item["name"],
+        artist=artist,
+        url=item["external_urls"].get("spotify"),
+    )
