@@ -11,6 +11,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from openinference.semconv.trace import DocumentAttributes, SpanAttributes
+
 from ..models import JsonObject
 from ..monitoring import get_tracer
 from .database import Database
@@ -306,7 +308,6 @@ class UserMemoryStore:
         query: str,
         limit: int,
         threshold: float = 0.0,
-        with_directives: bool = False,
     ) -> list[JsonObject]:
         """Return what is known about this user that is relevant to a query.
 
@@ -315,8 +316,6 @@ class UserMemoryStore:
             query: The search text.
             limit: Most vector matches to return.
             threshold: Drop matches scoring below this.
-            with_directives: Put standing preferences first. They rarely
-                resemble the question, so vector search would miss them.
 
         Returns:
             The rows.
@@ -331,14 +330,16 @@ class UserMemoryStore:
             if threshold:
                 rows = [r for r in rows if r.get("score", 0) >= threshold]
 
-            if with_directives:
-                standing = self.list_active(
-                    user_id,
-                    types=self.settings.memory_injected_types,
-                    min_confidence=self.settings.memory_min_inject_confidence,
+            # Phoenix lists these under the span's retrieved documents.
+            for i, row in enumerate(rows):
+                doc = f"{SpanAttributes.RETRIEVAL_DOCUMENTS}.{i}"
+                span.set_attributes(
+                    {
+                        f"{doc}.{DocumentAttributes.DOCUMENT_ID}": str(row["id"]),
+                        f"{doc}.{DocumentAttributes.DOCUMENT_CONTENT}": row["content"],
+                        f"{doc}.{DocumentAttributes.DOCUMENT_SCORE}": row["score"],
+                    }
                 )
-                seen = {row["id"] for row in standing}
-                rows = standing + [r for r in rows if r["id"] not in seen]
 
             # Separates "nothing stored" from "nothing can be read".
             span.set_attribute("retriever.embedded", self.embedder is not None)

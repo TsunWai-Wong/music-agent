@@ -90,6 +90,8 @@ sandbox_network_prefix = "agent-sandbox-slot"
 memory_enabled = true
 memory_default_user_id = "local-user"
 memory_search_limit = 8
+# Related memories score about 0.4 and up, unrelated ones about 0.2.
+memory_search_threshold = 0.3
 memory_neighbour_limit = 5
 memory_neighbour_threshold = 0.55
 memory_max_candidates = 6

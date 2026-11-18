@@ -110,7 +110,8 @@ class Agent:
         self.memories = memories
         self.user_id = user_id
         self.max_turns = settings.agent_max_turns
-        self.memory_search_limit = settings.memory_search_limit
+        self.memory_types = settings.memory_injected_types
+        self.memory_min_confidence = settings.memory_min_inject_confidence
 
     def run_loop(
         self,
@@ -205,13 +206,14 @@ class Agent:
             self._apply_gate("on_run_start", state, question)
 
         tool_schemas = self.tools.get_schemas()
+        memories = self._recall_memories()
 
         for _ in range(max_turns):
             if pending is not None:
                 response, pending = pending, None
             else:
                 self._apply_gate("before_model", state)
-                response = self._call_model(state, tool_schemas, span)
+                response = self._call_model(state, tool_schemas, memories, span)
 
             if response.tool_calls:
                 self._run_tools(state, response)
@@ -258,6 +260,7 @@ class Agent:
         self,
         state: RunState,
         tool_schemas: list[ToolSchema],
+        memories: str | None,
         span: OpenInferenceSpan,
     ) -> ChatResponse:
         """Make one model call and record its token cost."""
@@ -267,7 +270,7 @@ class Agent:
             system=self.context.build_system_prompt(
                 skills=self.skills.get_menu() if self.skills else None,
                 skill_docs=self.skills.get_active_docs() if self.skills else None,
-                memories=self._recall_memories(state.task),
+                memories=memories,
             ),
             tools=tool_schemas,
         )
@@ -289,14 +292,19 @@ class Agent:
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_TOTAL, prompt + completion)
         return response
 
-    def _recall_memories(self, question: str) -> str | None:
-        """Return the recall block, or None if there is nothing to add."""
+    def _recall_memories(self) -> str | None:
+        """Return the user's standing preferences, or None if there are none.
+
+        Other memories are read through the search_memory tool.
+        """
         if not (self.memories and self.user_id):
             return None
         # A memory failure must not block the answer.
         try:
-            rows = self.memories.search_memories(
-                self.user_id, question, self.memory_search_limit, with_directives=True
+            rows = self.memories.list_active(
+                self.user_id,
+                types=self.memory_types,
+                min_confidence=self.memory_min_confidence,
             )
         except Exception:
             logger.exception("memory unavailable; answering without it")
