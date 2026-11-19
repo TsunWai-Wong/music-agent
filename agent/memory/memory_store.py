@@ -13,9 +13,10 @@ from typing import TYPE_CHECKING
 
 from openinference.semconv.trace import DocumentAttributes, SpanAttributes
 
+from src.core.database import Database
+
 from ..models import JsonObject
 from ..monitoring import get_tracer
-from .database import Database
 from .embedder import DOCUMENT_PROMPT, QUERY_PROMPT, Embedder, format_pgvector
 from .types import (
     CHAT_SOURCE,

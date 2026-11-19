@@ -103,7 +103,7 @@ It is soft. Python can't kill a thread, so a run past its deadline keeps going u
 
 Its tables are in the `scheduler` schema. `schema.sql` creates them at start, and is safe to run again. Times are `TIMESTAMPTZ`, so they come back as aware datetimes.
 
-Each call opens its own connection through `Database`, so worker threads never share one.
+Each call opens its own connection through `Database` (`src/core/database.py`), so worker threads never share one.
 
 The claim is still safe. If two workers insert the same fire, Postgres makes the second wait until the first commits. Then it checks the lease, so only one worker gets the fire.
 

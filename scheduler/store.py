@@ -3,8 +3,8 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from agent.memory.database import Database
 from src.config import Settings
+from src.core.database import Database
 
 from .outcome import Outcome, StateRecord
 

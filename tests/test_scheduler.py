@@ -15,7 +15,6 @@ import pytest
 from pydantic import ValidationError
 
 from agent.agent import Agent
-from agent.memory.database import Database
 from agent.session import Session
 from scheduler import (
     CronTrigger,
@@ -31,6 +30,7 @@ from scheduler import (
     run_task,
 )
 from src.config import Settings
+from src.core.database import Database
 
 _START = datetime(2026, 11, 16, 9, 0, tzinfo=timezone.utc)
 _DEADLINE_SECONDS = 5
