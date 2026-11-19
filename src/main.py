@@ -7,8 +7,9 @@ import readline  # noqa: F401  Lets input() erase whole Chinese characters.
 import psycopg
 
 from agent.agent import Agent, AgentLoopError
+from agent.decider import build_decider
 from agent.docker_sandbox import DockerSandbox
-from agent.guardrails import ToolResultSanitizer
+from agent.guardrails import InputGuard, ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
 from agent.middleware import MiddlewareRegistry
@@ -38,6 +39,28 @@ def _build_memory(
     except psycopg.OperationalError as error:
         logger.warning("Postgres is unavailable; running without memory. %s", error)
         return None
+
+
+def _build_input_guard(
+    settings: Settings, llm: LLMService, prompts: PromptRegistry
+) -> InputGuard | None:
+    """Return the input guard, or None when it is off.
+
+    Args:
+        settings: Application settings.
+        llm: Writes the refusal.
+        prompts: Where the guard and refusal prompts are read from.
+
+    Returns:
+        The guard, or None if guard_enabled is off or DECIDER_URL is not set.
+    """
+    if not settings.guard_enabled:
+        logger.warning("guard_enabled is off; user messages are not checked.")
+        return None
+    if settings.decider_url is None:
+        logger.warning("DECIDER_URL is not set; user messages are not checked.")
+        return None
+    return InputGuard(settings, build_decider(settings), llm, prompts)
 
 
 def _build_script_backend(settings: Settings) -> ScriptBackend:
@@ -76,7 +99,11 @@ def build_agent(
         user_id,
     )
     tools.register_tool("run_skill_script", scripts.run_skill_script)
+    llm = LLMService(settings)
     middleware = MiddlewareRegistry()
+    guard = _build_input_guard(settings, llm, prompts)
+    if guard:
+        middleware.register_middleware(guard, cost=2)
     store = None
     if memory:
         writer, store = memory
@@ -94,7 +121,7 @@ def build_agent(
     return Agent(
         settings,
         tools,
-        LLMService(settings),
+        llm,
         prompts.get_prompt("music", today=dt.date.today().isoformat()),
         skills=skills,
         middleware=middleware,

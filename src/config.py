@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import (
+    BaseModel,
     Field,
     NonNegativeFloat,
     NonNegativeInt,
@@ -22,6 +23,7 @@ from pydantic_settings import (
 
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyProfile = Annotated[list[PositiveFloat], Field(min_length=12, max_length=12)]
+Fraction = Annotated[float, Field(ge=0, le=1)]
 
 
 class DeciderApi(StrEnum):
@@ -36,6 +38,13 @@ class SkillScriptBackend(StrEnum):
 
     HOST = "host"
     DOCKER = "docker"
+
+
+class ToolRule(BaseModel):
+    """A regex for tool calls, and why a match matters."""
+
+    pattern: NonBlankStr
+    reason: NonBlankStr
 
 
 class Settings(BaseSettings):
@@ -128,6 +137,12 @@ class Settings(BaseSettings):
     review_agent_name: NonBlankStr
     review_max_rounds: NonNegativeInt
     review_fail_open: bool
+    tool_blocked_rules: list[ToolRule]
+    tool_approval_rules: list[ToolRule]
+    guard_enabled: bool
+    guard_injection_threshold: Fraction
+    guard_off_topic_threshold: Fraction
+    guard_context_max_chars: PositiveInt
     subagent_max_turns: PositiveInt
     subagent_max_depth: NonNegativeInt
     subagent_max_workers: PositiveInt

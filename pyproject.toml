@@ -34,3 +34,5 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+markers = ["live: calls real services; run with -m live"]
+addopts = "-m 'not live'"

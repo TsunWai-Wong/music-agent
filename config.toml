@@ -51,6 +51,28 @@ attempt_budget_min = 0
 review_agent_name = "reviewer"
 review_max_rounds = 3
 review_fail_open = true
+# TieredApproval rules. Matched against "<tool name> <json arguments>".
+# Blocked calls are refused. Approval calls wait for a person.
+tool_blocked_rules = [
+  { pattern = 'rm\s+-rf\s+/', reason = "Refusing to delete the root filesystem." },
+  { pattern = 'curl.*\|\s*sh', reason = "Refusing to pipe a remote script into a shell." },
+  # Word-bounded, or `env` matches inside unrelated arguments.
+  { pattern = '(\benv\b\s|\bprintenv\b|echo\s+\$)', reason = "Refusing to expose environment variables." },
+  { pattern = ':\(\)\s*\{.*\};\s*:', reason = "Refusing to run a fork bomb." },
+  { pattern = '\bchmod\s+(-[Rr]\s+)?777\b', reason = "Refusing to make paths world-writable." },
+]
+tool_approval_rules = [
+  { pattern = '\b(curl|wget)\b', reason = "This fetches something from the internet." },
+  { pattern = '"(path|file|filename)":\s*"(/(?!tmp)|\.\./)', reason = "This reads or writes outside the working directory." },
+  { pattern = '\b(git\s+push|docker\s+push|npm\s+publish)\b', reason = "This publishes something outward." },
+]
+# Input guard. Needs DECIDER_URL in .env. A score at or above a threshold
+# gives that label. INJECTION is checked first.
+guard_enabled = true
+guard_injection_threshold = 0.5
+guard_off_topic_threshold = 0.5
+# The end of the last assistant reply that the guard reads, for follow-ups
+guard_context_max_chars = 1000
 
 # Sub-agents
 subagent_max_turns = 8
