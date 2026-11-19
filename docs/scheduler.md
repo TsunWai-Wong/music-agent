@@ -33,15 +33,20 @@ Two patterns use the same parts. Only the policy differs:
 
 ## Why `build_agent` is a factory
 
-`ScheduledTask.build_agent` builds a new agent for every fire. `Agent` itself is safe to share, but three things it is often built with are not:
+`ScheduledTask.build_agent` builds a new agent for every fire. `Agent` itself is safe to share, but two things it is often built with are not:
 
 - `SkillRegistry` keeps its loaded skills in `_active`. A skill loaded by one run would show up in another run's instruction. Call `SkillRegistry.fork_registry()` in the factory. The catalog stays shared, but the loaded set does not.
 - `Browser` wraps one Playwright page. Two runs cannot share it.
-- `DockerSandbox` writes every run into one workspace folder.
 
 Each run also gets a new `Session` with no history. That is all the isolation a run needs.
 
-The factory must also register `sink.report_outcome` as a tool and add the `report` prompt (`prompts/report.md`) to the agent's instruction.
+`build_scheduled_agent` in `src/main.py` is the factory. It forks the skills and registers `sink.report_outcome` as a tool. Its instruction is the music prompt, then the `report` prompt (`prompts/report.md`). It has no input guard and no memory.
+
+### Skill scripts
+
+Each run builds its own script backend. That is fine with `SKILL_SCRIPT_BACKEND=host`, the default.
+
+`DockerSandbox` should be shared instead. Its slot queue caps how many scripts run at once, but each instance has its own queue. So two runs in parallel can take the same slot, and with it the same container user and network. Pass one shared backend in before using Docker for scheduled runs (#48).
 
 ## Outcomes and fingerprints
 

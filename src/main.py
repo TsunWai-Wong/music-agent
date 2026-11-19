@@ -20,6 +20,7 @@ from agent.session import Session
 from agent.skill_scripts import HostScriptBackend, ScriptBackend, SkillScriptRunner
 from agent.skills import SkillRegistry
 from agent.tool_registry import ToolRegistry
+from scheduler import OutcomeSink
 from src.config import Settings, SkillScriptBackend
 from src.services import build_services
 from src.tools import register_all
@@ -70,6 +71,34 @@ def _build_script_backend(settings: Settings) -> ScriptBackend:
     return HostScriptBackend(settings)
 
 
+def _build_tools(
+    settings: Settings, skills: SkillRegistry, user_id: str
+) -> ToolRegistry:
+    """Return the music tools, the skill tools and the skill-script tool.
+
+    Args:
+        settings: Application settings.
+        skills: The registry the skill tools load into.
+        user_id: Whose Spotify and skill scripts the tools use.
+
+    Returns:
+        The tools.
+    """
+    tools = ToolRegistry()
+    register_all(tools, build_services(settings, user_id))
+    tools.register_tool("load_skill", skills.load_skill)
+    tools.register_tool("unload_skill", skills.unload_skill)
+    scripts = SkillScriptRunner(
+        settings,
+        skills,
+        _build_script_backend(settings),
+        Settings.model_config["env_file"],
+        user_id,
+    )
+    tools.register_tool("run_skill_script", scripts.run_skill_script)
+    return tools
+
+
 def build_agent(
     settings: Settings,
     prompts: PromptRegistry,
@@ -86,19 +115,8 @@ def build_agent(
         The agent.
     """
     user_id = settings.memory_default_user_id
-    tools = ToolRegistry()
-    register_all(tools, build_services(settings, user_id))
     skills = SkillRegistry(settings)
-    tools.register_tool("load_skill", skills.load_skill)
-    tools.register_tool("unload_skill", skills.unload_skill)
-    scripts = SkillScriptRunner(
-        settings,
-        skills,
-        _build_script_backend(settings),
-        Settings.model_config["env_file"],
-        user_id,
-    )
-    tools.register_tool("run_skill_script", scripts.run_skill_script)
+    tools = _build_tools(settings, skills, user_id)
     llm = LLMService(settings)
     middleware = MiddlewareRegistry()
     guard = _build_input_guard(settings, llm, prompts)
@@ -127,6 +145,43 @@ def build_agent(
         middleware=middleware,
         memories=store,
         user_id=user_id,
+    )
+
+
+def build_scheduled_agent(
+    settings: Settings,
+    prompts: PromptRegistry,
+    skills: SkillRegistry,
+    user_id: str,
+    sink: OutcomeSink,
+) -> Agent:
+    """Build a fresh agent for one scheduled run.
+
+    It has no input guard and no memory. Build a new one for every run.
+
+    Args:
+        settings: Application settings.
+        prompts: Where the music and report prompts are read from.
+        skills: The shared skill catalog. The run gets its own fork.
+        user_id: Whose Spotify and skill scripts the run uses.
+        sink: Takes the run's verdict through the report_outcome tool.
+
+    Returns:
+        The agent.
+    """
+    run_skills = skills.fork_registry()
+    tools = _build_tools(settings, run_skills, user_id)
+    tools.register_tool("report_outcome", sink.report_outcome)
+    music = prompts.get_prompt("music", today=dt.date.today().isoformat())
+    middleware = MiddlewareRegistry()
+    middleware.register_middleware(ToolResultSanitizer(settings))
+    return Agent(
+        settings,
+        tools,
+        LLMService(settings),
+        f"{music}\n\n{prompts.get_prompt('report')}",
+        skills=run_skills,
+        middleware=middleware,
     )
 
 
