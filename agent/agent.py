@@ -199,11 +199,12 @@ class Agent:
     ) -> str:
         """Fire the seams in order. Only this method names the run's seams."""
         if question is not None:
+            # Gate first, so a blocked message is never saved.
+            # Pass text: input guardrails cannot match a parts list.
+            self._apply_gate("on_run_start", state, question)
             state.record_message(
                 USER_MESSAGE, self.llm.build_user_message(question, files)
             )
-            # Pass text: input guardrails cannot match a parts list.
-            self._apply_gate("on_run_start", state, question)
 
         tool_schemas = self.tools.get_schemas()
         memories = self._recall_memories()
