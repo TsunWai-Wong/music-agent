@@ -1,15 +1,21 @@
-"""Tests for the scheduler: cron, delivery policy and run_task."""
+"""Tests for the scheduler: cron, delivery policy, run_task and the store.
+
+Store tests need Postgres. Run them with `docker compose up -d postgres`,
+then `uv run pytest -m live tests/test_scheduler.py`.
+"""
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import cast
 
 import pytest
 from pydantic import ValidationError
 
 from agent.agent import Agent
+from agent.memory.database import Database
 from agent.session import Session
 from scheduler import (
     CronTrigger,
@@ -19,8 +25,9 @@ from scheduler import (
     Outcome,
     OutcomeSink,
     Policy,
+    PostgresStore,
     ScheduledTask,
-    SqliteStore,
+    StateRecord,
     run_task,
 )
 from src.config import Settings
@@ -88,20 +95,173 @@ class _ListChannel:
         self.messages.append((subject, body))
 
 
-@pytest.fixture
-def store(tmp_path: Path) -> SqliteStore:
-    """Return a store in a temporary folder.
+class _FakeStore:
+    """Keeps runs and state in memory, the way PostgresStore keeps them."""
 
-    Args:
-        tmp_path: A temporary folder from pytest.
+    def __init__(self) -> None:
+        """Start with no claims and no state."""
+        self._claimed: set[tuple[str, datetime]] = set()
+        self._states: dict[tuple[str, str], StateRecord] = {}
+
+    def claim_run(self, task_id: str, scheduled_for: datetime) -> bool:
+        """Take a fire the first time only. Leases are left out.
+
+        Args:
+            task_id: The task.
+            scheduled_for: When the fire was scheduled.
+
+        Returns:
+            True the first time, False after that.
+        """
+        key = (task_id, scheduled_for)
+        if key in self._claimed:
+            return False
+        self._claimed.add(key)
+        return True
+
+    def finish_run(self, task_id: str, scheduled_for: datetime, status: str) -> None:
+        """Do nothing. A finished fire stays claimed.
+
+        Args:
+            task_id: The task.
+            scheduled_for: When the fire was scheduled.
+            status: The run's outcome status.
+        """
+
+    def get_state(self, task_id: str, fingerprint: str) -> StateRecord | None:
+        """Get the saved state of one fingerprint.
+
+        Args:
+            task_id: The task.
+            fingerprint: What the outcome was about.
+
+        Returns:
+            The state, or None if none was saved.
+        """
+        return self._states.get((task_id, fingerprint))
+
+    def get_last_problem(self, task_id: str) -> StateRecord | None:
+        """Get the task's newest state that is not ok.
+
+        Args:
+            task_id: The task.
+
+        Returns:
+            The state, or None if the task has no open problem.
+        """
+        problems = [
+            record
+            for (owner, _), record in self._states.items()
+            if owner == task_id and record.status != "ok"
+        ]
+        return max(problems, key=lambda record: record.last_seen, default=None)
+
+    def clear_problems(self, task_id: str) -> None:
+        """Mark every problem of a task as ok.
+
+        Args:
+            task_id: The task.
+        """
+        for key, record in list(self._states.items()):
+            if key[0] == task_id and record.status != "ok":
+                self._states[key] = record.model_copy(update={"status": "ok"})
+
+    def put_state(
+        self,
+        task_id: str,
+        fingerprint: str,
+        outcome: Outcome,
+        now: datetime,
+        delivered: bool,
+    ) -> None:
+        """Save a run as the new state. last_delivered only moves on delivery.
+
+        Args:
+            task_id: The task.
+            fingerprint: What the outcome was about.
+            outcome: The run's verdict.
+            now: The current time.
+            delivered: Whether a message was sent.
+        """
+        prior = self._states.get((task_id, fingerprint))
+        last_delivered = prior.last_delivered if prior else None
+        if delivered:
+            last_delivered = now
+        self._states[(task_id, fingerprint)] = StateRecord(
+            status=outcome.status,
+            title=outcome.title,
+            last_seen=now,
+            last_delivered=last_delivered,
+        )
+
+
+@pytest.fixture
+def store() -> PostgresStore:
+    """Return an in-memory store, so run_task tests need no Postgres.
+
+    Returns:
+        The fake store, typed as the real one.
+    """
+    return cast(PostgresStore, _FakeStore())
+
+
+@pytest.fixture
+def live_store() -> PostgresStore:
+    """Return a store on the Postgres in DATABASE_URL.
 
     Returns:
         The store.
     """
-    settings = Settings().model_copy(
-        update={"scheduler_db_path": tmp_path / "db" / "scheduler.db"}
-    )
-    return SqliteStore(settings)
+    return PostgresStore(Settings())
+
+
+@pytest.fixture
+def live_db() -> Database:
+    """Return the Postgres in DATABASE_URL, for test setup and cleanup.
+
+    Returns:
+        The database.
+    """
+    url = Settings().database_url
+    assert url is not None
+    return Database(url.get_secret_value())
+
+
+@pytest.fixture
+def task_id(live_store: PostgresStore, live_db: Database) -> Iterator[str]:
+    """Return a new task id, and delete its rows after the test.
+
+    Args:
+        live_store: Creates the tables before the test.
+        live_db: Where the rows are deleted.
+
+    Yields:
+        The task id.
+    """
+    new_id = f"test-{uuid.uuid4().hex}"
+    yield new_id
+    with live_db as conn:
+        conn.execute("DELETE FROM scheduler.runs WHERE task_id = %s", (new_id,))
+        conn.execute(
+            "DELETE FROM scheduler.task_state WHERE task_id = %s", (new_id,)
+        )
+
+
+def _age_runs(db: Database, task_id: str, seconds: int) -> None:
+    """Move a task's run starts back, so their leases look older.
+
+    Args:
+        db: The database.
+        task_id: The task.
+        seconds: How far back to move them.
+    """
+    with db as conn:
+        conn.execute(
+            "UPDATE scheduler.runs "
+            "SET started_at = started_at - make_interval(secs => %s) "
+            "WHERE task_id = %s",
+            (seconds, task_id),
+        )
 
 
 def _make_task(
@@ -146,7 +306,7 @@ def _make_task(
 
 
 def _run_times(
-    task: ScheduledTask, store: SqliteStore, count: int
+    task: ScheduledTask, store: PostgresStore, count: int
 ) -> list[Outcome | None]:
     """Run a task several times, one minute apart.
 
@@ -186,7 +346,7 @@ def test_cron_rejects_unknown_time_zone() -> None:
         CronTrigger(expr="0 8 * * *", tz="Mars/Base")
 
 
-def test_monitor_sends_new_alert_then_stays_silent(store: SqliteStore) -> None:
+def test_monitor_sends_new_alert_then_stays_silent(store: PostgresStore) -> None:
     """A new alert is sent once, and the same alert again is silent."""
     channel = _ListChannel()
     alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
@@ -197,7 +357,7 @@ def test_monitor_sends_new_alert_then_stays_silent(store: SqliteStore) -> None:
     assert [subject for subject, _ in channel.messages] == ["Disk full"]
 
 
-def test_monitor_sends_recovery_and_return(store: SqliteStore) -> None:
+def test_monitor_sends_recovery_and_return(store: PostgresStore) -> None:
     """An ok run after an alert recovers, and the alert coming back is new."""
     channel = _ListChannel()
     alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
@@ -213,7 +373,7 @@ def test_monitor_sends_recovery_and_return(store: SqliteStore) -> None:
     ]
 
 
-def test_run_task_delivers_ok_report(store: SqliteStore) -> None:
+def test_run_task_delivers_ok_report(store: PostgresStore) -> None:
     """An ok report is sent through the channel."""
     channel = _ListChannel()
     report = Outcome(status="ok", title="Weekly digest", body="Three new songs.")
@@ -226,7 +386,7 @@ def test_run_task_delivers_ok_report(store: SqliteStore) -> None:
     assert channel.messages == [("Weekly digest", "Three new songs.")]
 
 
-def test_run_task_turns_agent_error_into_outcome(store: SqliteStore) -> None:
+def test_run_task_turns_agent_error_into_outcome(store: PostgresStore) -> None:
     """An agent that raises gives an error outcome."""
     task = _make_task(
         _ListChannel(), DeliverAlways(), [], error=RuntimeError("boom")
@@ -239,7 +399,7 @@ def test_run_task_turns_agent_error_into_outcome(store: SqliteStore) -> None:
     assert "boom" in outcome.body
 
 
-def test_run_task_without_report_is_error(store: SqliteStore) -> None:
+def test_run_task_without_report_is_error(store: PostgresStore) -> None:
     """A run that never reports gives an error outcome."""
     task = _make_task(_ListChannel(), DeliverAlways(), [None])
 
@@ -250,7 +410,7 @@ def test_run_task_without_report_is_error(store: SqliteStore) -> None:
     assert outcome.fingerprint == "no-report:check"
 
 
-def test_run_task_skips_claimed_fire(store: SqliteStore) -> None:
+def test_run_task_skips_claimed_fire(store: PostgresStore) -> None:
     """The same fire runs only once."""
     channel = _ListChannel()
     report = Outcome(status="ok", title="Digest")
@@ -262,3 +422,90 @@ def test_run_task_skips_claimed_fire(store: SqliteStore) -> None:
     assert first == report
     assert second is None
     assert len(channel.messages) == 1
+
+
+def test_store_needs_database_url() -> None:
+    """Without DATABASE_URL the store fails before it connects."""
+    settings = Settings().model_copy(update={"database_url": None})
+
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        PostgresStore(settings)
+
+
+@pytest.mark.live
+def test_store_claims_fire_once(live_store: PostgresStore, task_id: str) -> None:
+    """A second claim of the same fire fails."""
+    assert live_store.claim_run(task_id, _START)
+    assert not live_store.claim_run(task_id, _START)
+
+
+@pytest.mark.live
+def test_store_retakes_expired_claim(
+    live_store: PostgresStore, live_db: Database, task_id: str
+) -> None:
+    """A running claim older than the lease can be taken over."""
+    lease_seconds = Settings().scheduler_lease_seconds
+    live_store.claim_run(task_id, _START)
+
+    _age_runs(live_db, task_id, lease_seconds + 1)
+
+    assert live_store.claim_run(task_id, _START)
+
+
+@pytest.mark.live
+def test_store_keeps_finished_run(
+    live_store: PostgresStore, live_db: Database, task_id: str
+) -> None:
+    """A finished run is never claimed again, even after the lease."""
+    lease_seconds = Settings().scheduler_lease_seconds
+    live_store.claim_run(task_id, _START)
+    live_store.finish_run(task_id, _START, "ok")
+
+    _age_runs(live_db, task_id, lease_seconds + 1)
+
+    assert not live_store.claim_run(task_id, _START)
+
+
+@pytest.mark.live
+def test_store_round_trips_state(live_store: PostgresStore, task_id: str) -> None:
+    """Saved state comes back with aware times, and keeps its last delivery."""
+    alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
+    later = _START + timedelta(hours=1)
+
+    live_store.put_state(task_id, "disk:/var", alert, _START, delivered=True)
+    live_store.put_state(task_id, "disk:/var", alert, later, delivered=False)
+    record = live_store.get_state(task_id, "disk:/var")
+
+    assert record is not None
+    assert record == StateRecord(
+        status="alert", title="Disk full", last_seen=later, last_delivered=_START
+    )
+    assert record.last_seen.tzinfo is not None
+    assert live_store.get_state(task_id, "other") is None
+
+
+@pytest.mark.live
+def test_store_finds_and_clears_problems(
+    live_store: PostgresStore, task_id: str
+) -> None:
+    """The newest problem is found, and none is left after clearing."""
+    disk = Outcome(status="alert", title="Disk full")
+    failure = Outcome(status="error", title="Run failed")
+    ok = Outcome(status="ok", title="All fine")
+    live_store.put_state(task_id, "disk", disk, _START, delivered=True)
+    live_store.put_state(
+        task_id, "failure", failure, _START + timedelta(minutes=1), delivered=True
+    )
+    live_store.put_state(
+        task_id, "-", ok, _START + timedelta(minutes=2), delivered=False
+    )
+
+    problem = live_store.get_last_problem(task_id)
+    live_store.clear_problems(task_id)
+
+    assert problem is not None
+    assert problem.title == "Run failed"
+    assert live_store.get_last_problem(task_id) is None
+    disk_state = live_store.get_state(task_id, "disk")
+    assert disk_state is not None
+    assert disk_state.status == "ok"

@@ -1,4 +1,4 @@
-"""Open Postgres connections for the memory store."""
+"""Open Postgres connections for memory and the scheduler."""
 
 import threading
 from types import TracebackType
@@ -17,7 +17,7 @@ class Database:
             url: The Postgres connection URL.
         """
         self.url = url
-        # The memory writer uses this from its own thread.
+        # Several threads use this: the memory writer and scheduler workers.
         self._local = threading.local()
 
     def __enter__(self) -> psycopg.Connection[DictRow]:

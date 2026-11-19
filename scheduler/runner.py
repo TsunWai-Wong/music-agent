@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from agent.session import Session
 
 from .outcome import Outcome, OutcomeSink, StateRecord
-from .store import SqliteStore
+from .store import PostgresStore
 from .task import ScheduledTask
 
 logger = logging.getLogger(__name__)
@@ -19,7 +19,7 @@ _DEFAULT_FINGERPRINT = "-"
 
 def run_task(
     task: ScheduledTask,
-    store: SqliteStore,
+    store: PostgresStore,
     scheduled_for: datetime,
     deadline_seconds: int,
 ) -> Outcome | None:

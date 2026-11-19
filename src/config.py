@@ -262,8 +262,6 @@ class Settings(BaseSettings):
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt
     news_source_trust: dict[str, NonNegativeInt]
-    scheduler_db_path: Path
-    scheduler_db_timeout_seconds: PositiveFloat
     scheduler_tick_seconds: PositiveFloat
     scheduler_max_workers: PositiveInt
     scheduler_run_deadline_seconds: PositiveInt

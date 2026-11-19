@@ -1,5 +1,5 @@
-# Local services: Phoenix for tracing, Postgres for memory and a proxy for
-# skill containers.
+# Local services: Phoenix for tracing, Postgres for memory and the scheduler,
+# and a proxy for skill containers.
 services:
   # See docs/tracing.md.
   phoenix:
@@ -13,7 +13,7 @@ services:
     volumes:
       - phoenix-data:/mnt/data
 
-  # Postgres with pgvector for memory. See docs/memory.md.
+  # Postgres with pgvector for memory and the scheduler. See docs/memory.md.
   postgres:
     # pg17, because pg18 images keep their data in a different folder.
     image: pgvector/pgvector:0.8.7-pg17

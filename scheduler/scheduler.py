@@ -9,7 +9,7 @@ from src.config import Settings
 
 from .outcome import Outcome
 from .runner import run_task
-from .store import SqliteStore
+from .store import PostgresStore
 from .task import ScheduledTask
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ class Scheduler:
     def __init__(
         self,
         settings: Settings,
-        store: SqliteStore,
+        store: PostgresStore,
         tasks: tuple[ScheduledTask, ...],
     ) -> None:
         """Set up the pool and schedule each task.

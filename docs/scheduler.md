@@ -11,13 +11,12 @@ Two patterns use the same parts. Only the policy differs:
 
 | Setting | Where | What it does |
 |---|---|---|
-| `scheduler_db_path` | `config.toml` | The SQLite file. Its folder is created if missing. |
-| `scheduler_db_timeout_seconds` | `config.toml` | How long a connection waits for a lock. |
 | `scheduler_tick_seconds` | `config.toml` | How often the clock looks for due fires. |
 | `scheduler_max_workers` | `config.toml` | Runs that can happen at once. |
 | `scheduler_run_deadline_seconds` | `config.toml` | How long one run may take. |
 | `scheduler_lease_seconds` | `config.toml` | When a stuck claim can be taken over. Must be longer than the deadline. |
 | `SCHEDULER_WEBHOOK_URL` | `.env` | Where `WebhookChannel` posts. Its timeout is `http_timeout_s`. |
+| `DATABASE_URL` | `.env` | The Postgres that memory also uses. The store raises an error without it. |
 
 ## Parts
 
@@ -29,7 +28,8 @@ Two patterns use the same parts. Only the policy differs:
 | `outcome.py` | `Outcome`, and `OutcomeSink.report_outcome`, the tool the agent calls. |
 | `policy.py` | Whether a run's outcome is sent. |
 | `delivery.py` | Where a message goes: console or webhook. |
-| `store.py` | SQLite: which fires ran, and what earlier runs said. |
+| `store.py` | Postgres: which fires ran, and what earlier runs said. |
+| `schema.sql` | The store's tables, in the `scheduler` schema. |
 
 ## Why `build_agent` is a factory
 
@@ -99,6 +99,14 @@ It is soft. Python can't kill a thread, so a run past its deadline keeps going u
 
 ## Store
 
-SQLite is the smallest thing with a real transaction. WAL mode lets the clock read while a worker writes. Each call opens its own connection, which avoids sharing one across threads.
+`PostgresStore` uses the same Postgres as memory, through `DATABASE_URL`. One database is less to set up and back up.
 
-The runner only needs the store's methods. Moving to Postgres, to run workers on more than one machine, is a new class with the same methods.
+Its tables are in the `scheduler` schema. `schema.sql` creates them at start, and is safe to run again. Times are `TIMESTAMPTZ`, so they come back as aware datetimes.
+
+Each call opens its own connection through `Database`, so worker threads never share one.
+
+The claim is still safe. If two workers insert the same fire, Postgres makes the second wait until the first commits. Then it checks the lease, so only one worker gets the fire.
+
+Workers on more than one machine are not supported yet. The lease uses each machine's own clock.
+
+The `run_task` tests use an in-memory fake store and need no Postgres. The store's own tests are marked `live`. Run them with `docker compose up -d postgres`, then `uv run pytest -m live tests/test_scheduler.py`.
