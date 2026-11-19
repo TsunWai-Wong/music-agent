@@ -278,6 +278,15 @@ news_fetch_size = 20
 # Decides between news articles published at the same time. Higher wins.
 news_source_trust = { brave = 2, newsapi = 1 }
 
+# Scheduler. See docs/scheduler.md.
+scheduler_db_path = ".cache/scheduler.db"
+scheduler_db_timeout_seconds = 30.0
+scheduler_tick_seconds = 1.0
+scheduler_max_workers = 4
+scheduler_run_deadline_seconds = 300
+# Must be longer than the deadline, or two workers can run the same fire.
+scheduler_lease_seconds = 900
+
 # Memory types not listed here never expire.
 [memory_ttl_days]
 current = 90

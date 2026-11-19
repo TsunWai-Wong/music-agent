@@ -1,35 +1,45 @@
-"""When a scheduled task fires.
-
-Every trigger answers one question — given an instant, when is the next one? —
-so the clock loop never branches on trigger type. None means "never again",
-which is how a one-shot retires itself instead of needing a special case.
-"""
+"""When a scheduled task fires."""
 
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from typing import Protocol
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
-# minute, hour, day-of-month, month, day-of-week
-FIELD_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
+# minute, hour, day-of-month, month, day-of-week. 7 is also Sunday.
+_FIELD_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 
-# A cron expression is matched by walking wall-clock minutes forward, which is
-# both simple and correct. The cap is what stops an expression that can never
-# match (31 February) from walking forever.
-SEARCH_LIMIT_MINUTES = 366 * 24 * 60
-
+# Stops an expression that never matches, like 31 February.
+_SEARCH_LIMIT_MINUTES = 366 * 24 * 60
 
 class Trigger(Protocol):
-    """A schedule, reduced to the only question the clock asks of it."""
+    """A schedule, reduced to the one question the clock asks."""
 
-    def next_after(self, t: datetime) -> datetime | None:
-        """The first firing instant strictly after t, in UTC, or None if never."""
+    def find_next_fire(self, after: datetime) -> datetime | None:
+        """Find the first fire strictly after a time.
+
+        Args:
+            after: The time to search from.
+
+        Returns:
+            The next fire in UTC, or None if it never fires again.
+        """
 
 
 def _parse_field(spec: str, low: int, high: int) -> frozenset[int]:
-    """Expand one cron field — `*`, `5`, `1-4`, `*/15`, `0,30` — into its values."""
+    """Expand one cron field, such as `*`, `5`, `1-4`, `*/15` or `0,30`.
+
+    Args:
+        spec: The field text.
+        low: The smallest allowed value.
+        high: The largest allowed value.
+
+    Returns:
+        The values the field matches.
+
+    Raises:
+        ValueError: The field is malformed or out of range.
+    """
     values: set[int] = set()
 
     for part in spec.split(","):
@@ -48,11 +58,6 @@ def _parse_field(spec: str, low: int, high: int) -> frozenset[int]:
             start = end = int(part)
         values.update(range(start, end + 1, step))
 
-    if high == 6:
-        # 7 is a second spelling of Sunday in every cron implementation. Folding
-        # it here means the matcher below never has to know that.
-        values = {value % 7 for value in values}
-
     if out_of_range := sorted(v for v in values if not low <= v <= high):
         raise ValueError(
             f"cron field {spec!r} out of range {low}-{high}: {out_of_range}"
@@ -60,22 +65,41 @@ def _parse_field(spec: str, low: int, high: int) -> frozenset[int]:
     return frozenset(values)
 
 
-@lru_cache(maxsize=128)
 def _parse_expr(expr: str) -> tuple[frozenset[int], ...]:
-    """Parse a five-field cron expression. Cached: a task re-parses it every fire."""
+    """Parse a five-field cron expression.
+
+    Args:
+        expr: The cron expression.
+
+    Returns:
+        The values of each field. Weekdays use 0 for Sunday.
+
+    Raises:
+        ValueError: The expression is malformed.
+    """
     parts = expr.split()
     if len(parts) != 5:
         raise ValueError(
             f"cron expression needs 5 fields, got {len(parts)}: {expr!r}"
         )
-    return tuple(
+    minutes, hours, days, months, weekdays = (
         _parse_field(part, low, high)
-        for part, (low, high) in zip(parts, FIELD_BOUNDS)
+        for part, (low, high) in zip(parts, _FIELD_BOUNDS)
     )
+    weekdays = frozenset(0 if day == 7 else day for day in weekdays)
+    return minutes, hours, days, months, weekdays
 
 
-def _matches(when: datetime, fields: tuple[frozenset[int], ...]) -> bool:
-    """Whether a wall-clock minute satisfies a parsed expression."""
+def _match_minute(when: datetime, fields: tuple[frozenset[int], ...]) -> bool:
+    """Check whether a wall-clock minute matches a parsed expression.
+
+    Args:
+        when: The wall-clock minute.
+        fields: The parsed expression.
+
+    Returns:
+        True if the expression fires at that minute.
+    """
     minutes, hours, days, months, weekdays = fields
 
     if when.minute not in minutes or when.hour not in hours:
@@ -87,82 +111,115 @@ def _matches(when: datetime, fields: tuple[frozenset[int], ...]) -> bool:
     on_day = when.day in days
     on_weekday = (when.weekday() + 1) % 7 in weekdays
 
-    # Cron's one irregularity: when both day fields are restricted they are ORed
-    # rather than ANDed, so "0 0 1 * 1" means the 1st of the month OR any Monday.
+    # When both day fields are restricted, cron ORs them.
     if len(days) < 31 and len(weekdays) < 7:
         return on_day or on_weekday
     return on_day and on_weekday
 
 
 class CronTrigger(BaseModel):
-    """Standard five-field cron, evaluated in the task's own timezone.
-
-    The timezone is a field rather than the host's clock for two reasons: "8:00
-    AM" is meaningless without one, and a cron evaluated in UTC drifts by an
-    hour twice a year — quietly turning the 8am digest into a 9am one.
-    """
+    """Standard five-field cron, read in the task's own time zone."""
 
     expr: str
     tz: str = "UTC"
 
     @field_validator("expr")
     @classmethod
-    def _must_parse(cls, value: str) -> str:
-        # At construction, so a typo fails where the task is declared rather
-        # than in a worker thread at 3am.
+    def _check_expr(cls, value: str) -> str:
+        """Parse the expression now, so a typo fails where the task is declared.
+
+        Args:
+            value: The cron expression.
+
+        Returns:
+            The expression, unchanged.
+
+        Raises:
+            ValueError: The expression is malformed.
+        """
         _parse_expr(value)
         return value
 
     @field_validator("tz")
     @classmethod
-    def _must_be_a_zone(cls, value: str) -> str:
-        ZoneInfo(value)
+    def _check_tz(cls, value: str) -> str:
+        """Check that the time zone exists.
+
+        Args:
+            value: The time zone name, such as "Europe/London".
+
+        Returns:
+            The name, unchanged.
+
+        Raises:
+            ValueError: The time zone is unknown.
+        """
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as error:
+            raise ValueError(f"unknown time zone: {value!r}") from error
         return value
 
-    def next_after(self, t: datetime) -> datetime:
+    def find_next_fire(self, after: datetime) -> datetime:
+        """Find the first fire strictly after a time.
+
+        Args:
+            after: The time to search from.
+
+        Returns:
+            The next fire in UTC.
+
+        Raises:
+            ValueError: The expression does not fire within a year.
+        """
         zone = ZoneInfo(self.tz)
         fields = _parse_expr(self.expr)
 
-        # Stepped as a naive wall clock and localized only at the end. Cron means
-        # wall-clock time, and adding a timedelta to an aware datetime is
-        # absolute-time arithmetic: across a DST boundary it would move the clock
-        # face by two hours, not one, and the schedule would skip a day.
-        local = t.astimezone(zone).replace(tzinfo=None, second=0, microsecond=0)
+        # Step a naive wall clock, so DST does not shift the schedule.
+        local = after.astimezone(zone).replace(tzinfo=None, second=0, microsecond=0)
 
-        for _ in range(SEARCH_LIMIT_MINUTES):
+        for _ in range(_SEARCH_LIMIT_MINUTES):
             local += timedelta(minutes=1)
-            if not _matches(local, fields):
+            if not _match_minute(local, fields):
                 continue
             fire = local.replace(tzinfo=zone).astimezone(timezone.utc)
-            # A wall-clock minute can repeat (DST fall back) or not exist at all
-            # (spring forward). Demanding strict progress is what keeps the
-            # repeated hour from firing the same schedule twice.
-            if fire > t:
+            # A repeated DST hour must not fire twice.
+            if fire > after:
                 return fire
 
         raise ValueError(f"cron expression never fires within a year: {self.expr!r}")
 
 
-class IntervalTrigger(BaseModel):
-    """Every N seconds from whenever the last fire was scheduled."""
-
-    seconds: int = Field(gt=0)
-
-    def next_after(self, t: datetime) -> datetime:
-        return t + timedelta(seconds=self.seconds)
-
-
 class OnceTrigger(BaseModel):
-    """A single fire at a fixed instant — "remind me in 20 minutes"."""
+    """A single fire at a fixed time."""
 
     at: datetime
 
     @field_validator("at")
     @classmethod
-    def _must_be_aware(cls, value: datetime) -> datetime:
+    def _check_aware(cls, value: datetime) -> datetime:
+        """Check that the time has a time zone.
+
+        Args:
+            value: The fire time.
+
+        Returns:
+            The time, unchanged.
+
+        Raises:
+            ValueError: The time has no time zone.
+        """
         if value.tzinfo is None:
             raise ValueError("OnceTrigger.at needs a timezone")
         return value
 
-    def next_after(self, t: datetime) -> datetime | None:
-        return self.at if self.at > t else None
+    def find_next_fire(self, after: datetime) -> datetime | None:
+        """Return the fire time if it is still ahead.
+
+        Args:
+            after: The time to search from.
+
+        Returns:
+            The fire time, or None once it has passed.
+        """
+        return self.at if self.at > after else None

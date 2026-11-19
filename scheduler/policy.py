@@ -1,9 +1,4 @@
-"""Whether anyone hears about a run.
-
-This is the whole difference between the two patterns: a digest is delivered
-because it ran, a monitor because something changed. Same trigger, same session,
-same channel — only the policy differs, so neither pattern needs its own plumbing.
-"""
+"""Whether anyone hears about a run."""
 
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
@@ -14,7 +9,7 @@ from .outcome import Outcome, StateRecord
 
 
 class Decision(BaseModel):
-    """A message to send. Its absence — None — is the interesting case."""
+    """A message to send."""
 
     kind: Literal["digest", "new", "reminder", "recovery"]
     subject: str
@@ -22,18 +17,39 @@ class Decision(BaseModel):
 
 
 class Policy(Protocol):
-    def decide(
+    """Decides which runs are worth a message."""
+
+    def decide_delivery(
         self, outcome: Outcome, prior: StateRecord | None, now: datetime
     ) -> Decision | None:
-        """The message this outcome warrants, or None to stay silent."""
+        """Decide the message this outcome needs.
+
+        Args:
+            outcome: This run's verdict.
+            prior: What an earlier run said, if anything.
+            now: The current time.
+
+        Returns:
+            The message to send, or None to stay silent.
+        """
 
 
 class DeliverAlways(BaseModel):
-    """Digest: the run's output is the point, so it always goes out."""
+    """Digest: every run is sent."""
 
-    def decide(
+    def decide_delivery(
         self, outcome: Outcome, prior: StateRecord | None, now: datetime
     ) -> Decision | None:
+        """Send every run.
+
+        Args:
+            outcome: This run's verdict.
+            prior: What an earlier run said. Ignored.
+            now: The current time. Ignored.
+
+        Returns:
+            The message to send.
+        """
         kind = "new" if outcome.status == "error" else "digest"
         return Decision(
             kind=kind, subject=outcome.title or "Digest", body=outcome.body
@@ -41,21 +57,26 @@ class DeliverAlways(BaseModel):
 
 
 class DeliverOnTransition(BaseModel):
-    """Monitoring: alert on the edge, not on the level.
+    """Monitor: send when the status changes, not on every run."""
 
-    Still-broken is not news; broken-since-last-run is. Without this, a check
-    every 15 minutes sends 96 identical messages a day and gets muted — which is
-    the failure mode that makes people stop trusting monitors altogether.
-    """
+    # None never repeats an alert.
+    renotify_after: timedelta | None
+    notify_recovery: bool
 
-    # None to never repeat. Some reminder is usually right: a problem that broke
-    # at 2am and alerted once is invisible by the time anyone is awake.
-    renotify_after: timedelta | None = timedelta(hours=6)
-    notify_recovery: bool = True
-
-    def decide(
+    def decide_delivery(
         self, outcome: Outcome, prior: StateRecord | None, now: datetime
     ) -> Decision | None:
+        """Send new problems, recoveries and due reminders.
+
+        Args:
+            outcome: This run's verdict.
+            prior: For an ok run, the task's last problem. Otherwise the
+                state of the same fingerprint.
+            now: The current time.
+
+        Returns:
+            The message to send, or None to stay silent.
+        """
         if outcome.status == "ok":
             if prior and prior.status != "ok" and self.notify_recovery:
                 return Decision(
@@ -65,8 +86,7 @@ class DeliverOnTransition(BaseModel):
                 )
             return None
 
-        # "error" lands here with "alert" on purpose: a monitor that cannot run
-        # is a fact about the system too, and silence would hide it.
+        # "error" is handled like "alert": a monitor that cannot run is news.
         if prior is None or prior.status == "ok":
             return Decision(kind="new", subject=outcome.title, body=outcome.body)
 
@@ -81,6 +101,4 @@ class DeliverOnTransition(BaseModel):
                 body=outcome.body,
             )
 
-        # Nothing changed and nothing is due to repeat. This branch is the
-        # feature — it is what "silent success, loud failure" actually costs.
         return None

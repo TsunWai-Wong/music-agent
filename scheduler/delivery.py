@@ -1,51 +1,67 @@
-"""Where a delivered run goes.
-
-One method, so the runner never knows the difference between a print and a POST.
-Pinning the channel per task is what lets the same digest go to Slack in
-production and to stdout while you are still writing it.
-"""
+"""Where a delivered run's message goes."""
 
 import json
-import logging
-import os
 import urllib.request
 from typing import Protocol
 
-from dotenv import load_dotenv
-
-logger = logging.getLogger(__name__)
+from src.config import Settings
 
 
 class Channel(Protocol):
-    def send(self, subject: str, body: str) -> None:
-        """Deliver one message, or raise. Raising is not fatal — see run_once."""
+    """Sends one message somewhere."""
+
+    def send_message(self, subject: str, body: str) -> None:
+        """Send one message.
+
+        Args:
+            subject: The message subject.
+            body: The message text.
+
+        Raises:
+            Exception: Sending failed. The runner logs it and goes on.
+        """
 
 
 class ConsoleChannel:
-    """Prints. The channel to develop against, and the one tests assert on."""
+    """Prints messages. Use it for development and tests."""
 
-    def send(self, subject: str, body: str) -> None:
+    def send_message(self, subject: str, body: str) -> None:
+        """Print one message.
+
+        Args:
+            subject: The message subject.
+            body: The message text.
+        """
         print(f"\n=== {subject} ===\n{body}\n", flush=True)
 
 
 class WebhookChannel:
-    """POST {"text": ...} to a URL held in an environment variable.
+    """Posts {"text": ...} to a Slack-style webhook."""
 
-    Slack-shaped by default, which most incoming-webhook endpoints accept. The
-    URL is resolved at construction rather than at send time on purpose: a
-    webhook that is only discovered to be missing at 8am is a digest nobody
-    gets and nobody notices.
-    """
+    def __init__(self, settings: Settings) -> None:
+        """Read the webhook URL now, so a missing one fails at start.
 
-    def __init__(self, url_env: str, timeout: float = 10.0) -> None:
-        load_dotenv()
-        url = os.getenv(url_env)
-        if not url:
-            raise ValueError(f"{url_env} is not set; cannot build a WebhookChannel")
-        self._url = url
-        self._timeout = timeout
+        Args:
+            settings: Application settings.
 
-    def send(self, subject: str, body: str) -> None:
+        Raises:
+            ValueError: SCHEDULER_WEBHOOK_URL is not set.
+        """
+        if not settings.scheduler_webhook_url:
+            raise ValueError("SCHEDULER_WEBHOOK_URL is not set")
+        self._url = settings.scheduler_webhook_url
+        self._timeout = settings.http_timeout_s
+
+    def send_message(self, subject: str, body: str) -> None:
+        """Post one message.
+
+        Args:
+            subject: The message subject.
+            body: The message text.
+
+        Raises:
+            urllib.error.URLError: The request failed.
+        """
         payload = json.dumps({"text": f"*{subject}*\n{body}"}).encode()
         request = urllib.request.Request(
             self._url, data=payload, headers={"Content-Type": "application/json"}
