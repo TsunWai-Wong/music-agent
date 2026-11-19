@@ -1,0 +1,104 @@
+# Scheduler
+
+`scheduler/` runs agent tasks on a schedule. A trigger fires, a fresh session runs, the agent reports a typed outcome, and a policy decides if anyone hears about it.
+
+Two patterns use the same parts. Only the policy differs:
+
+- **Digest:** `DeliverAlways()`. The run's output is the message.
+- **Monitor:** `DeliverOnTransition(...)`. Silent while nothing changes, loud when something does.
+
+## Settings
+
+| Setting | Where | What it does |
+|---|---|---|
+| `scheduler_db_path` | `config.toml` | The SQLite file. Its folder is created if missing. |
+| `scheduler_db_timeout_seconds` | `config.toml` | How long a connection waits for a lock. |
+| `scheduler_tick_seconds` | `config.toml` | How often the clock looks for due fires. |
+| `scheduler_max_workers` | `config.toml` | Runs that can happen at once. |
+| `scheduler_run_deadline_seconds` | `config.toml` | How long one run may take. |
+| `scheduler_lease_seconds` | `config.toml` | When a stuck claim can be taken over. Must be longer than the deadline. |
+| `SCHEDULER_WEBHOOK_URL` | `.env` | Where `WebhookChannel` posts. Its timeout is `http_timeout_s`. |
+
+## Parts
+
+| File | Job |
+|---|---|
+| `trigger.py` | When a task fires: `CronTrigger` or `OnceTrigger`. Add an interval trigger later if second-level timing is needed. |
+| `scheduler.py` | `Scheduler` finds due fires and hands them to a thread pool. |
+| `runner.py` | `run_task` runs one fire: claim, run, decide, deliver, record. |
+| `outcome.py` | `Outcome`, and `OutcomeSink.report_outcome`, the tool the agent calls. |
+| `policy.py` | Whether a run's outcome is sent. |
+| `delivery.py` | Where a message goes: console or webhook. |
+| `store.py` | SQLite: which fires ran, and what earlier runs said. |
+
+## Why `build_agent` is a factory
+
+`ScheduledTask.build_agent` builds a new agent for every fire. `Agent` itself is safe to share, but three things it is often built with are not:
+
+- `SkillRegistry` keeps its loaded skills in `_active`. A skill loaded by one run would show up in another run's instruction. Call `SkillRegistry.fork_registry()` in the factory. The catalog stays shared, but the loaded set does not.
+- `Browser` wraps one Playwright page. Two runs cannot share it.
+- `DockerSandbox` writes every run into one workspace folder.
+
+Each run also gets a new `Session` with no history. That is all the isolation a run needs.
+
+The factory must also register `sink.report_outcome` as a tool and add the `report` prompt (`prompts/report.md`) to the agent's instruction.
+
+## Outcomes and fingerprints
+
+Free text is fine for a digest, but a monitor has to compare runs, and prose can't be compared. So the agent ends a run by calling `report_outcome`. The tool registry turns its signature into a schema, so the model knows the exact shape to send.
+
+A **fingerprint** names *what* is wrong, not *that* it happened. `"disk:/var"` stays the same every hour the disk stays full. That is how the policy tells an old problem from a new one. Prose in a fingerprint, like a percentage or a time, makes every run look like a new problem.
+
+The model may only report `ok` or `alert`. `error` belongs to the runner. It means the run did not finish, and a model that answered can't know that about itself. The runner gives `error` when:
+
+- the agent raises or passes its deadline (`run-failure:<task>`), or
+- the run ends without calling `report_outcome` (`no-report:<task>`). Otherwise a broken monitor would stay silent for weeks.
+
+## The monitor policy
+
+`DeliverOnTransition` alerts on the edge, not the level. Without it, a check every 15 minutes sends 96 copies of the same alert a day, and people mute it.
+
+- A problem with no earlier state, or whose state is ok, is **new**.
+- The same problem again is silent, unless `renotify_after` has passed since the last message. Then it is a **reminder** ("Still: …"). `None` turns reminders off. Trackers should use `None`.
+- An `ok` run after a problem is a **recovery**, if `notify_recovery` is on.
+- `error` is treated like `alert`. A monitor that can't run is news too.
+
+State is kept per `(task, fingerprint)`. An ok run has no fingerprint, so it is stored under `"-"`. To still see a recovery, an ok run reads the task's latest non-ok state as its `prior` (`get_last_problem`). After the run, every non-ok row of the task is marked ok (`clear_problems`). So a problem that comes back later is new again, not muted.
+
+A message that fails to send is not marked delivered. `last_delivered` only moves when something was sent, so the next run tries again.
+
+## Claims and leases
+
+`claim_run` keys a fire by its **scheduled** time, not the current time. A retry, a second clock and a restart all compute the same key. So a fire runs at most once, even if it is dispatched more than once.
+
+The claim is one SQL statement, not a read then a write. Two workers can't both think a fire is theirs.
+
+A worker killed mid-run leaves its row as `running` forever. The lease fixes that: a claim older than `scheduler_lease_seconds` can be taken over. Keep the lease longer than the deadline, or two workers could run the same fire.
+
+## Missed fires
+
+The clock keeps each task's next fire in memory. Losing it on restart is safe, because the store knows which fires already ran.
+
+After a fire, the next one is computed from *now*, not from the fire time. A process that was down for a while does not replay every fire it missed. A digest six hours late is noise. Gap #12 in `scheduler_gaps.md` covers catching up when that matters.
+
+## The deadline
+
+The deadline is wall-clock time, unlike the agent's `max_turns`. Ten turns of a model that stopped responding is still forever.
+
+It is soft. Python can't kill a thread, so a run past its deadline keeps going until its own I/O returns. The worker stops waiting, though, so one hung run can't block the schedule. The thread is a daemon, so it never holds up shutdown. Run tasks in separate processes if you need a hard limit.
+
+## Cron
+
+`CronTrigger` uses standard five-field cron: minute, hour, day of month, month, day of week.
+
+- **Time zone:** each trigger has its own `tz`. "8:00" means nothing without one, and cron in UTC drifts by an hour twice a year.
+- **Weekdays:** `0` and `7` are both Sunday. Anything above `7` is rejected.
+- **The OR rule:** when both day of month and day of week are restricted, cron ORs them. `0 0 1 * 1` means the 1st of the month *or* any Monday.
+- **DST:** the search steps a naive wall clock one minute at a time and adds the zone at the end. Adding a timedelta to an aware time would move the clock face by two hours across a DST change. A repeated hour (fall back) must move strictly forward, so it does not fire twice. A missing hour (spring forward) is skipped.
+- **Never fires:** the search stops after one year, so `0 0 31 2 *` raises instead of looping forever.
+
+## Store
+
+SQLite is the smallest thing with a real transaction. WAL mode lets the clock read while a worker writes. Each call opens its own connection, which avoids sharing one across threads.
+
+The runner only needs the store's methods. Moving to Postgres, to run workers on more than one machine, is a new class with the same methods.
