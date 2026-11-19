@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -24,6 +24,7 @@ from pydantic_settings import (
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyProfile = Annotated[list[PositiveFloat], Field(min_length=12, max_length=12)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
 class DeciderApi(StrEnum):
@@ -103,6 +104,7 @@ class Settings(BaseSettings):
     ffmpeg_path: NonBlankStr
     spotify_token_url: NonBlankStr
     spotify_api_url: NonBlankStr
+    scheduler_webhook_url: str | None = None
 
     # From config.toml
     agent_max_turns: PositiveInt
@@ -261,6 +263,12 @@ class Settings(BaseSettings):
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt
     news_source_trust: dict[str, NonNegativeInt]
+    scheduler_tick_seconds: PositiveFloat
+    scheduler_max_workers: PositiveInt
+    scheduler_run_deadline_seconds: PositiveInt
+    scheduler_lease_seconds: PositiveInt
+    scheduler_tasks_path: Path
+    scheduler_log_level: LogLevel
 
     @classmethod
     def settings_customise_sources(

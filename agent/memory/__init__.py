@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from src.core.database import Database
+
 from ..llm_service import LLMService
 from ..prompts import PromptRegistry
-from .database import Database
 from .embedder import load_embedder
 from .memory_store import UserMemoryStore
 from .memory_tools import MemoryTools
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from src.config import Settings
 
 __all__ = [
-    "Database",
     "MemoryContent",
     "MemoryContents",
     "MemoryOperation",

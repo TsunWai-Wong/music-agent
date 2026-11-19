@@ -1,1 +1,1 @@
-"""Shared pieces for the music adapters and services."""
+"""Shared pieces: HTTP, caching and rate limits, and Postgres connections."""
