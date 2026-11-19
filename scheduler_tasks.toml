@@ -1,0 +1,10 @@
+# Tasks for `uv run python -m scheduler`. Each [[tasks]] table is one task.
+# The fields are explained in docs/scheduler.md.
+
+[[tasks]]
+id = "daily-chart"
+cron = "0 8 * * *"
+tz = "UTC"
+mode = "digest"
+channel = "console"
+prompt = "Get today's global top 10 songs. Report them with status ok, a short title, and the list as the body."

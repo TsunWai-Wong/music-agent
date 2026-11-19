@@ -284,6 +284,9 @@ scheduler_max_workers = 4
 scheduler_run_deadline_seconds = 300
 # Must be longer than the deadline, or two workers can run the same fire.
 scheduler_lease_seconds = 900
+# The tasks that `python -m scheduler` runs
+scheduler_tasks_path = "scheduler_tasks.toml"
+scheduler_log_level = "INFO"
 
 # Memory types not listed here never expire.
 [memory_ttl_days]

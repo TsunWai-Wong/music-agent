@@ -1,10 +1,10 @@
 """When a scheduled task fires."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Protocol
+from typing import Annotated, Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, field_validator
+from pydantic import AfterValidator, BaseModel, field_validator
 
 # minute, hour, day-of-month, month, day-of-week. 7 is also Sunday.
 _FIELD_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
@@ -90,6 +90,45 @@ def _parse_expr(expr: str) -> tuple[frozenset[int], ...]:
     return minutes, hours, days, months, weekdays
 
 
+def _check_expr(value: str) -> str:
+    """Parse a cron expression now, so a typo fails where it is declared.
+
+    Args:
+        value: The cron expression.
+
+    Returns:
+        The expression, unchanged.
+
+    Raises:
+        ValueError: The expression is malformed.
+    """
+    _parse_expr(value)
+    return value
+
+
+def _check_tz(value: str) -> str:
+    """Check that a time zone exists.
+
+    Args:
+        value: The time zone name, such as "Europe/London".
+
+    Returns:
+        The name, unchanged.
+
+    Raises:
+        ValueError: The time zone is unknown.
+    """
+    try:
+        ZoneInfo(value)
+    except ZoneInfoNotFoundError as error:
+        raise ValueError(f"unknown time zone: {value!r}") from error
+    return value
+
+
+CronExpr = Annotated[str, AfterValidator(_check_expr)]
+TimeZone = Annotated[str, AfterValidator(_check_tz)]
+
+
 def _match_minute(when: datetime, fields: tuple[frozenset[int], ...]) -> bool:
     """Check whether a wall-clock minute matches a parsed expression.
 
@@ -120,45 +159,8 @@ def _match_minute(when: datetime, fields: tuple[frozenset[int], ...]) -> bool:
 class CronTrigger(BaseModel):
     """Standard five-field cron, read in the task's own time zone."""
 
-    expr: str
-    tz: str = "UTC"
-
-    @field_validator("expr")
-    @classmethod
-    def _check_expr(cls, value: str) -> str:
-        """Parse the expression now, so a typo fails where the task is declared.
-
-        Args:
-            value: The cron expression.
-
-        Returns:
-            The expression, unchanged.
-
-        Raises:
-            ValueError: The expression is malformed.
-        """
-        _parse_expr(value)
-        return value
-
-    @field_validator("tz")
-    @classmethod
-    def _check_tz(cls, value: str) -> str:
-        """Check that the time zone exists.
-
-        Args:
-            value: The time zone name, such as "Europe/London".
-
-        Returns:
-            The name, unchanged.
-
-        Raises:
-            ValueError: The time zone is unknown.
-        """
-        try:
-            ZoneInfo(value)
-        except ZoneInfoNotFoundError as error:
-            raise ValueError(f"unknown time zone: {value!r}") from error
-        return value
+    expr: CronExpr
+    tz: TimeZone = "UTC"
 
     def find_next_fire(self, after: datetime) -> datetime:
         """Find the first fire strictly after a time.

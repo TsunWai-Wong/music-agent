@@ -7,6 +7,7 @@ from .runner import run_task
 from .scheduler import Scheduler
 from .store import PostgresStore
 from .task import ScheduledTask
+from .task_file import TaskSpec, load_tasks
 from .trigger import CronTrigger, OnceTrigger, Trigger
 
 __all__ = [
@@ -24,7 +25,9 @@ __all__ = [
     "ScheduledTask",
     "Scheduler",
     "StateRecord",
+    "TaskSpec",
     "Trigger",
     "WebhookChannel",
+    "load_tasks",
     "run_task",
 ]

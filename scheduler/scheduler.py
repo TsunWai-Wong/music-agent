@@ -89,7 +89,8 @@ class Scheduler:
         except KeyboardInterrupt:
             logger.info("Interrupted; waiting for running tasks")
         finally:
-            self._pool.shutdown(wait=True)
+            # Queued fires are not claimed yet, so dropping them is safe.
+            self._pool.shutdown(wait=True, cancel_futures=True)
 
     def stop_scheduler(self) -> None:
         """Ask run_forever to stop after its current tick."""

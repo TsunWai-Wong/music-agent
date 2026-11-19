@@ -15,13 +15,58 @@ Two patterns use the same parts. Only the policy differs:
 | `scheduler_max_workers` | `config.toml` | Runs that can happen at once. |
 | `scheduler_run_deadline_seconds` | `config.toml` | How long one run may take. |
 | `scheduler_lease_seconds` | `config.toml` | When a stuck claim can be taken over. Must be longer than the deadline. |
+| `scheduler_tasks_path` | `config.toml` | The task file that `python -m scheduler` loads. |
+| `scheduler_log_level` | `config.toml` | The log level of `python -m scheduler`. |
 | `SCHEDULER_WEBHOOK_URL` | `.env` | Where `WebhookChannel` posts. Its timeout is `http_timeout_s`. |
 | `DATABASE_URL` | `.env` | The Postgres that memory also uses. The store raises an error without it. |
+
+## Start it
+
+1. Start Postgres: `docker compose up -d postgres`. Set `DATABASE_URL` in `.env`.
+2. Edit the task file, `scheduler_tasks.toml`.
+3. Run `uv run python -m scheduler`.
+
+Press Ctrl-C to stop. Runs that already started finish first, so this can take up to `scheduler_run_deadline_seconds`. Queued runs are dropped. A second Ctrl-C quits at once.
+
+Tasks load once, at start. Restart after you change the file.
+
+## The task file
+
+Each `[[tasks]]` table is one task:
+
+```toml
+[[tasks]]
+id = "daily-chart"
+cron = "0 8 * * *"
+tz = "UTC"
+mode = "digest"
+channel = "console"
+prompt = "Get today's global top 10 songs. Report them ..."
+```
+
+| Field | What it does |
+|---|---|
+| `id` | A unique name. Runs and alert state are kept under it, so renaming a task starts its state over. |
+| `cron` | When it runs. See [Cron](#cron). |
+| `tz` | The time zone the cron is read in, such as `"Europe/London"`. |
+| `prompt` | What the agent does. Say what to report, since every run must end with `report_outcome`. |
+| `mode` | `digest` sends every run. `monitor` sends only changes. See [The monitor policy](#the-monitor-policy). |
+| `channel` | `console` prints. `webhook` posts to `SCHEDULER_WEBHOOK_URL`. |
+| `user_id` | Optional. Whose Spotify and skill scripts the run uses. Without it, `memory_default_user_id`. |
+| `renotify_hours` | Optional, monitors only. Hours between reminders while a problem lasts. Without it, there are no reminders. |
+
+A monitor always sends a recovery message.
+
+A bad file stops the start. The error names the task and the field. Unknown fields and duplicate ids are errors too.
+
+Tasks live in a file because nothing adds them at runtime yet. Adding tasks from chat needs a tasks table.
 
 ## Parts
 
 | File | Job |
 |---|---|
+| `__main__.py` | `python -m scheduler`: loads the tasks and runs the `Scheduler`. |
+| `task_file.py` | `load_tasks` reads the task file into checked `TaskSpec`s. |
 | `trigger.py` | When a task fires: `CronTrigger` or `OnceTrigger`. Add an interval trigger later if second-level timing is needed. |
 | `scheduler.py` | `Scheduler` finds due fires and hands them to a thread pool. |
 | `runner.py` | `run_task` runs one fire: claim, run, decide, deliver, record. |
