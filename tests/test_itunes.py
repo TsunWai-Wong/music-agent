@@ -33,6 +33,15 @@ _ROW = {
     "trackViewUrl": "https://music.test/us/album/thriller?i=1",
 }
 
+_ALBUM_ROW = {
+    "wrapperType": "collection",
+    "collectionType": "Album",
+    "collectionName": "Thriller",
+    "artistName": "Michael Jackson",
+    "artworkUrl100": "https://art.test/100x100bb.jpg",
+    "collectionViewUrl": "https://music.test/us/album/thriller",
+}
+
 
 class _FakeHttp:
     """Stands in for HttpClient. Records calls and returns set replies."""
@@ -151,6 +160,50 @@ def test_search_malformed_reply() -> None:
     """A reply without results raises ProviderError."""
     with pytest.raises(ProviderError, match="unexpected response"):
         _make_adapter(_FakeHttp({"errorMessage": "bad"})).search_songs("x", 5)
+
+
+def test_search_albums_reads_fields() -> None:
+    """Every field of an album search result is read."""
+    fake = _FakeHttp({"resultCount": 1, "results": [_ALBUM_ROW]})
+    [album] = _make_adapter(fake).search_albums("thriller michael jackson", 5)
+    assert album.source == "itunes"
+    assert album.url == _ALBUM_ROW["collectionViewUrl"]
+    assert album.fetched_at == _FETCHED_AT
+    assert album.title == "Thriller"
+    assert album.artist == "Michael Jackson"
+    assert album.artwork_url == _ALBUM_ROW["artworkUrl100"]
+
+
+def test_search_albums_sends_params() -> None:
+    """The album search asks for albums in the set store, up to the limit."""
+    fake = _FakeHttp({"results": []})
+    assert _make_adapter(fake).search_albums("thriller", 3) == []
+    assert fake.calls == [
+        (
+            "search",
+            {
+                "term": "thriller",
+                "media": "music",
+                "entity": "album",
+                "country": "US",
+                "limit": 3,
+            },
+        )
+    ]
+
+
+def test_search_albums_without_artwork() -> None:
+    """An album with no cover still comes back."""
+    row = {key: val for key, val in _ALBUM_ROW.items() if key != "artworkUrl100"}
+    [album] = _make_adapter(_FakeHttp({"results": [row]})).search_albums("x", 5)
+    assert album.artwork_url is None
+
+
+def test_search_albums_malformed_reply() -> None:
+    """An album with no store page raises ProviderError."""
+    row = {key: val for key, val in _ALBUM_ROW.items() if key != "collectionViewUrl"}
+    with pytest.raises(ProviderError, match="unexpected response"):
+        _make_adapter(_FakeHttp({"results": [row]})).search_albums("x", 5)
 
 
 def test_download_preview() -> None:

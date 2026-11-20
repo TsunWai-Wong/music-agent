@@ -12,7 +12,7 @@ from src.services.awards import AwardService
 from src.services.catalog import CatalogService
 from src.services.charts import ChartService
 from src.services.events import EventService
-from src.services.images import ImageService, SpotifyImages
+from src.services.images import ImageService
 from src.services.news import NewsService
 from src.services.performances import PerformanceService
 from src.services.playback import PlaybackService
@@ -51,7 +51,6 @@ def build_services(settings: Settings, user_id: str) -> Services:
     spotify = SpotifyClient(
         settings, user_id, httpx.Client(timeout=settings.http_timeout_s)
     )
-    spotify_images = SpotifyImages(spotify)
     return Services(
         catalog=CatalogService(adapters.musicbrainz, settings),
         charts=ChartService(adapters.lastfm, settings),
@@ -61,17 +60,7 @@ def build_services(settings: Settings, user_id: str) -> Services:
         ),
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),
-        images=ImageService(
-            {
-                adapters.brave.source: adapters.brave.search_images,
-                "spotify_artist": spotify_images.find_artist_images,
-                "spotify_album": spotify_images.find_album_images,
-                "spotify_song": spotify_images.find_song_images,
-            },
-            settings.image_sources,
-            settings.image_limit,
-            settings.result_limit_max,
-        ),
+        images=ImageService(adapters.brave, spotify, adapters.itunes, settings),
         audio=AudioService(adapters.itunes, settings),
         playback=PlaybackService(spotify, settings.playback_queue_limit),
         playlists=PlaylistService(

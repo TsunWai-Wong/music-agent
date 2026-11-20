@@ -159,6 +159,14 @@ class ItunesTrack(Item):
     preview_url: str | None = None
 
 
+class ItunesAlbum(Item):
+    """An album in the iTunes Store. `url` is its store page."""
+
+    title: str
+    artist: str
+    artwork_url: str | None = None
+
+
 class EstimatedKey(BaseModel):
     """A clip's likely key, from the Krumhansl-Schmuckler method."""
 

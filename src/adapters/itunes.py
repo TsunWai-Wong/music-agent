@@ -1,14 +1,15 @@
-"""iTunes Search API: song metadata and 30-second previews."""
+"""iTunes Search API: songs, albums and 30-second previews."""
 
 import datetime as dt
 
+from src.core.cache import Fetched
 from src.core.errors import guard_parsing
-from src.core.http import HttpClient
-from src.core.schema import ItunesTrack, JsonObject, parse_datetime
+from src.core.http import HttpClient, ParamValue
+from src.core.schema import ItunesAlbum, ItunesTrack, JsonObject, parse_datetime
 
 
 class ItunesAdapter:
-    """Finds songs in the iTunes Store and downloads their previews."""
+    """Finds songs and albums in the iTunes Store and downloads previews."""
 
     def __init__(self, http: HttpClient, country: str) -> None:
         """Set up the adapter.
@@ -34,17 +35,28 @@ class ItunesAdapter:
         Raises:
             ProviderError: The call failed or the reply was malformed.
         """
-        params = {
-            "term": term,
-            "media": "music",
-            "entity": "song",
-            "country": self._country,
-            "limit": limit,
-        }
-        fetched = self._http.get_json("search", params)
+        fetched = self._search(term, "song", limit)
         with guard_parsing(self.source):
             rows = fetched.data["results"][:limit]
             return [self._read_track(row, fetched.fetched_at) for row in rows]
+
+    def search_albums(self, term: str, limit: int) -> list[ItunesAlbum]:
+        """Search albums by words such as the title and artist.
+
+        Args:
+            term: The words to search for.
+            limit: The maximum number of albums.
+
+        Returns:
+            The albums, best match first.
+
+        Raises:
+            ProviderError: The call failed or the reply was malformed.
+        """
+        fetched = self._search(term, "album", limit)
+        with guard_parsing(self.source):
+            rows = fetched.data["results"][:limit]
+            return [self._read_album(row, fetched.fetched_at) for row in rows]
 
     def download_preview(self, url: str) -> bytes:
         """Download a song's preview.
@@ -60,8 +72,39 @@ class ItunesAdapter:
         """
         return self._http.get_bytes(url)
 
+    def _search(self, term: str, entity: str, limit: int) -> Fetched:
+        """Search the store for one kind of entry.
+
+        Args:
+            term: The words to search for.
+            entity: The kind of entry, such as "song" or "album".
+            limit: The maximum number of entries.
+
+        Returns:
+            The raw reply.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        params: dict[str, ParamValue] = {
+            "term": term,
+            "media": "music",
+            "entity": entity,
+            "country": self._country,
+            "limit": limit,
+        }
+        return self._http.get_json("search", params)
+
     def _read_track(self, row: JsonObject, fetched_at: dt.datetime) -> ItunesTrack:
-        """Turn one search result into a track."""
+        """Turn one song search result into a track.
+
+        Args:
+            row: The search result.
+            fetched_at: When the reply was fetched.
+
+        Returns:
+            The track.
+        """
         duration_ms = row.get("trackTimeMillis")
         released = parse_datetime(row.get("releaseDate"))
         return ItunesTrack(
@@ -76,4 +119,23 @@ class ItunesAdapter:
             release_date=released.date() if released else None,
             artwork_url=row.get("artworkUrl100"),
             preview_url=row.get("previewUrl"),
+        )
+
+    def _read_album(self, row: JsonObject, fetched_at: dt.datetime) -> ItunesAlbum:
+        """Turn one album search result into an album.
+
+        Args:
+            row: The search result.
+            fetched_at: When the reply was fetched.
+
+        Returns:
+            The album.
+        """
+        return ItunesAlbum(
+            source=self.source,
+            url=row["collectionViewUrl"],
+            fetched_at=fetched_at,
+            title=row["collectionName"],
+            artist=row["artistName"],
+            artwork_url=row.get("artworkUrl100"),
         )

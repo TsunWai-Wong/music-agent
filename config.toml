@@ -211,6 +211,9 @@ spotify_search_limit = 5
 itunes_country = "US"
 # Songs read per iTunes search. iTunes allows at most 200.
 itunes_search_limit = 5
+# Width and height of the iTunes covers that search_image returns, in
+# pixels. iTunes gives 100x100 links and serves other sizes from them.
+itunes_artwork_size = 600
 
 # Audio features
 # Energy below this counts as low frequency, mostly bass and kick drums.
@@ -261,8 +264,8 @@ news_limit = 10
 web_limit = 5
 image_limit = 5
 # Sources that search_image tries for each kind, in order. It stops at the
-# first one that finds images. Names match the finders in build_services.
-image_sources = { artist = ["spotify_artist", "brave"], album = ["spotify_album", "brave"], song = ["spotify_song", "brave"], event = ["brave"], other = ["brave"] }
+# first one that finds images. Names match the finders in ImageService.
+image_sources = { artist = ["spotify_artist", "brave"], album = ["spotify_album", "itunes_album", "brave"], song = ["spotify_song", "itunes_song", "brave"], event = ["brave"], other = ["brave"] }
 # Next songs that control_playback's status shows
 playback_queue_limit = 5
 # Songs that manage_playlist's show reads from one playlist. One Spotify call

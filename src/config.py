@@ -242,6 +242,7 @@ class Settings(BaseSettings):
     spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
     itunes_country: NonBlankStr
     itunes_search_limit: Annotated[int, Field(ge=1, le=200)]
+    itunes_artwork_size: PositiveInt
     audio_low_cutoff_hz: PositiveFloat
     audio_mfcc_count: PositiveInt
     audio_key_major_profile: KeyProfile
