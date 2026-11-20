@@ -170,6 +170,8 @@ rate_interval_brave_s = 1.0
 rate_interval_newsapi_s = 0.0
 # iTunes allows about 20 calls a minute. Preview downloads share this gap.
 rate_interval_itunes_s = 3.5
+# Web pages that fetch_webpage and monitor_webpage read, on any site.
+rate_interval_web_s = 1.0
 
 # Words that decide a YouTube video's kind
 youtube_live_keywords = [
@@ -277,6 +279,17 @@ news_fetch_size = 20
 
 # Decides between news articles published at the same time. Higher wins.
 news_source_trust = { brave = 2, newsapi = 1 }
+
+# Web pages. Sent to every site whose page is read.
+webpage_user_agent = "Mozilla/5.0 (compatible; music-agent/0.1)"
+# The most text kept from one page. monitor_webpage compares this much.
+webpage_text_max_chars = 100000
+# The most of a page's text that fetch_webpage shows the model.
+fetch_webpage_max_chars = 8000
+
+# Query params dropped from a URL before it is compared or stored.
+# Lowercase shell patterns.
+url_tracking_params = ["utm_*", "fbclid", "gclid", "igshid", "mc_cid", "mc_eid"]
 
 # Scheduler. See docs/scheduler.md.
 scheduler_tick_seconds = 1.0

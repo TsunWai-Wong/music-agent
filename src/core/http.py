@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import httpx
 
@@ -34,6 +34,7 @@ class HttpClient:
         auth_params: Mapping[str, str] | None = None,
         blocked_reason: str | None = None,
         error_field: str | None = None,
+        check_request: Callable[[httpx.Request], None] | None = None,
     ) -> None:
         """Set up the client.
 
@@ -52,6 +53,8 @@ class HttpClient:
             auth_params: Secret query values. Kept out of cache keys.
             blocked_reason: Set when the API can't be used, such as no key.
             error_field: A body field that marks an error sent with HTTP 200.
+            check_request: Runs before every request, redirects included.
+                It raises ProviderError to stop one.
         """
         self.source = source
         self._base_url = base_url.rstrip("/")
@@ -66,7 +69,10 @@ class HttpClient:
         self._auth_params = dict(auth_params or {})
         self._blocked_reason = blocked_reason
         self._client = httpx.Client(
-            timeout=timeout_s, headers=dict(headers or {}), follow_redirects=True
+            timeout=timeout_s,
+            headers=dict(headers or {}),
+            follow_redirects=True,
+            event_hooks={"request": [check_request]} if check_request else None,
         )
         # httpx logs full URLs at INFO, and some URLs hold API keys.
         logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -121,6 +127,24 @@ class HttpClient:
         if self._blocked_reason:
             raise ProviderError(self.source, self._blocked_reason)
         return self._send_request(url, {}).content
+
+    def get_text(self, url: str) -> str:
+        """Download a page as text. Nothing is cached.
+
+        Sends the client's headers, but not its auth params.
+
+        Args:
+            url: The page's full URL. It may be on any host.
+
+        Returns:
+            The body, decoded with the charset the server names.
+
+        Raises:
+            ProviderError: The download failed after all retries.
+        """
+        if self._blocked_reason:
+            raise ProviderError(self.source, self._blocked_reason)
+        return self._send_request(url, {}).text
 
     def _send_request(self, url: str, query: Mapping[str, str | int]) -> httpx.Response:
         """Send a request, retrying on timeouts, 429 and 5xx responses.

@@ -218,6 +218,7 @@ class Settings(BaseSettings):
     rate_interval_brave_s: NonNegativeFloat
     rate_interval_newsapi_s: NonNegativeFloat
     rate_interval_itunes_s: NonNegativeFloat
+    rate_interval_web_s: NonNegativeFloat
     youtube_live_keywords: list[str]
     youtube_cover_keywords: list[str]
     youtube_official_keywords: list[str]
@@ -263,6 +264,10 @@ class Settings(BaseSettings):
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt
     news_source_trust: dict[str, NonNegativeInt]
+    webpage_user_agent: NonBlankStr
+    webpage_text_max_chars: PositiveInt
+    fetch_webpage_max_chars: PositiveInt
+    url_tracking_params: list[NonBlankStr]
     scheduler_tick_seconds: PositiveFloat
     scheduler_max_workers: PositiveInt
     scheduler_run_deadline_seconds: PositiveInt
