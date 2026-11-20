@@ -25,6 +25,7 @@ NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 KeyProfile = Annotated[list[PositiveFloat], Field(min_length=12, max_length=12)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+ImageKind = Literal["artist", "album", "song", "event", "other"]
 
 
 class DeciderApi(StrEnum):
@@ -264,6 +265,8 @@ class Settings(BaseSettings):
     news_language: NonBlankStr
     news_limit: PositiveInt
     web_limit: PositiveInt
+    image_limit: PositiveInt
+    image_sources: dict[ImageKind, Annotated[list[NonBlankStr], Field(min_length=1)]]
     playback_queue_limit: PositiveInt
     playlist_songs_max: PositiveInt
     playlist_public: bool

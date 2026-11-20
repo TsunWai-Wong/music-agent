@@ -258,6 +258,10 @@ news_days = 30
 news_language = "en"
 news_limit = 10
 web_limit = 5
+image_limit = 5
+# Sources that search_image tries for each kind, in order. It stops at the
+# first one that finds images. Names match the adapters' source names.
+image_sources = { artist = ["brave"], album = ["brave"], song = ["brave"], event = ["brave"], other = ["brave"] }
 # Next songs that control_playback's status shows
 playback_queue_limit = 5
 # Songs that manage_playlist's show reads from one playlist. One Spotify call

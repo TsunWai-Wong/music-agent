@@ -5,6 +5,7 @@ from src.services import Services
 from src.tools.audio import build_audio_tools
 from src.tools.charts_awards import build_chart_award_tools
 from src.tools.concerts import build_concert_tools
+from src.tools.images import build_image_tools
 from src.tools.music_info import build_music_info_tools
 from src.tools.news_web import build_news_web_tools
 from src.tools.performances import build_performance_tools
@@ -26,6 +27,7 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
         *build_performance_tools(services.performances),
         *build_concert_tools(services.events),
         *build_news_web_tools(services.news),
+        *build_image_tools(services.images),
         *build_audio_tools(services.audio),
         *build_webpage_tools(services.webpages),
     ]

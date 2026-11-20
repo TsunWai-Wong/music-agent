@@ -1,4 +1,4 @@
-"""Brave Search API: web and news search."""
+"""Brave Search API: web, news and image search."""
 
 import datetime as dt
 import html
@@ -6,11 +6,11 @@ import re
 
 from src.core.errors import guard_parsing
 from src.core.http import HttpClient
-from src.core.schema import Article, WebResult, parse_datetime
+from src.core.schema import Article, Image, WebResult, parse_datetime
 
 
 class BraveAdapter:
-    """Searches the web and news with Brave."""
+    """Searches the web, news and images with Brave."""
 
     def __init__(self, http: HttpClient) -> None:
         """Set up the adapter.
@@ -108,7 +108,47 @@ class BraveAdapter:
                 )
             return found
 
+    def search_images(self, query: str, limit: int) -> list[Image]:
+        """Search images.
+
+        Args:
+            query: The search text.
+            limit: The maximum number of images.
+
+        Returns:
+            The images that have a link, in Brave's order.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        fetched = self._http.get_json("images/search", {"q": query, "count": limit})
+        with guard_parsing(self._http.source):
+            found = []
+            for entry in fetched.data.get("results", [])[:limit]:
+                image_url = (entry.get("properties") or {}).get("url")
+                if not image_url:
+                    continue
+                found.append(
+                    Image(
+                        source=self._http.source,
+                        url=entry["url"],
+                        fetched_at=fetched.fetched_at,
+                        image_url=image_url,
+                        thumbnail_url=(entry.get("thumbnail") or {}).get("src"),
+                        caption=self._clean_text(entry.get("title")),
+                        match="web",
+                    )
+                )
+            return found
+
     @staticmethod
     def _clean_text(text: str | None) -> str:
-        """Remove the highlight tags and entities Brave adds to text."""
+        """Remove the highlight tags and entities Brave adds to text.
+
+        Args:
+            text: The text from Brave.
+
+        Returns:
+            The plain text, or an empty string for None.
+        """
         return html.unescape(re.sub(r"<[^>]+>", "", text or ""))
