@@ -252,6 +252,44 @@ def test_find_track_by_field(settings: Settings) -> None:
     assert params["q"] == "track:Bohemian Rhapsody artist:Queen"
 
 
+def test_find_artist_prefers_exact_match(settings: Settings) -> None:
+    """An artist with the same name, ignoring case, beats the top artist."""
+    items = [{"name": "Eason Chan Tribute"}, None, {"name": "EASON CHAN"}]
+    fake = _FakeSpotify([httpx.Response(200, json={"artists": {"items": items}})])
+    artist = _make_client(settings, fake).find_artist("Eason Chan")
+    assert artist == {"name": "EASON CHAN"}
+    params = fake.api_calls[0].url.params
+    assert (params["q"], params["type"]) == ("Eason Chan", "artist")
+
+
+def test_find_artist_falls_back_to_top(settings: Settings) -> None:
+    """With no exact match, find_artist returns the top artist."""
+    items = [{"name": "陳奕迅"}, {"name": "Eason Chan Tribute"}]
+    fake = _FakeSpotify([httpx.Response(200, json={"artists": {"items": items}})])
+    assert _make_client(settings, fake).find_artist("Eason") == items[0]
+
+
+def test_find_artist_no_match(settings: Settings) -> None:
+    """find_artist returns None when nothing matches."""
+    fake = _FakeSpotify([httpx.Response(200, json={"artists": {"items": []}})])
+    assert _make_client(settings, fake).find_artist("zzzz") is None
+
+
+def test_find_album(settings: Settings) -> None:
+    """find_album returns the top album."""
+    items = [{"name": "U87"}, {"name": "U87 (Live)"}]
+    fake = _FakeSpotify([httpx.Response(200, json={"albums": {"items": items}})])
+    assert _make_client(settings, fake).find_album("U87 Eason Chan") == items[0]
+    params = fake.api_calls[0].url.params
+    assert (params["q"], params["type"]) == ("U87 Eason Chan", "album")
+
+
+def test_find_album_no_match(settings: Settings) -> None:
+    """find_album returns None when nothing matches."""
+    fake = _FakeSpotify([httpx.Response(200, json={"albums": {"items": [None]}})])
+    assert _make_client(settings, fake).find_album("zzzz") is None
+
+
 def test_read_track(settings: Settings) -> None:
     """read_track gets one track by its id."""
     fake = _FakeSpotify([httpx.Response(200, json={"name": "Hello"})])
