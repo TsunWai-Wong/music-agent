@@ -1,6 +1,12 @@
 """Scheduled agent runs, their monitor tools and notify gate. See docs/scheduler.md."""
 
-from .delivery import Channel, ConsoleChannel, WebhookChannel
+from .delivery import (
+    Channel,
+    ConsoleChannel,
+    ResendChannel,
+    TelegramChannel,
+    WebhookChannel,
+)
 from .models import Message, RunFailed, RunResult, SentMessage
 from .monitor import Monitor, NewItems, WebpageChange
 from .notify_gate import Notify, NotifyGate, read_send_decision
@@ -28,6 +34,7 @@ __all__ = [
     "NoveltyScore",
     "OnceTrigger",
     "PostgresStore",
+    "ResendChannel",
     "RunFailed",
     "RunResult",
     "RunStatus",
@@ -35,6 +42,7 @@ __all__ = [
     "Scheduler",
     "SentMessage",
     "TaskSpec",
+    "TelegramChannel",
     "Trigger",
     "WebhookChannel",
     "WebpageChange",

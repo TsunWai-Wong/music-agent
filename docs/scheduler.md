@@ -30,6 +30,9 @@ So a task can be generic, like ChatGPT's scheduled tasks, or specific, like a Pe
 | `fetch_webpage_max_chars` | `config.toml` | The most of a page's text the agent reads at once. |
 | `rate_interval_web_s` | `config.toml` | The gap between page downloads. |
 | `SCHEDULER_WEBHOOK_URL` | `.env` | Where `WebhookChannel` posts. Its timeout is `http_timeout_s`. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_API_URL` | `.env` | The bot and chat that `TelegramChannel` sends to. |
+| `telegram_max_chars` | `config.toml` | Longer Telegram messages are cut to this. |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_TO`, `RESEND_API_URL` | `.env` | The account, sender and recipient that `ResendChannel` emails. |
 | `DATABASE_URL` | `.env` | The Postgres that memory also uses. The store raises an error without it. |
 | `DECIDER_URL` | `.env` | The decider rates novelty. Without it, the model does. |
 
@@ -53,7 +56,7 @@ id = "eason-tour"
 cron = "0 9 * * *"
 tz = "Asia/Hong_Kong"
 notify = "when_new"
-channel = "console"
+channels = ["console"]
 prompt = """Has Eason Chan announced a new tour? Use monitor_tool with
 search_news and web_search, in English and in Chinese."""
 ```
@@ -65,7 +68,7 @@ search_news and web_search, in English and in Chinese."""
 | `tz` | The time zone the cron is read in, such as `"Europe/London"`. |
 | `prompt` | What the agent does. It is the run's question. |
 | `notify` | `always` sends every answer. `when_new` sends only answers with something new. |
-| `channel` | `console` prints. `webhook` posts to `SCHEDULER_WEBHOOK_URL`. |
+| `channels` | One or more of: `console` prints, `webhook` posts to `SCHEDULER_WEBHOOK_URL`, `telegram` sends from the bot, `resend` sends an email. |
 | `user_id` | Optional. Whose Spotify and skill scripts the run uses. Without it, `memory_default_user_id`. |
 
 A bad file stops the start. The error names the task and the field. Unknown fields and duplicate ids are errors too.
@@ -142,7 +145,7 @@ Limits:
 
 The runner sends the message first. Then `save_result` saves the message, the seen keys and the page texts in one transaction.
 
-If the send fails, nothing is saved, and the run ends as `unsent`. The next run finds the same news and sends it again. This covers what the outbox (#50) was for, without a table.
+Each channel sends on its own. A failed one is logged and skipped, so it misses that message. If every channel fails, nothing is saved, and the run ends as `unsent`. The next run finds the same news and sends it again. This covers what the outbox (#50) was for, without a table.
 
 A crash after the send but before the save can send a message twice. That is rare and acceptable.
 
@@ -189,7 +192,7 @@ Each run builds its own script backend. That is fine with `SKILL_SCRIPT_BACKEND=
 | `notify_gate.py` | `NotifyGate`: the rule at the start, the decision at the end. |
 | `novelty.py` | `DeciderNovelty` and `LLMNovelty`: the novelty score. |
 | `models.py` | `Message`, `SentMessage`, `RunResult` and `RunFailed`. |
-| `delivery.py` | Where a message goes: console or webhook. |
+| `delivery.py` | Where a message goes: console, webhook, Telegram or Resend. |
 | `store.py` | Postgres: runs, seen items, page texts and sent messages. |
 | `schema.sql` | The store's tables, in the `scheduler` schema. |
 

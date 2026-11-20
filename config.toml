@@ -311,6 +311,8 @@ scheduler_webpage_diff_max_chars = 8000
 # A when_new run is sent only if its answer's novelty score, from 0 to 1,
 # is at least this.
 scheduler_novelty_threshold = 0.5
+# Longer Telegram messages are cut to this. Telegram allows 4096.
+telegram_max_chars = 4000
 
 # Memory types not listed here never expire.
 [memory_ttl_days]

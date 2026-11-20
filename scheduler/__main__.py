@@ -46,14 +46,14 @@ def _build_task(
         The task.
 
     Raises:
-        ValueError: The channel is webhook and SCHEDULER_WEBHOOK_URL is not set.
+        ValueError: A channel's .env values are not set.
     """
     user_id = spec.user_id or settings.memory_default_user_id
     return ScheduledTask(
         id=spec.id,
         trigger=spec.build_trigger(),
         prompt=spec.prompt,
-        channel=spec.build_channel(settings),
+        channels=spec.build_channels(settings),
         user_id=user_id,
         build_run=partial(_build_run, spec, settings, prompts, skills, rater, user_id),
     )

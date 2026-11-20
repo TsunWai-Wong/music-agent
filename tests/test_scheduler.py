@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import cast
 
@@ -251,7 +251,7 @@ def _make_task(channel: ListChannel, runs: _ScriptedRuns) -> ScheduledTask:
         id="check",
         trigger=OnceTrigger(at=_START),
         prompt="Check the tour.",
-        channel=channel,
+        channels=(channel,),
         user_id="fan",
         build_run=runs.build_run,
     )
@@ -371,6 +371,22 @@ def test_failed_send_saves_nothing_and_next_run_retries(
         _RECENT_LIMIT,
     )
     assert second == "ok"
+    assert channel.messages == [("check", "Tour dates are out.")]
+    assert fake_store.seen["check"] == {_TOUR_KEY}
+
+
+def test_one_failed_channel_still_saves(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """A run that one channel sent is saved, even if another channel fails."""
+    broken = ListChannel()
+    broken.fail = True
+    runs = _ScriptedRuns([_Step(seen_keys=[_TOUR_KEY])])
+    task = replace(_make_task(channel, runs), channels=(broken, channel))
+
+    statuses = _run_times(task, fake_store, 1)
+
+    assert statuses == ["ok"]
     assert channel.messages == [("check", "Tour dates are out.")]
     assert fake_store.seen["check"] == {_TOUR_KEY}
 

@@ -2,16 +2,24 @@
 
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from src.config import NonBlankStr, Settings
 
-from .delivery import Channel, ConsoleChannel, WebhookChannel
+from .delivery import (
+    Channel,
+    ConsoleChannel,
+    ResendChannel,
+    TelegramChannel,
+    WebhookChannel,
+)
 from .notify_gate import Notify
 from .trigger import CronExpr, CronTrigger, TimeZone
+
+ChannelName = Literal["console", "webhook", "telegram", "resend"]
 
 
 class TaskSpec(BaseModel):
@@ -24,7 +32,7 @@ class TaskSpec(BaseModel):
     tz: TimeZone
     prompt: NonBlankStr
     notify: Notify
-    channel: Literal["console", "webhook"]
+    channels: Annotated[list[ChannelName], Field(min_length=1)]
     user_id: NonBlankStr | None = None
 
     def build_trigger(self) -> CronTrigger:
@@ -35,22 +43,41 @@ class TaskSpec(BaseModel):
         """
         return CronTrigger(expr=self.cron, tz=self.tz)
 
-    def build_channel(self, settings: Settings) -> Channel:
+    def build_channels(self, settings: Settings) -> tuple[Channel, ...]:
         """Return where messages go.
 
         Args:
-            settings: Application settings. The webhook reads its URL here.
+            settings: Application settings. Channels read their .env values here.
 
         Returns:
-            The channel.
+            One channel per name, in file order.
 
         Raises:
-            ValueError: The channel is webhook and SCHEDULER_WEBHOOK_URL is
-                not set.
+            ValueError: A channel's .env values are not set.
         """
-        if self.channel == "webhook":
-            return WebhookChannel(settings)
-        return ConsoleChannel()
+        return tuple(_build_channel(name, settings) for name in self.channels)
+
+
+def _build_channel(name: ChannelName, settings: Settings) -> Channel:
+    """Build one channel from its name in the task file.
+
+    Args:
+        name: The channel's name.
+        settings: Application settings.
+
+    Returns:
+        The channel.
+
+    Raises:
+        ValueError: The channel's .env values are not set.
+    """
+    if name == "webhook":
+        return WebhookChannel(settings)
+    if name == "telegram":
+        return TelegramChannel(settings)
+    if name == "resend":
+        return ResendChannel(settings)
+    return ConsoleChannel()
 
 
 def load_tasks(path: Path) -> list[TaskSpec]:

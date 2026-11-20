@@ -31,6 +31,6 @@ class ScheduledTask:
     id: str
     trigger: Trigger
     prompt: str
-    channel: Channel
+    channels: tuple[Channel, ...]
     user_id: str | None
     build_run: Callable[[PostgresStore, list[SentMessage]], AgentRun]

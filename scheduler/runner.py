@@ -58,7 +58,8 @@ def _run_and_send(
 ) -> RunStatus:
     """Run the agent, send its answer if the gate allows it, then save.
 
-    State is saved only after a send works, so a failed send is found again.
+    State is saved only after at least one channel sends, so a run that
+    no channel sent is found again.
 
     Args:
         task: The task to run.
@@ -81,14 +82,7 @@ def _run_and_send(
         return "error"
 
     if result.message:
-        try:
-            task.channel.send_message(result.message.subject, result.message.body)
-        except Exception:
-            logger.exception(
-                "Task %s: sending via %s failed",
-                task.id,
-                type(task.channel).__name__,
-            )
+        if not _send_all(task, result.message.subject, result.message.body):
             return "unsent"
         logger.info("Task %s sent its answer", task.id)
     else:
@@ -144,12 +138,32 @@ def _report_error(
     """
     if store.get_last_status(task.id, scheduled_for) == "error":
         return
-    try:
-        task.channel.send_message(
-            f"{task.id} failed", f"{type(error).__name__}: {error}"
-        )
-    except Exception:
-        logger.exception("Task %s: sending the error failed", task.id)
+    _send_all(task, f"{task.id} failed", f"{type(error).__name__}: {error}")
+
+
+def _send_all(task: ScheduledTask, subject: str, body: str) -> bool:
+    """Send one message on each of the task's channels.
+
+    A failed channel is logged and skipped.
+
+    Args:
+        task: The task whose channels send.
+        subject: The message subject.
+        body: The message text.
+
+    Returns:
+        True if at least one channel sent it.
+    """
+    sent = False
+    for channel in task.channels:
+        try:
+            channel.send_message(subject, body)
+            sent = True
+        except Exception:
+            logger.exception(
+                "Task %s: sending via %s failed", task.id, type(channel).__name__
+            )
+    return sent
 
 
 def _run_with_deadline[T](work: Callable[[], T], seconds: float) -> T:

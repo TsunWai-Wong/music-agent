@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     spotify_token_url: NonBlankStr
     spotify_api_url: NonBlankStr
     scheduler_webhook_url: str | None = None
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    telegram_api_url: NonBlankStr
+    resend_api_key: SecretStr | None = None
+    resend_from: str | None = None
+    resend_to: str | None = None
+    resend_api_url: NonBlankStr
 
     # From config.toml
     agent_max_turns: PositiveInt
@@ -279,6 +286,7 @@ class Settings(BaseSettings):
     scheduler_webpage_diff_context_lines: NonNegativeInt
     scheduler_webpage_diff_max_chars: PositiveInt
     scheduler_novelty_threshold: Fraction
+    telegram_max_chars: PositiveInt
 
     @classmethod
     def settings_customise_sources(

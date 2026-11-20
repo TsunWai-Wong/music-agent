@@ -13,7 +13,7 @@ from scheduler.__main__ import _build_task
 from src.config import Settings
 from tests.fakes import FakeStore
 
-TaskTable = dict[str, str]
+TaskTable = dict[str, str | list[str]]
 
 
 class _FixedRater:
@@ -32,7 +32,7 @@ class _FixedRater:
         return 1.0
 
 
-def _make_table(**changes: str | None) -> TaskTable:
+def _make_table(**changes: str | list[str] | None) -> TaskTable:
     """Return a valid task, with some fields changed.
 
     Args:
@@ -41,13 +41,13 @@ def _make_table(**changes: str | None) -> TaskTable:
     Returns:
         The task table.
     """
-    table: dict[str, str | None] = {
+    table: dict[str, str | list[str] | None] = {
         "id": "chart",
         "cron": "0 8 * * *",
         "tz": "UTC",
         "prompt": "List the chart.",
         "notify": "always",
-        "channel": "console",
+        "channels": ["console"],
     }
     table.update(changes)
     return {key: value for key, value in table.items() if value is not None}
@@ -78,7 +78,7 @@ def test_committed_file_loads() -> None:
 
     assert len(specs) == 1
     assert specs[0].notify == "always"
-    assert specs[0].channel == "console"
+    assert specs[0].channels == ["console"]
 
 
 def test_task_loads(tmp_path: Path) -> None:
@@ -87,7 +87,8 @@ def test_task_loads(tmp_path: Path) -> None:
 
     assert spec.prompt == "List the chart."
     assert spec.notify == "when_new"
-    assert isinstance(spec.build_channel(Settings()), ConsoleChannel)
+    [channel] = spec.build_channels(Settings())
+    assert isinstance(channel, ConsoleChannel)
 
 
 @pytest.mark.parametrize(
@@ -95,7 +96,9 @@ def test_task_loads(tmp_path: Path) -> None:
     [
         ({"cron": "0 8 * *"}, "cron"),
         ({"tz": "Mars/Base"}, "tz"),
-        ({"channel": "email"}, "channel"),
+        ({"channels": ["email"]}, "channels.0"),
+        ({"channels": []}, "channels"),
+        ({"channels": "console"}, "channels"),
         ({"notify": "sometimes"}, "notify"),
         ({"notify": None}, "notify"),
         ({"prompt": None}, "prompt"),
@@ -104,7 +107,7 @@ def test_task_loads(tmp_path: Path) -> None:
     ],
 )
 def test_bad_field_names_task_and_field(
-    tmp_path: Path, changes: dict[str, str | None], field: str
+    tmp_path: Path, changes: dict[str, str | list[str] | None], field: str
 ) -> None:
     """A bad field stops the load with the task and the field named.
 
