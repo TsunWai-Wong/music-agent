@@ -7,6 +7,7 @@ from functools import partial
 from src.adapters.brave import BraveAdapter
 from src.adapters.itunes import ItunesAdapter
 from src.adapters.spotify import SpotifyClient
+from src.adapters.wiki_commons import WikiCommonsAdapter
 from src.config import ImageKind, Settings
 from src.core.errors import guard_parsing
 from src.core.schema import Image, ItunesAlbum, ItunesTrack, JsonObject, ToolResult
@@ -24,8 +25,8 @@ _ImageFinder = Callable[[str, int], Sequence[Image]]
 class ImageService:
     """Finds images, trying each kind's sources in order.
 
-    Spotify and iTunes give a catalog's official images. Brave searches the
-    web.
+    Spotify and iTunes give a catalog's official images. Wikimedia Commons
+    searches free photos, and Brave searches the web.
     """
 
     def __init__(
@@ -33,6 +34,7 @@ class ImageService:
         brave: BraveAdapter,
         spotify: SpotifyClient,
         itunes: ItunesAdapter,
+        wiki_commons: WikiCommonsAdapter,
         settings: Settings,
     ) -> None:
         """Set up the service.
@@ -41,6 +43,7 @@ class ImageService:
             brave: Searches images on the web.
             spotify: Searches the Spotify catalog.
             itunes: Searches the iTunes Store.
+            wiki_commons: Searches photos on Wikimedia Commons.
             settings: Gives each kind's sources, the limits and the size of
                 iTunes covers.
 
@@ -60,6 +63,7 @@ class ImageService:
             "spotify_song": self._find_spotify_song,
             "itunes_album": self._find_itunes_album,
             "itunes_song": self._find_itunes_song,
+            "wiki_commons": wiki_commons.search_images,
         }
         unknown = {name for names in self._sources.values() for name in names}
         unknown -= self._finders.keys()

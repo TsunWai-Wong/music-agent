@@ -60,7 +60,9 @@ def build_services(settings: Settings, user_id: str) -> Services:
         ),
         events=EventService(adapters.ticketmaster, settings),
         news=NewsService(adapters.brave, adapters.newsapi, settings),
-        images=ImageService(adapters.brave, spotify, adapters.itunes, settings),
+        images=ImageService(
+            adapters.brave, spotify, adapters.itunes, adapters.wiki_commons, settings
+        ),
         audio=AudioService(adapters.itunes, settings),
         playback=PlaybackService(spotify, settings.playback_queue_limit),
         playlists=PlaylistService(

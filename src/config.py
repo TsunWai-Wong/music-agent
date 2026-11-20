@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     musicbrainz_base_url: NonBlankStr
     musicbrainz_web_url: NonBlankStr
     wikidata_sparql_url: NonBlankStr
+    wiki_commons_api_url: NonBlankStr
     lastfm_base_url: NonBlankStr
     youtube_base_url: NonBlankStr
     youtube_watch_url: NonBlankStr
@@ -212,6 +213,7 @@ class Settings(BaseSettings):
     cache_dir: Path
     cache_ttl_musicbrainz_s: NonNegativeInt
     cache_ttl_wikidata_s: NonNegativeInt
+    cache_ttl_wiki_commons_s: NonNegativeInt
     cache_ttl_youtube_s: NonNegativeInt
     cache_ttl_lastfm_s: NonNegativeInt
     cache_ttl_ticketmaster_s: NonNegativeInt
@@ -220,6 +222,7 @@ class Settings(BaseSettings):
     cache_ttl_itunes_s: NonNegativeInt
     rate_interval_musicbrainz_s: NonNegativeFloat
     rate_interval_wikidata_s: NonNegativeFloat
+    rate_interval_wiki_commons_s: NonNegativeFloat
     rate_interval_youtube_s: NonNegativeFloat
     rate_interval_lastfm_s: NonNegativeFloat
     rate_interval_ticketmaster_s: NonNegativeFloat
@@ -232,6 +235,7 @@ class Settings(BaseSettings):
     youtube_official_keywords: list[str]
     youtube_other_keywords: list[str]
     wikidata_language: NonBlankStr
+    wiki_commons_thumb_width: PositiveInt
     ticketmaster_page_size: PositiveInt
     search_music_type: NonBlankStr
     search_music_limit: PositiveInt

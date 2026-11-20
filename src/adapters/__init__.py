@@ -13,6 +13,7 @@ from src.adapters.musicbrainz import MusicBrainzAdapter
 from src.adapters.newsapi import NewsApiAdapter
 from src.adapters.ticketmaster import TicketmasterAdapter
 from src.adapters.webpage import WebpageAdapter, check_public_host
+from src.adapters.wiki_commons import WikiCommonsAdapter
 from src.adapters.wikidata import WikidataAdapter
 from src.adapters.youtube import YouTubeAdapter
 from src.config import Settings
@@ -27,6 +28,7 @@ class Adapters:
 
     musicbrainz: MusicBrainzAdapter
     wikidata: WikidataAdapter
+    wiki_commons: WikiCommonsAdapter
     lastfm: LastfmAdapter
     youtube: YouTubeAdapter
     ticketmaster: TicketmasterAdapter
@@ -129,6 +131,17 @@ def build_adapters(settings: Settings) -> Adapters:
                 headers={**app_agent, "Accept": "application/sparql-results+json"},
             ),
             language=settings.wikidata_language,
+        ),
+        wiki_commons=WikiCommonsAdapter(
+            _build_client(
+                settings,
+                cache,
+                "wiki_commons",
+                settings.wiki_commons_api_url,
+                headers=app_agent,
+                error_field="error",
+            ),
+            thumb_width=settings.wiki_commons_thumb_width,
         ),
         lastfm=LastfmAdapter(
             _build_client(

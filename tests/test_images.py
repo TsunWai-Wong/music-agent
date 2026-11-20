@@ -1,4 +1,6 @@
-"""Tests for image search with Brave, Spotify, iTunes and ImageService. No network."""
+"""Tests for image search with Brave, Spotify, iTunes, Wikimedia Commons and
+ImageService. No network.
+"""
 
 import datetime as dt
 from collections.abc import Mapping, Sequence
@@ -12,6 +14,7 @@ from pydantic import SecretStr
 from src.adapters.brave import BraveAdapter
 from src.adapters.itunes import ItunesAdapter
 from src.adapters.spotify import SpotifyClient
+from src.adapters.wiki_commons import WikiCommonsAdapter
 from src.config import ImageKind, Settings
 from src.core.cache import Fetched
 from src.core.errors import ProviderError
@@ -109,7 +112,7 @@ class _FakeBrave:
         """Set up the fake.
 
         Args:
-            calls: The list each search adds "brave" to.
+            calls: The list each search adds the source's name to.
             images: What every search returns.
             fail: Whether every search fails instead.
         """
@@ -134,6 +137,12 @@ class _FakeBrave:
         if self.fail:
             raise ProviderError(self.source, "HTTP 500")
         return list(self.images)
+
+
+class _FakeWikiCommons(_FakeBrave):
+    """Stands in for WikiCommonsAdapter's image search."""
+
+    source = "wiki_commons"
 
 
 class _FakeSpotify:
@@ -261,6 +270,7 @@ def _build_service(
     brave: _FakeBrave | None = None,
     spotify: _FakeSpotify | SpotifyClient | None = None,
     itunes: _FakeItunes | None = None,
+    wiki_commons: _FakeWikiCommons | None = None,
 ) -> ImageService:
     """Build a service on fake clients. A client not given finds nothing.
 
@@ -272,6 +282,7 @@ def _build_service(
         brave: The web image search.
         spotify: The Spotify catalog search.
         itunes: The iTunes Store search.
+        wiki_commons: The Wikimedia Commons photo search.
 
     Returns:
         The service.
@@ -288,6 +299,7 @@ def _build_service(
         cast(BraveAdapter, brave or _FakeBrave(unused)),
         cast(SpotifyClient, spotify or _FakeSpotify(unused)),
         cast(ItunesAdapter, itunes or _FakeItunes(unused)),
+        cast(WikiCommonsAdapter, wiki_commons or _FakeWikiCommons(unused)),
         Settings().model_copy(update=update),
     )
 
@@ -527,18 +539,49 @@ def test_itunes_empty_falls_back_to_brave(kind: ImageKind) -> None:
     assert [image.source for image in result.items] == ["brave"]
 
 
-@pytest.mark.parametrize(("kind", "found"), [("album", _ALBUM), ("song", _TRACK)])
+@pytest.mark.parametrize(
+    ("kind", "found"), [("artist", _ARTIST), ("album", _ALBUM), ("song", _TRACK)]
+)
 def test_spotify_match_stops_the_search(kind: ImageKind, found: JsonObject) -> None:
-    """With config.toml's order, iTunes and Brave are not called after Spotify."""
+    """With config.toml's order, no other source is called after Spotify."""
     calls: list[str] = []
     service = _build_service(
         brave=_FakeBrave(calls, [_make_image("a.jpg")]),
         spotify=_FakeSpotify(calls, found),
         itunes=_FakeItunes(calls, albums=[_ITUNES_ALBUM], songs=[_ITUNES_SONG]),
+        wiki_commons=_FakeWikiCommons(calls, [_make_image("b.jpg")]),
     )
     result = service.search_images("U87 Eason Chan", kind)
     assert calls == ["spotify"]
     assert [image.source for image in result.items] == ["spotify"]
+
+
+def test_spotify_failing_falls_back_to_wiki_commons() -> None:
+    """With config.toml's order, an artist's photos come from Commons next."""
+    calls: list[str] = []
+    service = _build_service(
+        brave=_FakeBrave(calls, [_make_image("a.jpg")]),
+        spotify=_FakeSpotify(calls, fail=True),
+        wiki_commons=_FakeWikiCommons(calls, [_make_image("b.jpg")]),
+    )
+    result = service.search_images("Eason Chan", "artist")
+    assert calls == ["spotify", "wiki_commons"]
+    assert [image.image_url for image in result.items] == ["b.jpg"]
+    assert result.sources_used == ["wiki_commons"]
+    assert result.warnings == ["spotify failed: HTTP 500"]
+
+
+def test_wiki_commons_empty_falls_back_to_brave() -> None:
+    """With config.toml's order, Brave is tried when Commons finds nothing."""
+    calls: list[str] = []
+    service = _build_service(
+        brave=_FakeBrave(calls, [_make_image("a.jpg")]),
+        spotify=_FakeSpotify(calls),
+        wiki_commons=_FakeWikiCommons(calls),
+    )
+    result = service.search_images("Eason Chan", "artist")
+    assert calls == ["spotify", "wiki_commons", "brave"]
+    assert [image.image_url for image in result.items] == ["a.jpg"]
 
 
 def test_every_source_failing_is_an_error() -> None:
