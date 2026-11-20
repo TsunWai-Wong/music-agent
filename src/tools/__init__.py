@@ -10,6 +10,7 @@ from src.tools.news_web import build_news_web_tools
 from src.tools.performances import build_performance_tools
 from src.tools.spotify_playback import build_playback_tools
 from src.tools.spotify_playlists import build_playlist_tools
+from src.tools.webpages import build_webpage_tools
 
 
 def register_all(registry: ToolRegistry, services: Services) -> None:
@@ -26,6 +27,7 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
         *build_concert_tools(services.events),
         *build_news_web_tools(services.news),
         *build_audio_tools(services.audio),
+        *build_webpage_tools(services.webpages),
     ]
     for tool in read_only_tools:
         # The HTTP client and cache are safe across threads. Each audio

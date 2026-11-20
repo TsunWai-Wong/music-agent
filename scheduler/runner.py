@@ -1,28 +1,30 @@
-"""Run one fire of one task: claim, run, decide, deliver, record."""
+"""Run one fire of one task: claim, run the agent, send, then save."""
 
 import logging
 import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import Literal
 
 from agent.session import Session
 
-from .outcome import Outcome, OutcomeSink, StateRecord
+from .models import Message, RunFailed, RunResult, SentMessage
+from .notify_gate import read_send_decision
 from .store import PostgresStore
 from .task import ScheduledTask
 
 logger = logging.getLogger(__name__)
 
-# The state key for an outcome with no fingerprint.
-_DEFAULT_FINGERPRINT = "-"
+RunStatus = Literal["ok", "error", "unsent"]
 
 
 def run_task(
     task: ScheduledTask,
     store: PostgresStore,
     scheduled_for: datetime,
-    deadline_seconds: int,
-) -> Outcome | None:
+    deadline_seconds: float,
+    recent_limit: int,
+) -> RunStatus | None:
     """Run one fire end to end.
 
     Args:
@@ -30,9 +32,11 @@ def run_task(
         store: Where runs and state are kept.
         scheduled_for: When the fire was scheduled.
         deadline_seconds: How long the agent may run.
+        recent_limit: How many earlier messages the run reads.
 
     Returns:
-        The run's outcome, or None if another worker already had it.
+        "ok", "error", or "unsent" when sending failed. None if another
+        worker already had the fire.
     """
     if not store.claim_run(task.id, scheduled_for):
         logger.info(
@@ -40,79 +44,129 @@ def run_task(
         )
         return None
 
-    outcome = _execute_task(task, deadline_seconds)
-    now = datetime.now(timezone.utc)
-    fingerprint = outcome.fingerprint or _DEFAULT_FINGERPRINT
-    is_ok = outcome.status == "ok"
-
-    # An ok run compares against the last problem, so a recovery is seen.
-    prior: StateRecord | None
-    if is_ok:
-        prior = store.get_last_problem(task.id)
-    else:
-        prior = store.get_state(task.id, fingerprint)
-
-    delivered = False
-    if decision := task.policy.decide_delivery(outcome, prior, now):
-        try:
-            task.channel.send_message(decision.subject, decision.body)
-            delivered = True
-            logger.info("Task %s delivered (%s)", task.id, decision.kind)
-        except Exception:
-            # Not marked delivered, so the next run tries again.
-            logger.exception(
-                "Task %s: delivery via %s failed",
-                task.id,
-                type(task.channel).__name__,
-            )
-    else:
-        logger.info("Task %s: %s, nothing to deliver", task.id, outcome.status)
-
-    store.put_state(task.id, fingerprint, outcome, now, delivered=delivered)
-    if is_ok:
-        store.clear_problems(task.id)
-    store.finish_run(task.id, scheduled_for, outcome.status)
-    return outcome
+    status = _run_and_send(task, store, scheduled_for, deadline_seconds, recent_limit)
+    store.finish_run(task.id, scheduled_for, status)
+    return status
 
 
-def _execute_task(task: ScheduledTask, deadline_seconds: int) -> Outcome:
-    """Run a fresh agent and session once, and return what it reported.
+def _run_and_send(
+    task: ScheduledTask,
+    store: PostgresStore,
+    scheduled_for: datetime,
+    deadline_seconds: float,
+    recent_limit: int,
+) -> RunStatus:
+    """Run the agent, send its answer if the gate allows it, then save.
+
+    State is saved only after at least one channel sends, so a run that
+    no channel sent is found again.
 
     Args:
         task: The task to run.
+        store: Where runs and state are kept.
+        scheduled_for: When the fire was scheduled.
         deadline_seconds: How long the agent may run.
+        recent_limit: How many earlier messages the run reads.
 
     Returns:
-        The reported outcome, or an "error" outcome if the run failed.
+        The run's status.
     """
-    sink = OutcomeSink()
+    recent = store.get_recent_messages(task.id, recent_limit)
     try:
-        agent = task.build_agent(sink)
-        session = Session.begin_session(user_id=task.user_id)
-        _run_with_deadline(
-            lambda: agent.run_loop(task.prompt, session=session), deadline_seconds
+        result = _run_with_deadline(
+            lambda: _run_agent(task, store, recent), deadline_seconds
         )
     except Exception as error:
         logger.exception("Task %s failed", task.id)
-        return Outcome(
-            status="error",
-            title=f"{task.id} failed",
-            body=f"{type(error).__name__}: {error}",
-            fingerprint=f"run-failure:{task.id}",
-        )
+        _report_error(task, store, scheduled_for, error)
+        return "error"
 
-    if sink.outcome is None:
-        return Outcome(
-            status="error",
-            title=f"{task.id} reported nothing",
-            body="The run finished without calling the report_outcome tool.",
-            fingerprint=f"no-report:{task.id}",
-        )
+    if result.message:
+        if not _send_all(task, result.message.subject, result.message.body):
+            return "unsent"
+        logger.info("Task %s sent its answer", task.id)
+    else:
+        logger.info("Task %s: nothing new to send", task.id)
 
-    return sink.outcome
+    store.save_result(task.id, result, datetime.now(timezone.utc))
+    return "ok"
 
 
-def _run_with_deadline(work: Callable[[], object], seconds: int) -> None:
+def _run_agent(
+    task: ScheduledTask, store: PostgresStore, recent: list[SentMessage]
+) -> RunResult:
+    """Run the task's agent once, and collect what to send and save.
+
+    Args:
+        task: The task to run.
+        store: Read by the run's monitor tools.
+        recent: Messages already sent for the task, newest first.
+
+    Returns:
+        The answer as the message, if the gate sends it, and the monitor's
+        state.
+
+    Raises:
+        RunFailed: The agent gave an empty answer, or no gate decided.
+    """
+    run = task.build_run(store, recent)
+    session = Session.begin_session(user_id=task.user_id)
+    answer = run.agent.run_loop(task.prompt, session=session).strip()
+    if not answer:
+        raise RunFailed("the agent gave an empty answer")
+    send = read_send_decision(session.event_store)
+    return RunResult(
+        message=Message(subject=task.id, body=answer) if send else None,
+        seen_keys=list(run.monitor.seen_keys),
+        snapshots=dict(run.monitor.snapshots),
+    )
+
+
+def _report_error(
+    task: ScheduledTask,
+    store: PostgresStore,
+    scheduled_for: datetime,
+    error: Exception,
+) -> None:
+    """Send an error message, unless the last run failed too.
+
+    Args:
+        task: The task that failed.
+        store: Holds the earlier runs.
+        scheduled_for: When this fire was scheduled.
+        error: Why the run failed.
+    """
+    if store.get_last_status(task.id, scheduled_for) == "error":
+        return
+    _send_all(task, f"{task.id} failed", f"{type(error).__name__}: {error}")
+
+
+def _send_all(task: ScheduledTask, subject: str, body: str) -> bool:
+    """Send one message on each of the task's channels.
+
+    A failed channel is logged and skipped.
+
+    Args:
+        task: The task whose channels send.
+        subject: The message subject.
+        body: The message text.
+
+    Returns:
+        True if at least one channel sent it.
+    """
+    sent = False
+    for channel in task.channels:
+        try:
+            channel.send_message(subject, body)
+            sent = True
+        except Exception:
+            logger.exception(
+                "Task %s: sending via %s failed", task.id, type(channel).__name__
+            )
+    return sent
+
+
+def _run_with_deadline[T](work: Callable[[], T], seconds: float) -> T:
     """Run work on a daemon thread and stop waiting after a deadline.
 
     The deadline is soft: the thread keeps going, but the worker moves on.
@@ -121,17 +175,21 @@ def _run_with_deadline(work: Callable[[], object], seconds: int) -> None:
         work: The work to run.
         seconds: How long to wait.
 
+    Returns:
+        What the work returned.
+
     Raises:
         TimeoutError: The work did not finish in time.
         BaseException: Whatever the work raised.
     """
+    results: list[T] = []
     error: BaseException | None = None
 
     def _run_work() -> None:
-        """Run the work and keep its error for the caller."""
+        """Run the work and keep its result or error for the caller."""
         nonlocal error
         try:
-            work()
+            results.append(work())
         except BaseException as caught:
             error = caught
 
@@ -143,3 +201,4 @@ def _run_with_deadline(work: Callable[[], object], seconds: int) -> None:
         raise TimeoutError(f"run exceeded its {seconds}s deadline")
     if error is not None:
         raise error
+    return results[0]

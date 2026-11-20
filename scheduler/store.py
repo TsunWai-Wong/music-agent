@@ -1,4 +1,4 @@
-"""Postgres store for which fires already ran and what earlier runs said."""
+"""Postgres store for runs, seen items, page texts and sent messages."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -6,13 +6,13 @@ from pathlib import Path
 from src.config import Settings
 from src.core.database import Database
 
-from .outcome import Outcome, StateRecord
+from .models import RunResult, SentMessage
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 
 class PostgresStore:
-    """Run bookkeeping and per-fingerprint state, in the app's Postgres."""
+    """The scheduler's state, in the app's Postgres."""
 
     def __init__(self, settings: Settings) -> None:
         """Connect to Postgres and create the tables if missing.
@@ -67,7 +67,7 @@ class PostgresStore:
         Args:
             task_id: The task.
             scheduled_for: When the fire was scheduled.
-            status: The run's outcome status.
+            status: The run's status.
         """
         with self._db as conn:
             conn.execute(
@@ -78,100 +78,130 @@ class PostgresStore:
                 (status, datetime.now(timezone.utc), task_id, scheduled_for),
             )
 
-    def get_state(self, task_id: str, fingerprint: str) -> StateRecord | None:
-        """Get what the last run said about one fingerprint.
+    def get_last_status(self, task_id: str, before: datetime) -> str | None:
+        """Get the status of the task's last finished run before a fire.
 
         Args:
             task_id: The task.
-            fingerprint: What the outcome was about.
+            before: The fire's scheduled time.
 
         Returns:
-            The state, or None if no run reported it.
+            The status, or None if no earlier run finished.
         """
         with self._db as conn:
             row = conn.execute(
                 """
-                SELECT status, title, last_seen, last_delivered
-                FROM scheduler.task_state
-                WHERE task_id = %s AND fingerprint = %s
+                SELECT status FROM scheduler.runs
+                WHERE task_id = %s AND scheduled_for < %s
+                    AND finished_at IS NOT NULL
+                ORDER BY scheduled_for DESC LIMIT 1
                 """,
-                (task_id, fingerprint),
+                (task_id, before),
             ).fetchone()
-        return StateRecord.model_validate(row) if row else None
+        return row["status"] if row else None
 
-    def get_last_problem(self, task_id: str) -> StateRecord | None:
-        """Get the task's most recent state that is not ok.
+    def get_recent_messages(self, task_id: str, limit: int) -> list[SentMessage]:
+        """Get the messages most recently sent for a task.
 
         Args:
             task_id: The task.
+            limit: How many to get.
 
         Returns:
-            The state, or None if the task has no open problem.
+            The messages, newest first.
+        """
+        with self._db as conn:
+            rows = conn.execute(
+                """
+                SELECT subject, body, sent_at FROM scheduler.messages
+                WHERE task_id = %s
+                ORDER BY sent_at DESC, id DESC LIMIT %s
+                """,
+                (task_id, limit),
+            ).fetchall()
+        return [SentMessage.model_validate(row) for row in rows]
+
+    def get_seen_keys(self, task_id: str, keys: list[str]) -> set[str]:
+        """Find which item keys the task has seen before.
+
+        Args:
+            task_id: The task.
+            keys: Normalized item URLs.
+
+        Returns:
+            The keys among them that are already saved.
+        """
+        if not keys:
+            return set()
+        with self._db as conn:
+            rows = conn.execute(
+                """
+                SELECT item_key FROM scheduler.seen_items
+                WHERE task_id = %s AND item_key = ANY(%s)
+                """,
+                (task_id, keys),
+            ).fetchall()
+        return {row["item_key"] for row in rows}
+
+    def get_snapshot(self, task_id: str, url: str) -> str | None:
+        """Get the text a task saved for one page.
+
+        Args:
+            task_id: The task.
+            url: The page's normalized URL.
+
+        Returns:
+            The text, or None if the task never read the page.
         """
         with self._db as conn:
             row = conn.execute(
                 """
-                SELECT status, title, last_seen, last_delivered
-                FROM scheduler.task_state
-                WHERE task_id = %s AND status != 'ok'
-                ORDER BY last_seen DESC LIMIT 1
+                SELECT text FROM scheduler.page_snapshots
+                WHERE task_id = %s AND url = %s
                 """,
-                (task_id,),
+                (task_id, url),
             ).fetchone()
-        return StateRecord.model_validate(row) if row else None
+        return row["text"] if row else None
 
-    def clear_problems(self, task_id: str) -> None:
-        """Mark every problem of a task as ok, so a return counts as new.
+    def save_result(self, task_id: str, result: RunResult, now: datetime) -> None:
+        """Save what a run found, in one transaction.
 
-        Args:
-            task_id: The task.
-        """
-        with self._db as conn:
-            conn.execute(
-                "UPDATE scheduler.task_state SET status = 'ok' "
-                "WHERE task_id = %s AND status != 'ok'",
-                (task_id,),
-            )
-
-    def put_state(
-        self,
-        task_id: str,
-        fingerprint: str,
-        outcome: Outcome,
-        now: datetime,
-        delivered: bool,
-    ) -> None:
-        """Save this run as the new state for its fingerprint.
-
-        last_delivered only moves when a message was sent.
+        Call it only after the result's message, if any, was sent.
 
         Args:
             task_id: The task.
-            fingerprint: What the outcome was about.
-            outcome: This run's verdict.
+            result: The seen keys, page texts and message to save.
             now: The current time.
-            delivered: Whether a message was sent.
         """
-        with self._db as conn:
-            conn.execute(
-                """
-                INSERT INTO scheduler.task_state AS s
-                    (task_id, fingerprint, status, title, last_seen, last_delivered)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (task_id, fingerprint) DO UPDATE SET
-                    status = excluded.status,
-                    title = excluded.title,
-                    last_seen = excluded.last_seen,
-                    last_delivered = COALESCE(
-                        excluded.last_delivered, s.last_delivered
-                    )
-                """,
-                (
-                    task_id,
-                    fingerprint,
-                    outcome.status,
-                    outcome.title,
-                    now,
-                    now if delivered else None,
-                ),
-            )
+        with self._db as conn, conn.cursor() as cursor:
+            if result.seen_keys:
+                cursor.executemany(
+                    """
+                    INSERT INTO scheduler.seen_items (task_id, item_key, first_seen)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    [(task_id, key, now) for key in result.seen_keys],
+                )
+            if result.snapshots:
+                cursor.executemany(
+                    """
+                    INSERT INTO scheduler.page_snapshots (task_id, url, text, saved_at)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (task_id, url) DO UPDATE SET
+                        text = excluded.text,
+                        saved_at = excluded.saved_at
+                    """,
+                    [
+                        (task_id, url, text, now)
+                        for url, text in result.snapshots.items()
+                    ],
+                )
+            if result.message:
+                cursor.execute(
+                    """
+                    INSERT INTO scheduler.messages (task_id, subject, body, sent_at)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (task_id, result.message.subject, result.message.body, now),
+                )

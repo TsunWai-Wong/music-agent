@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 
 from pydantic import SecretStr
 
@@ -11,6 +12,7 @@ from src.adapters.lastfm import LastfmAdapter
 from src.adapters.musicbrainz import MusicBrainzAdapter
 from src.adapters.newsapi import NewsApiAdapter
 from src.adapters.ticketmaster import TicketmasterAdapter
+from src.adapters.webpage import WebpageAdapter, check_public_host
 from src.adapters.wikidata import WikidataAdapter
 from src.adapters.youtube import YouTubeAdapter
 from src.config import Settings
@@ -31,6 +33,7 @@ class Adapters:
     brave: BraveAdapter
     newsapi: NewsApiAdapter
     itunes: ItunesAdapter
+    webpage: WebpageAdapter
 
 
 def _build_client(
@@ -194,5 +197,21 @@ def build_adapters(settings: Settings) -> Adapters:
                 settings, cache, "itunes", settings.itunes_base_url, headers=app_agent
             ),
             country=settings.itunes_country,
+        ),
+        webpage=WebpageAdapter(
+            HttpClient(
+                source="web",
+                base_url="",
+                timeout_s=settings.http_timeout_s,
+                retries=settings.http_retries,
+                backoff_s=settings.http_backoff_s,
+                max_retry_wait_s=settings.http_max_retry_wait_s,
+                limiter=RateLimiter(settings.rate_interval_web_s),
+                cache=cache,
+                # Never cached: a page check needs a fresh copy.
+                ttl_s=0,
+                headers={"User-Agent": settings.webpage_user_agent},
+                check_request=partial(check_public_host, "web"),
+            )
         ),
     )

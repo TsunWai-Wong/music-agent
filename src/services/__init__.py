@@ -16,6 +16,7 @@ from src.services.news import NewsService
 from src.services.performances import PerformanceService
 from src.services.playback import PlaybackService
 from src.services.playlists import PlaylistService
+from src.services.webpages import WebpageService
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class Services:
     audio: AudioService
     playback: PlaybackService
     playlists: PlaylistService
+    webpages: WebpageService
 
 
 def build_services(settings: Settings, user_id: str) -> Services:
@@ -64,5 +66,10 @@ def build_services(settings: Settings, user_id: str) -> Services:
             settings.playlist_songs_max,
             settings.spotify_items_per_call,
             settings.playlist_public,
+        ),
+        webpages=WebpageService(
+            adapters.webpage,
+            settings.webpage_text_max_chars,
+            settings.fetch_webpage_max_chars,
         ),
     )

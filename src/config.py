@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     spotify_token_url: NonBlankStr
     spotify_api_url: NonBlankStr
     scheduler_webhook_url: str | None = None
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    telegram_api_url: NonBlankStr
+    resend_api_key: SecretStr | None = None
+    resend_from: str | None = None
+    resend_to: str | None = None
+    resend_api_url: NonBlankStr
 
     # From config.toml
     agent_max_turns: PositiveInt
@@ -218,6 +225,7 @@ class Settings(BaseSettings):
     rate_interval_brave_s: NonNegativeFloat
     rate_interval_newsapi_s: NonNegativeFloat
     rate_interval_itunes_s: NonNegativeFloat
+    rate_interval_web_s: NonNegativeFloat
     youtube_live_keywords: list[str]
     youtube_cover_keywords: list[str]
     youtube_official_keywords: list[str]
@@ -263,12 +271,22 @@ class Settings(BaseSettings):
     youtube_fetch_size: PositiveInt
     news_fetch_size: PositiveInt
     news_source_trust: dict[str, NonNegativeInt]
+    webpage_user_agent: NonBlankStr
+    webpage_text_max_chars: PositiveInt
+    fetch_webpage_max_chars: PositiveInt
+    url_tracking_params: list[NonBlankStr]
     scheduler_tick_seconds: PositiveFloat
     scheduler_max_workers: PositiveInt
     scheduler_run_deadline_seconds: PositiveInt
     scheduler_lease_seconds: PositiveInt
     scheduler_tasks_path: Path
     scheduler_log_level: LogLevel
+    scheduler_recent_messages: NonNegativeInt
+    scheduler_recent_message_max_chars: PositiveInt
+    scheduler_webpage_diff_context_lines: NonNegativeInt
+    scheduler_webpage_diff_max_chars: PositiveInt
+    scheduler_novelty_threshold: Fraction
+    telegram_max_chars: PositiveInt
 
     @classmethod
     def settings_customise_sources(

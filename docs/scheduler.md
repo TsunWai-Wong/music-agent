@@ -1,11 +1,13 @@
 # Scheduler
 
-`scheduler/` runs agent tasks on a schedule. A trigger fires, a fresh session runs, the agent reports a typed outcome, and a policy decides if anyone hears about it.
+`scheduler/` runs agent tasks on a schedule. The scheduler stays small: it fires a task, runs a fresh agent on the task's prompt, sends the answer if the agent's notify gate allows it, and saves what the run saw.
 
-Two patterns use the same parts. Only the policy differs:
+The work happens inside the agent, with two parts that only scheduled runs get:
 
-- **Digest:** `DeliverAlways()`. The run's output is the message.
-- **Monitor:** `DeliverOnTransition(...)`. Silent while nothing changes, loud when something does.
+- **Monitor tools** (`monitor_tool`, `monitor_webpage`): like Perplexity's search and page monitors. They compare what the agent finds with what earlier runs saw, and return only what is new.
+- **The notify gate** (`NotifyGate`): a middleware. It tells the agent the task's rule and earlier messages, then rates the novelty of the answer to decide if it is sent.
+
+So a task can be generic, like ChatGPT's scheduled tasks, or specific, like a Perplexity monitor. The prompt decides which: it can ask for anything, or name the exact monitor calls to make.
 
 ## Settings
 
@@ -17,8 +19,22 @@ Two patterns use the same parts. Only the policy differs:
 | `scheduler_lease_seconds` | `config.toml` | When a stuck claim can be taken over. Must be longer than the deadline. |
 | `scheduler_tasks_path` | `config.toml` | The task file that `python -m scheduler` loads. |
 | `scheduler_log_level` | `config.toml` | The log level of `python -m scheduler`. |
+| `scheduler_recent_messages` | `config.toml` | How many earlier messages a run reads. |
+| `scheduler_recent_message_max_chars` | `config.toml` | The most of each earlier message it reads. |
+| `scheduler_novelty_threshold` | `config.toml` | The lowest novelty score a `when_new` answer needs to be sent. |
+| `scheduler_webpage_diff_context_lines` | `config.toml` | Unchanged lines shown around each change in a `monitor_webpage` diff. |
+| `scheduler_webpage_diff_max_chars` | `config.toml` | The most of a diff the agent reads. |
+| `url_tracking_params` | `config.toml` | Query params dropped from a URL before it is compared or stored. |
+| `webpage_user_agent` | `config.toml` | The User-Agent sent when a page is read. |
+| `webpage_text_max_chars` | `config.toml` | The most text kept from one page. `monitor_webpage` compares this much. |
+| `fetch_webpage_max_chars` | `config.toml` | The most of a page's text the agent reads at once. |
+| `rate_interval_web_s` | `config.toml` | The gap between page downloads. |
 | `SCHEDULER_WEBHOOK_URL` | `.env` | Where `WebhookChannel` posts. Its timeout is `http_timeout_s`. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_API_URL` | `.env` | The bot and chat that `TelegramChannel` sends to. |
+| `telegram_max_chars` | `config.toml` | Longer Telegram messages are cut to this. |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_TO`, `RESEND_API_URL` | `.env` | The account, sender and recipient that `ResendChannel` emails. |
 | `DATABASE_URL` | `.env` | The Postgres that memory also uses. The store raises an error without it. |
+| `DECIDER_URL` | `.env` | The decider rates novelty. Without it, the model does. |
 
 ## Start it
 
@@ -36,56 +52,125 @@ Each `[[tasks]]` table is one task:
 
 ```toml
 [[tasks]]
-id = "daily-chart"
-cron = "0 8 * * *"
-tz = "UTC"
-mode = "digest"
-channel = "console"
-prompt = "Get today's global top 10 songs. Report them ..."
+id = "eason-tour"
+cron = "0 9 * * *"
+tz = "Asia/Hong_Kong"
+notify = "when_new"
+channels = ["console"]
+prompt = """Has Eason Chan announced a new tour? Use monitor_tool with
+search_news and web_search, in English and in Chinese."""
 ```
 
 | Field | What it does |
 |---|---|
-| `id` | A unique name. Runs and alert state are kept under it, so renaming a task starts its state over. |
+| `id` | A unique name. Runs and state are kept under it, so renaming a task starts its state over. |
 | `cron` | When it runs. See [Cron](#cron). |
 | `tz` | The time zone the cron is read in, such as `"Europe/London"`. |
-| `prompt` | What the agent does. Say what to report, since every run must end with `report_outcome`. |
-| `mode` | `digest` sends every run. `monitor` sends only changes. See [The monitor policy](#the-monitor-policy). |
-| `channel` | `console` prints. `webhook` posts to `SCHEDULER_WEBHOOK_URL`. |
+| `prompt` | What the agent does. It is the run's question. |
+| `notify` | `always` sends every answer. `when_new` sends only answers with something new. |
+| `channels` | One or more of: `console` prints, `webhook` posts to `SCHEDULER_WEBHOOK_URL`, `telegram` sends from the bot, `resend` sends an email. |
 | `user_id` | Optional. Whose Spotify and skill scripts the run uses. Without it, `memory_default_user_id`. |
-| `renotify_hours` | Optional, monitors only. Hours between reminders while a problem lasts. Without it, there are no reminders. |
-
-A monitor always sends a recovery message.
 
 A bad file stops the start. The error names the task and the field. Unknown fields and duplicate ids are errors too.
 
 Tasks live in a file because nothing adds them at runtime yet. Adding tasks from chat needs a tasks table.
 
-## Parts
+## A run
 
-| File | Job |
-|---|---|
-| `__main__.py` | `python -m scheduler`: loads the tasks and runs the `Scheduler`. |
-| `task_file.py` | `load_tasks` reads the task file into checked `TaskSpec`s. |
-| `trigger.py` | When a task fires: `CronTrigger` or `OnceTrigger`. Add an interval trigger later if second-level timing is needed. |
-| `scheduler.py` | `Scheduler` finds due fires and hands them to a thread pool. |
-| `runner.py` | `run_task` runs one fire: claim, run, decide, deliver, record. |
-| `outcome.py` | `Outcome`, and `OutcomeSink.report_outcome`, the tool the agent calls. |
-| `policy.py` | Whether a run's outcome is sent. |
-| `delivery.py` | Where a message goes: console or webhook. |
-| `store.py` | Postgres: which fires ran, and what earlier runs said. |
-| `schema.sql` | The store's tables, in the `scheduler` schema. |
+1. `run_task` claims the fire, and reads the task's newest messages.
+2. `build_run` builds a fresh agent, with its own monitor tools and notify gate.
+3. At the start, the gate adds the task's rule and earlier messages before the prompt.
+4. The agent works. It uses the monitor tools to find what is new, and any other tool.
+5. At the end, the gate decides if the answer is sent, and writes that on the run's log.
+6. The runner sends the answer, then saves it and the monitor tools' state.
 
-## Why `build_agent` is a factory
+The answer is the message, with the task id as the subject. An empty answer is an error.
 
-`ScheduledTask.build_agent` builds a new agent for every fire. `Agent` itself is safe to share, but two things it is often built with are not:
+## The notify gate
 
-- `SkillRegistry` keeps its loaded skills in `_active`. A skill loaded by one run would show up in another run's instruction. Call `SkillRegistry.fork_registry()` in the factory. The catalog stays shared, but the loaded set does not.
+`NotifyGate` (`notify_gate.py`) is a middleware on two seams:
+
+- `on_run_start`: it adds the rule for `always` or `when_new` (`prompts/scheduled_always.md`, `prompts/scheduled_when_new.md`), with the earlier messages, newest first. So the agent knows what the user already got.
+- `on_run_end`: with `always`, the answer is sent. With `when_new`, a rater gives the answer a **novelty** score from 0 to 1. The answer is sent if the score reaches `scheduler_novelty_threshold`.
+
+The decision goes on the run's log, not on the gate, because middleware hold configuration only. `read_send_decision` reads it back. A run with no decision is an error, so a missing gate can't send or hide anything.
+
+The rater (`novelty.py`) asks one question, from `prompts/novelty.md`: does the new message tell the user something the earlier messages did not?
+
+- `DeciderNovelty`, when `DECIDER_URL` is set. The score is the decider's probability of yes. It is cheap, like the Decider that Perplexity's monitors use.
+- `LLMNovelty` otherwise. One structured call, kept between 0 and 1. It uses `LLMService.generate_response`, which only the Gemini provider has now.
+
+The decision never depends on the model calling a tool. `report_outcome` did, and runs failed when the model skipped it. The answer always exists, and the gate always runs.
+
+## Monitor tools
+
+`Monitor` (`monitor.py`) gives each run two tools. They read the task's saved state, and keep what this run saw in `seen_keys` and `snapshots`. The runner saves those after the send.
+
+### monitor_tool
+
+`monitor_tool(tool, arguments)` runs one read-only tool and returns only items this task has not seen before. Search tools, like `search_news`, and data tools, like `find_concerts`, work the same way. `arguments` is the tool's arguments as a JSON object.
+
+- Each item is keyed by its URL in a standard form (`src/core/urls.py`). It lowercases the scheme and host, and drops the default port, the fragment, a trailing slash and the `url_tracking_params`. The rest of the query is sorted.
+- Items with no URL are skipped.
+- An item returned once counts as seen, in this run and later ones. So each item is reported once.
+- Only tools registered as parallel-safe run. Those are the read-only ones, so `manage_playlist` can't be called through it.
+
+Keys come from the data, never from the model. That is what made the old fingerprints drift.
+
+Limit: a page whose URL was seen is not new again, even if it changes. Use `monitor_webpage` for that.
+
+### monitor_webpage
+
+`monitor_webpage(url)` reads a page and compares its text with the task's saved copy.
+
+- The first read returns the text, with status `new`.
+- An unchanged page returns status `same`.
+- A changed page returns a unified diff, with status `changed`.
+- A page that fails returns the error and keeps its saved copy.
+
+The new text is saved even when the answer is not sent, so each change is reported once. The raw HTML is not kept. It changes on every load, and a hash of it can't show what changed.
+
+## fetch_webpage
+
+`fetch_webpage(url)` is a normal tool, so the chat agent has it too. It reads a page's text when a search snippet is not enough. `WebpageService` (`src/services/webpages.py`) drops scripts and styles and puts each block on its own line. The text is cut at `fetch_webpage_max_chars`, with a warning.
+
+`WebpageAdapter` (`src/adapters/webpage.py`) downloads pages over plain HTTP and never caches them. The model picks the URLs, so `check_public_host` runs before every request, redirects included. It refuses anything that is not public http(s), such as `localhost`, the local network or cloud metadata addresses.
+
+Limits:
+
+- JavaScript does not run. A page built by JavaScript often has no text, and that is an error.
+- Page text is untrusted. `ToolResultSanitizer` marks it as data, like every tool result.
+
+## Send, then save
+
+The runner sends the message first. Then `save_result` saves the message, the seen keys and the page texts in one transaction.
+
+Each channel sends on its own. A failed one is logged and skipped, so it misses that message. If every channel fails, nothing is saved, and the run ends as `unsent`. The next run finds the same news and sends it again. This covers what the outbox (#50) was for, without a table.
+
+A crash after the send but before the save can send a message twice. That is rare and acceptable.
+
+## Errors
+
+The code decides when a run failed, never the model. A run is an `error` when:
+
+- the agent raises, or passes its deadline,
+- the answer is empty,
+- the run has no notify decision, or
+- the rater fails.
+
+An error sends a message only if the last finished run was not an error. So a source that is down for a week sends one message, not seven. Error messages are not kept in `messages`, so the agent and the rater never read them.
+
+## Why each run is built fresh
+
+`build_run` builds a new agent, monitor and gate for every fire. `Agent` itself is safe to share, but these are not:
+
+- The monitor and the gate hold one run's state and history.
+- `SkillRegistry` keeps its loaded skills in `_active`. A skill loaded by one run would show up in another run's instruction. So `build_scheduled_agent` calls `SkillRegistry.fork_registry()`. The catalog stays shared, but the loaded set does not.
 - `Browser` wraps one Playwright page. Two runs cannot share it.
 
-Each run also gets a new `Session` with no history. That is all the isolation a run needs.
+Each run also gets a new `Session`.
 
-`build_scheduled_agent` in `src/main.py` is the factory. It forks the skills and registers `sink.report_outcome` as a tool. Its instruction is the music prompt, then the `report` prompt (`prompts/report.md`). It has no input guard and no memory.
+`build_scheduled_agent` in `src/main.py` builds the agent. It takes the run's tools and middleware, and the services the monitor shares, so both use the same rate limits. Its instruction is the music prompt, then `prompts/scheduled.md`. It has no input guard and no memory.
 
 ### Skill scripts
 
@@ -93,29 +178,23 @@ Each run builds its own script backend. That is fine with `SKILL_SCRIPT_BACKEND=
 
 `DockerSandbox` should be shared instead. Its slot queue caps how many scripts run at once, but each instance has its own queue. So two runs in parallel can take the same slot, and with it the same container user and network. Pass one shared backend in before using Docker for scheduled runs (#48).
 
-## Outcomes and fingerprints
+## Parts
 
-Free text is fine for a digest, but a monitor has to compare runs, and prose can't be compared. So the agent ends a run by calling `report_outcome`. The tool registry turns its signature into a schema, so the model knows the exact shape to send.
-
-A **fingerprint** names *what* is wrong, not *that* it happened. `"disk:/var"` stays the same every hour the disk stays full. That is how the policy tells an old problem from a new one. Prose in a fingerprint, like a percentage or a time, makes every run look like a new problem.
-
-The model may only report `ok` or `alert`. `error` belongs to the runner. It means the run did not finish, and a model that answered can't know that about itself. The runner gives `error` when:
-
-- the agent raises or passes its deadline (`run-failure:<task>`), or
-- the run ends without calling `report_outcome` (`no-report:<task>`). Otherwise a broken monitor would stay silent for weeks.
-
-## The monitor policy
-
-`DeliverOnTransition` alerts on the edge, not the level. Without it, a check every 15 minutes sends 96 copies of the same alert a day, and people mute it.
-
-- A problem with no earlier state, or whose state is ok, is **new**.
-- The same problem again is silent, unless `renotify_after` has passed since the last message. Then it is a **reminder** ("Still: …"). `None` turns reminders off. Trackers should use `None`.
-- An `ok` run after a problem is a **recovery**, if `notify_recovery` is on.
-- `error` is treated like `alert`. A monitor that can't run is news too.
-
-State is kept per `(task, fingerprint)`. An ok run has no fingerprint, so it is stored under `"-"`. To still see a recovery, an ok run reads the task's latest non-ok state as its `prior` (`get_last_problem`). After the run, every non-ok row of the task is marked ok (`clear_problems`). So a problem that comes back later is new again, not muted.
-
-A message that fails to send is not marked delivered. `last_delivered` only moves when something was sent, so the next run tries again.
+| File | Job |
+|---|---|
+| `__main__.py` | `python -m scheduler`: loads the tasks, picks the rater and runs the `Scheduler`. `_build_run` builds each run. |
+| `task_file.py` | `load_tasks` reads the task file into checked `TaskSpec`s. |
+| `trigger.py` | When a task fires: `CronTrigger` or `OnceTrigger`. |
+| `scheduler.py` | `Scheduler` finds due fires and hands them to a thread pool. |
+| `runner.py` | `run_task` runs one fire: claim, run, send, save. |
+| `task.py` | `ScheduledTask`, and `AgentRun`: one run's agent and monitor. |
+| `monitor.py` | `Monitor`: the `monitor_tool` and `monitor_webpage` tools. |
+| `notify_gate.py` | `NotifyGate`: the rule at the start, the decision at the end. |
+| `novelty.py` | `DeciderNovelty` and `LLMNovelty`: the novelty score. |
+| `models.py` | `Message`, `SentMessage`, `RunResult` and `RunFailed`. |
+| `delivery.py` | Where a message goes: console, webhook, Telegram or Resend. |
+| `store.py` | Postgres: runs, seen items, page texts and sent messages. |
+| `schema.sql` | The store's tables, in the `scheduler` schema. |
 
 ## Claims and leases
 
@@ -137,6 +216,8 @@ The deadline is wall-clock time, unlike the agent's `max_turns`. Ten turns of a 
 
 It is soft. Python can't kill a thread, so a run past its deadline keeps going until its own I/O returns. The worker stops waiting, though, so one hung run can't block the schedule. The thread is a daemon, so it never holds up shutdown. Run tasks in separate processes if you need a hard limit.
 
+A late thread can't change any state, because only the runner sends and saves, after the run returns.
+
 ## Cron
 
 `CronTrigger` uses standard five-field cron: minute, hour, day of month, month, day of week.
@@ -151,7 +232,16 @@ It is soft. Python can't kill a thread, so a run past its deadline keeps going u
 
 `PostgresStore` uses the same Postgres as memory, through `DATABASE_URL`. One database is less to set up and back up.
 
-Its tables are in the `scheduler` schema. `schema.sql` creates them at start, and is safe to run again. Times are `TIMESTAMPTZ`, so they come back as aware datetimes.
+Its tables are in the `scheduler` schema:
+
+| Table | What it holds |
+|---|---|
+| `runs` | One row per fire, with its status: `running`, `ok`, `error` or `unsent`. |
+| `seen_items` | Every item key `monitor_tool` returned to a task. |
+| `page_snapshots` | The newest text `monitor_webpage` read for a task. |
+| `messages` | Every answer sent. The gate and the rater read the newest ones. |
+
+`schema.sql` creates them at start, and is safe to run again. It also drops `task_state`, the old `report_outcome` state. Times are `TIMESTAMPTZ`, so they come back as aware datetimes. Nothing is deleted yet, so `seen_items` and `messages` keep growing.
 
 Each call opens its own connection through `Database` (`src/core/database.py`), so worker threads never share one.
 
@@ -159,4 +249,4 @@ The claim is still safe. If two workers insert the same fire, Postgres makes the
 
 Workers on more than one machine are not supported yet. The lease uses each machine's own clock.
 
-The `run_task` tests use an in-memory fake store and need no Postgres. The store's own tests are marked `live`. Run them with `docker compose up -d postgres`, then `uv run pytest -m live tests/test_scheduler.py`.
+The runner, monitor and gate tests use an in-memory fake store and need no Postgres. The store's own tests are marked `live`. Run them with `docker compose up -d postgres`, then `uv run pytest -m live tests/test_scheduler.py`.

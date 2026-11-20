@@ -3,6 +3,7 @@
 import datetime as dt
 import logging
 import readline  # noqa: F401  Lets input() erase whole Chinese characters.
+from collections.abc import Callable, Sequence
 
 import psycopg
 
@@ -12,7 +13,7 @@ from agent.docker_sandbox import DockerSandbox
 from agent.guardrails import InputGuard, ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
-from agent.middleware import MiddlewareRegistry
+from agent.middleware import Middleware, MiddlewareRegistry
 from agent.monitoring import setup_tracing
 from agent.prompts import PromptRegistry
 from agent.providers.fallback import AllModelsFailed
@@ -20,9 +21,8 @@ from agent.session import Session
 from agent.skill_scripts import HostScriptBackend, ScriptBackend, SkillScriptRunner
 from agent.skills import SkillRegistry
 from agent.tool_registry import ToolRegistry
-from scheduler import OutcomeSink
 from src.config import Settings, SkillScriptBackend
-from src.services import build_services
+from src.services import Services, build_services
 from src.tools import register_all
 
 logger = logging.getLogger(__name__)
@@ -72,20 +72,21 @@ def _build_script_backend(settings: Settings) -> ScriptBackend:
 
 
 def _build_tools(
-    settings: Settings, skills: SkillRegistry, user_id: str
+    settings: Settings, skills: SkillRegistry, services: Services, user_id: str
 ) -> ToolRegistry:
     """Return the music tools, the skill tools and the skill-script tool.
 
     Args:
         settings: Application settings.
         skills: The registry the skill tools load into.
-        user_id: Whose Spotify and skill scripts the tools use.
+        services: The services behind the music tools.
+        user_id: Whose skill scripts the tools run.
 
     Returns:
         The tools.
     """
     tools = ToolRegistry()
-    register_all(tools, build_services(settings, user_id))
+    register_all(tools, services)
     tools.register_tool("load_skill", skills.load_skill)
     tools.register_tool("unload_skill", skills.unload_skill)
     scripts = SkillScriptRunner(
@@ -116,7 +117,7 @@ def build_agent(
     """
     user_id = settings.memory_default_user_id
     skills = SkillRegistry(settings)
-    tools = _build_tools(settings, skills, user_id)
+    tools = _build_tools(settings, skills, build_services(settings, user_id), user_id)
     llm = LLMService(settings)
     middleware = MiddlewareRegistry()
     guard = _build_input_guard(settings, llm, prompts)
@@ -152,8 +153,10 @@ def build_scheduled_agent(
     settings: Settings,
     prompts: PromptRegistry,
     skills: SkillRegistry,
+    services: Services,
     user_id: str,
-    sink: OutcomeSink,
+    run_tools: Sequence[Callable[..., str]],
+    run_middleware: Sequence[Middleware],
 ) -> Agent:
     """Build a fresh agent for one scheduled run.
 
@@ -161,25 +164,30 @@ def build_scheduled_agent(
 
     Args:
         settings: Application settings.
-        prompts: Where the music and report prompts are read from.
+        prompts: Where the music and scheduled prompts are read from.
         skills: The shared skill catalog. The run gets its own fork.
-        user_id: Whose Spotify and skill scripts the run uses.
-        sink: Takes the run's verdict through the report_outcome tool.
+        services: The services behind the music tools.
+        user_id: Whose skill scripts the run runs.
+        run_tools: Tools only this run has, such as its monitor tools.
+        run_middleware: Middleware only this run has, such as its notify gate.
 
     Returns:
         The agent.
     """
     run_skills = skills.fork_registry()
-    tools = _build_tools(settings, run_skills, user_id)
-    tools.register_tool("report_outcome", sink.report_outcome)
+    tools = _build_tools(settings, run_skills, services, user_id)
+    for tool in run_tools:
+        tools.register_tool(tool.__name__, tool)
     music = prompts.get_prompt("music", today=dt.date.today().isoformat())
     middleware = MiddlewareRegistry()
+    for run_mw in run_middleware:
+        middleware.register_middleware(run_mw)
     middleware.register_middleware(ToolResultSanitizer(settings))
     return Agent(
         settings,
         tools,
         LLMService(settings),
-        f"{music}\n\n{prompts.get_prompt('report')}",
+        f"{music}\n\n{prompts.get_prompt('scheduled')}",
         skills=run_skills,
         middleware=middleware,
     )

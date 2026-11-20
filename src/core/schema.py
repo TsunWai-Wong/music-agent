@@ -127,6 +127,12 @@ class WebResult(Item):
     published: dt.date | None = None
 
 
+class Webpage(Item):
+    """The visible text of a web page. `url` is the page."""
+
+    text: str
+
+
 class ItunesTrack(Item):
     """A song in the iTunes Store. `url` is its store page."""
 
