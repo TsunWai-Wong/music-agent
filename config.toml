@@ -300,6 +300,17 @@ scheduler_lease_seconds = 900
 # The tasks that `python -m scheduler` runs
 scheduler_tasks_path = "scheduler_tasks.toml"
 scheduler_log_level = "INFO"
+# Earlier messages a run reads, so it doesn't repeat them.
+scheduler_recent_messages = 5
+# The most of each earlier message that a run reads.
+scheduler_recent_message_max_chars = 2000
+# Unchanged lines shown around each change in a monitor_webpage diff.
+scheduler_webpage_diff_context_lines = 2
+# The most of a monitor_webpage diff that the model reads.
+scheduler_webpage_diff_max_chars = 8000
+# A when_new run is sent only if its answer's novelty score, from 0 to 1,
+# is at least this.
+scheduler_novelty_threshold = 0.5
 
 # Memory types not listed here never expire.
 [memory_ttl_days]

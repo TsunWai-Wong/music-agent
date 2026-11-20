@@ -1,24 +1,39 @@
-"""Tests for the scheduler's task file loader."""
+"""Tests for the scheduler's task file loader, and the runs it builds."""
 
 import json
-from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-from scheduler import (
-    ConsoleChannel,
-    DeliverAlways,
-    DeliverOnTransition,
-    load_tasks,
-)
+from agent.prompts import PromptRegistry
+from agent.skills import SkillRegistry
+from scheduler import ConsoleChannel, PostgresStore, SentMessage, load_tasks
+from scheduler.__main__ import _build_task
 from src.config import Settings
+from tests.fakes import FakeStore
 
-TaskTable = dict[str, str | float]
+TaskTable = dict[str, str]
 
 
-def _make_table(**changes: str | float | None) -> TaskTable:
-    """Return a valid digest task, with some fields changed.
+class _FixedRater:
+    """Gives every answer the same novelty score."""
+
+    def rate_novelty(self, answer: str, recent: list[SentMessage]) -> float:
+        """Return a fixed score.
+
+        Args:
+            answer: The run's answer. Ignored.
+            recent: Earlier messages. Ignored.
+
+        Returns:
+            Always 1.
+        """
+        return 1.0
+
+
+def _make_table(**changes: str | None) -> TaskTable:
+    """Return a valid task, with some fields changed.
 
     Args:
         **changes: Fields to set. None removes the field.
@@ -26,12 +41,12 @@ def _make_table(**changes: str | float | None) -> TaskTable:
     Returns:
         The task table.
     """
-    table: dict[str, str | float | None] = {
+    table: dict[str, str | None] = {
         "id": "chart",
         "cron": "0 8 * * *",
         "tz": "UTC",
         "prompt": "List the chart.",
-        "mode": "digest",
+        "notify": "always",
         "channel": "console",
     }
     table.update(changes)
@@ -58,39 +73,21 @@ def _write_tasks(tmp_path: Path, *tables: TaskTable) -> Path:
 
 
 def test_committed_file_loads() -> None:
-    """The committed task file holds one console digest."""
+    """The committed task file holds one console task that always sends."""
     specs = load_tasks(Settings().scheduler_tasks_path)
 
     assert len(specs) == 1
-    assert specs[0].mode == "digest"
+    assert specs[0].notify == "always"
     assert specs[0].channel == "console"
 
 
-def test_digest_sends_every_run(tmp_path: Path) -> None:
-    """A digest gets DeliverAlways and prints to the console."""
-    [spec] = load_tasks(_write_tasks(tmp_path, _make_table()))
+def test_task_loads(tmp_path: Path) -> None:
+    """A task keeps its prompt and notify rule, and prints."""
+    [spec] = load_tasks(_write_tasks(tmp_path, _make_table(notify="when_new")))
 
-    assert spec.build_policy() == DeliverAlways()
+    assert spec.prompt == "List the chart."
+    assert spec.notify == "when_new"
     assert isinstance(spec.build_channel(Settings()), ConsoleChannel)
-
-
-def test_monitor_without_renotify_has_no_reminders(tmp_path: Path) -> None:
-    """A monitor without renotify_hours never sends a reminder."""
-    [spec] = load_tasks(_write_tasks(tmp_path, _make_table(mode="monitor")))
-
-    assert spec.build_policy() == DeliverOnTransition(
-        renotify_after=None, notify_recovery=True
-    )
-
-
-def test_monitor_renotify_hours_sets_reminders(tmp_path: Path) -> None:
-    """renotify_hours becomes the gap between reminders."""
-    table = _make_table(mode="monitor", renotify_hours=6)
-    [spec] = load_tasks(_write_tasks(tmp_path, table))
-
-    assert spec.build_policy() == DeliverOnTransition(
-        renotify_after=timedelta(hours=6), notify_recovery=True
-    )
 
 
 @pytest.mark.parametrize(
@@ -98,16 +95,16 @@ def test_monitor_renotify_hours_sets_reminders(tmp_path: Path) -> None:
     [
         ({"cron": "0 8 * *"}, "cron"),
         ({"tz": "Mars/Base"}, "tz"),
-        ({"mode": "weekly"}, "mode"),
         ({"channel": "email"}, "channel"),
-        ({"renotify_hours": 6}, "renotify_hours"),
-        ({"renotify_hours": 0, "mode": "monitor"}, "renotify_hours"),
+        ({"notify": "sometimes"}, "notify"),
+        ({"notify": None}, "notify"),
         ({"prompt": None}, "prompt"),
         ({"cronn": "0 8 * * *"}, "cronn"),
+        ({"mode": "digest"}, "mode"),
     ],
 )
 def test_bad_field_names_task_and_field(
-    tmp_path: Path, changes: dict[str, str | float | None], field: str
+    tmp_path: Path, changes: dict[str, str | None], field: str
 ) -> None:
     """A bad field stops the load with the task and the field named.
 
@@ -153,3 +150,30 @@ def test_misspelled_table_fails(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="unknown keys"):
         load_tasks(path)
+
+
+def test_each_run_gets_monitor_tools_and_gate(tmp_path: Path) -> None:
+    """A run's agent has the monitor tools, fetch_webpage and the notify gate."""
+    settings = Settings()
+    [spec] = load_tasks(_write_tasks(tmp_path, _make_table()))
+    task = _build_task(
+        spec,
+        settings,
+        PromptRegistry(settings.prompts_dir),
+        SkillRegistry(settings),
+        _FixedRater(),
+    )
+
+    store = cast(PostgresStore, FakeStore())
+
+    run = task.build_run(store, [])
+    other = task.build_run(store, [])
+
+    names = {schema.name for schema in run.agent.tools.get_schemas()}
+    assert {"monitor_tool", "monitor_webpage", "fetch_webpage"} <= names
+    assert "NotifyGate" in run.agent.middleware.describe_stack()
+    assert run.monitor is not other.monitor
+    assert (task.prompt, task.user_id) == (
+        "List the chart.",
+        settings.memory_default_user_id,
+    )

@@ -1,4 +1,4 @@
-"""Tests for the scheduler: cron, delivery policy, run_task and the store.
+"""Tests for the scheduler: cron, run_task and the store.
 
 Store tests need Postgres. Run them with `docker compose up -d postgres`,
 then `uv run pytest -m live tests/test_scheduler.py`.
@@ -6,8 +6,10 @@ then `uv run pytest -m live tests/test_scheduler.py`.
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import cast
 
@@ -15,194 +17,167 @@ import pytest
 from pydantic import ValidationError
 
 from agent.agent import Agent
+from agent.prompts import PromptRegistry
 from agent.session import Session
 from scheduler import (
+    AgentRun,
     CronTrigger,
-    DeliverAlways,
-    DeliverOnTransition,
+    Message,
+    Monitor,
+    NotifyGate,
     OnceTrigger,
-    Outcome,
-    OutcomeSink,
-    Policy,
     PostgresStore,
+    RunResult,
+    RunStatus,
     ScheduledTask,
-    StateRecord,
+    SentMessage,
     run_task,
 )
 from src.config import Settings
 from src.core.database import Database
+from tests.fakes import FakeStore, ListChannel
 
 _START = datetime(2026, 11, 16, 9, 0, tzinfo=timezone.utc)
-_DEADLINE_SECONDS = 5
+_DEADLINE_SECONDS = 5.0
+_RECENT_LIMIT = 2
+_TOUR_KEY = "https://news.example.com/tour"
+_SHOP_URL = "https://shop.example.com/album"
 
 
-class _FakeAgent:
-    """Reports a fixed outcome, or raises, instead of calling a model."""
+class _FixedRater:
+    """Gives every answer the same novelty score."""
 
-    def __init__(
-        self,
-        sink: OutcomeSink,
-        outcome: Outcome | None,
-        error: Exception | None = None,
-    ) -> None:
+    def __init__(self, score: float) -> None:
+        """Set the score.
+
+        Args:
+            score: The novelty score of every answer.
+        """
+        self._score = score
+
+    def rate_novelty(self, answer: str, recent: list[SentMessage]) -> float:
+        """Return the fixed score.
+
+        Args:
+            answer: The run's answer. Ignored.
+            recent: Earlier messages. Ignored.
+
+        Returns:
+            The fixed score.
+        """
+        return self._score
+
+
+@dataclass
+class _Step:
+    """What one scripted run does."""
+
+    answer: str = "Tour dates are out."
+    send: bool = True
+    error: Exception | None = None
+    sleep_seconds: float = 0.0
+    decide: bool = True
+    seen_keys: list[str] = field(default_factory=list)
+    snapshots: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class _FakeMonitor:
+    """Holds the state a run's monitor tools would keep."""
+
+    seen_keys: list[str]
+    snapshots: dict[str, str]
+
+
+class _ScriptedAgent:
+    """Answers like an agent with a notify gate, from a script."""
+
+    def __init__(self, step: _Step, prompts: PromptRegistry) -> None:
         """Set what the run does.
 
         Args:
-            sink: Where the outcome is reported.
-            outcome: The outcome to report. None reports nothing.
-            error: Raised instead of reporting, if given.
+            step: The scripted run.
+            prompts: Where the gate reads its rule.
         """
-        self._sink = sink
-        self._outcome = outcome
-        self._error = error
+        self._step = step
+        self._prompts = prompts
+        self.questions: list[str] = []
+        self.users: list[str | None] = []
 
     def run_loop(self, question: str, *, session: Session) -> str:
-        """Report the outcome, or raise.
+        """Answer, and let a real gate decide if the answer is sent.
 
         Args:
-            question: The task prompt. Ignored.
-            session: The run's session. Ignored.
+            question: The task prompt.
+            session: The run's session.
 
         Returns:
-            The final answer.
+            The scripted answer.
         """
-        if self._error:
-            raise self._error
-        if self._outcome:
-            self._sink.report_outcome(
-                self._outcome.status,
-                self._outcome.title,
-                self._outcome.body,
-                self._outcome.fingerprint,
+        self.questions.append(question)
+        self.users.append(session.user_id)
+        time.sleep(self._step.sleep_seconds)
+        if self._step.error:
+            raise self._step.error
+        if self._step.decide:
+            score = 1.0 if self._step.send else 0.0
+            gate = NotifyGate(
+                "when_new", [], _FixedRater(score), 0.5, self._prompts, 2000
             )
-        return "done"
+            gate.on_run_end(session.begin_run(question), self._step.answer)
+        return self._step.answer
 
 
-class _ListChannel:
-    """Keeps every message instead of sending it."""
+class _ScriptedRuns:
+    """Builds one scripted run per fire, and keeps what each was given."""
 
-    def __init__(self) -> None:
-        """Start with no messages."""
-        self.messages: list[tuple[str, str]] = []
-
-    def send_message(self, subject: str, body: str) -> None:
-        """Keep one message.
+    def __init__(self, steps: list[_Step]) -> None:
+        """Set the runs, in order.
 
         Args:
-            subject: The message subject.
-            body: The message text.
+            steps: One scripted run per fire.
         """
-        self.messages.append((subject, body))
+        self._steps = list(steps)
+        self._prompts = PromptRegistry(Settings().prompts_dir)
+        self.agents: list[_ScriptedAgent] = []
+        self.recent: list[list[SentMessage]] = []
 
-
-class _FakeStore:
-    """Keeps runs and state in memory, the way PostgresStore keeps them."""
-
-    def __init__(self) -> None:
-        """Start with no claims and no state."""
-        self._claimed: set[tuple[str, datetime]] = set()
-        self._states: dict[tuple[str, str], StateRecord] = {}
-
-    def claim_run(self, task_id: str, scheduled_for: datetime) -> bool:
-        """Take a fire the first time only. Leases are left out.
+    def build_run(self, store: PostgresStore, recent: list[SentMessage]) -> AgentRun:
+        """Build the next scripted run.
 
         Args:
-            task_id: The task.
-            scheduled_for: When the fire was scheduled.
+            store: The store. Ignored.
+            recent: Earlier messages. Kept for the test.
 
         Returns:
-            True the first time, False after that.
+            The run.
         """
-        key = (task_id, scheduled_for)
-        if key in self._claimed:
-            return False
-        self._claimed.add(key)
-        return True
-
-    def finish_run(self, task_id: str, scheduled_for: datetime, status: str) -> None:
-        """Do nothing. A finished fire stays claimed.
-
-        Args:
-            task_id: The task.
-            scheduled_for: When the fire was scheduled.
-            status: The run's outcome status.
-        """
-
-    def get_state(self, task_id: str, fingerprint: str) -> StateRecord | None:
-        """Get the saved state of one fingerprint.
-
-        Args:
-            task_id: The task.
-            fingerprint: What the outcome was about.
-
-        Returns:
-            The state, or None if none was saved.
-        """
-        return self._states.get((task_id, fingerprint))
-
-    def get_last_problem(self, task_id: str) -> StateRecord | None:
-        """Get the task's newest state that is not ok.
-
-        Args:
-            task_id: The task.
-
-        Returns:
-            The state, or None if the task has no open problem.
-        """
-        problems = [
-            record
-            for (owner, _), record in self._states.items()
-            if owner == task_id and record.status != "ok"
-        ]
-        return max(problems, key=lambda record: record.last_seen, default=None)
-
-    def clear_problems(self, task_id: str) -> None:
-        """Mark every problem of a task as ok.
-
-        Args:
-            task_id: The task.
-        """
-        for key, record in list(self._states.items()):
-            if key[0] == task_id and record.status != "ok":
-                self._states[key] = record.model_copy(update={"status": "ok"})
-
-    def put_state(
-        self,
-        task_id: str,
-        fingerprint: str,
-        outcome: Outcome,
-        now: datetime,
-        delivered: bool,
-    ) -> None:
-        """Save a run as the new state. last_delivered only moves on delivery.
-
-        Args:
-            task_id: The task.
-            fingerprint: What the outcome was about.
-            outcome: The run's verdict.
-            now: The current time.
-            delivered: Whether a message was sent.
-        """
-        prior = self._states.get((task_id, fingerprint))
-        last_delivered = prior.last_delivered if prior else None
-        if delivered:
-            last_delivered = now
-        self._states[(task_id, fingerprint)] = StateRecord(
-            status=outcome.status,
-            title=outcome.title,
-            last_seen=now,
-            last_delivered=last_delivered,
-        )
+        self.recent.append(recent)
+        step = self._steps.pop(0)
+        agent = _ScriptedAgent(step, self._prompts)
+        self.agents.append(agent)
+        monitor = _FakeMonitor(list(step.seen_keys), dict(step.snapshots))
+        return AgentRun(agent=cast(Agent, agent), monitor=cast(Monitor, monitor))
 
 
 @pytest.fixture
-def store() -> PostgresStore:
+def fake_store() -> FakeStore:
     """Return an in-memory store, so run_task tests need no Postgres.
 
     Returns:
-        The fake store, typed as the real one.
+        The fake store.
     """
-    return cast(PostgresStore, _FakeStore())
+    return FakeStore()
+
+
+@pytest.fixture
+def channel() -> ListChannel:
+    """Return a channel that keeps its messages.
+
+    Returns:
+        The channel.
+    """
+    return ListChannel()
 
 
 @pytest.fixture
@@ -241,10 +216,8 @@ def task_id(live_store: PostgresStore, live_db: Database) -> Iterator[str]:
     new_id = f"test-{uuid.uuid4().hex}"
     yield new_id
     with live_db as conn:
-        conn.execute("DELETE FROM scheduler.runs WHERE task_id = %s", (new_id,))
-        conn.execute(
-            "DELETE FROM scheduler.task_state WHERE task_id = %s", (new_id,)
-        )
+        for table in ("runs", "seen_items", "page_snapshots", "messages"):
+            conn.execute(f"DELETE FROM scheduler.{table} WHERE task_id = %s", (new_id,))
 
 
 def _age_runs(db: Database, task_id: str, seconds: int) -> None:
@@ -264,62 +237,51 @@ def _age_runs(db: Database, task_id: str, seconds: int) -> None:
         )
 
 
-def _make_task(
-    channel: _ListChannel,
-    policy: Policy,
-    outcomes: list[Outcome | None],
-    error: Exception | None = None,
-) -> ScheduledTask:
-    """Build a task whose agent reports the next outcome on each run.
+def _make_task(channel: ListChannel, runs: _ScriptedRuns) -> ScheduledTask:
+    """Build a task whose runs follow a script.
 
     Args:
         channel: Where messages go.
-        policy: The delivery policy.
-        outcomes: One outcome per run, in order. None reports nothing.
-        error: Raised by the agent instead of reporting, if given.
+        runs: The scripted runs.
 
     Returns:
         The task.
     """
-    pending = list(outcomes)
-
-    def _build_agent(sink: OutcomeSink) -> Agent:
-        """Build a fake agent for the next run.
-
-        Args:
-            sink: Where the outcome is reported.
-
-        Returns:
-            The fake agent.
-        """
-        outcome = pending.pop(0) if pending else None
-        return cast(Agent, _FakeAgent(sink, outcome, error))
-
     return ScheduledTask(
         id="check",
         trigger=OnceTrigger(at=_START),
-        prompt="Check it.",
-        build_agent=_build_agent,
+        prompt="Check the tour.",
         channel=channel,
-        policy=policy,
+        user_id="fan",
+        build_run=runs.build_run,
     )
 
 
 def _run_times(
-    task: ScheduledTask, store: PostgresStore, count: int
-) -> list[Outcome | None]:
+    task: ScheduledTask,
+    store: FakeStore,
+    count: int,
+    deadline_seconds: float = _DEADLINE_SECONDS,
+) -> list[RunStatus | None]:
     """Run a task several times, one minute apart.
 
     Args:
         task: The task.
-        store: The store.
+        store: The fake store.
         count: How many runs.
+        deadline_seconds: How long each run may take.
 
     Returns:
-        Each run's outcome.
+        Each run's status.
     """
     return [
-        run_task(task, store, _START + timedelta(minutes=i), _DEADLINE_SECONDS)
+        run_task(
+            task,
+            cast(PostgresStore, store),
+            _START + timedelta(minutes=i),
+            deadline_seconds,
+            _RECENT_LIMIT,
+        )
         for i in range(count)
     ]
 
@@ -346,80 +308,160 @@ def test_cron_rejects_unknown_time_zone() -> None:
         CronTrigger(expr="0 8 * * *", tz="Mars/Base")
 
 
-def test_monitor_sends_new_alert_then_stays_silent(store: PostgresStore) -> None:
-    """A new alert is sent once, and the same alert again is silent."""
-    channel = _ListChannel()
-    alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
-    policy = DeliverOnTransition(renotify_after=None, notify_recovery=True)
+def test_agent_gets_the_prompt_and_the_user(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """The agent runs the task prompt in a session for the task's user."""
+    runs = _ScriptedRuns([_Step()])
 
-    _run_times(_make_task(channel, policy, [alert, alert]), store, 2)
+    _run_times(_make_task(channel, runs), fake_store, 1)
 
-    assert [subject for subject, _ in channel.messages] == ["Disk full"]
+    assert runs.agents[0].questions == ["Check the tour."]
+    assert runs.agents[0].users == ["fan"]
 
 
-def test_monitor_sends_recovery_and_return(store: PostgresStore) -> None:
-    """An ok run after an alert recovers, and the alert coming back is new."""
-    channel = _ListChannel()
-    alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
-    ok = Outcome(status="ok", title="All fine")
-    policy = DeliverOnTransition(renotify_after=None, notify_recovery=True)
+def test_sent_answer_is_saved_with_monitor_state(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """A sent answer is saved, with what the monitor tools saw."""
+    runs = _ScriptedRuns([_Step(seen_keys=[_TOUR_KEY])])
 
-    _run_times(_make_task(channel, policy, [alert, ok, ok, alert]), store, 4)
+    statuses = _run_times(_make_task(channel, runs), fake_store, 1)
 
-    assert [subject for subject, _ in channel.messages] == [
-        "Disk full",
-        "Recovered: Disk full",
-        "Disk full",
+    assert statuses == ["ok"]
+    assert channel.messages == [("check", "Tour dates are out.")]
+    assert fake_store.seen["check"] == {_TOUR_KEY}
+    assert [message.body for message in fake_store.messages["check"]] == [
+        "Tour dates are out."
     ]
 
 
-def test_run_task_delivers_ok_report(store: PostgresStore) -> None:
-    """An ok report is sent through the channel."""
-    channel = _ListChannel()
-    report = Outcome(status="ok", title="Weekly digest", body="Three new songs.")
+def test_silent_run_still_saves_monitor_state(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """When the gate says not to send, the monitor state is still saved."""
+    step = _Step(answer="Nothing new.", send=False, snapshots={_SHOP_URL: "HK$128"})
+    runs = _ScriptedRuns([step])
 
-    [outcome] = _run_times(
-        _make_task(channel, DeliverAlways(), [report]), store, 1
+    statuses = _run_times(_make_task(channel, runs), fake_store, 1)
+
+    assert statuses == ["ok"]
+    assert channel.messages == []
+    assert fake_store.snapshots["check"] == {_SHOP_URL: "HK$128"}
+    assert "check" not in fake_store.messages
+
+
+def test_failed_send_saves_nothing_and_next_run_retries(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """A failed send leaves no state, so the next run sends again."""
+    runs = _ScriptedRuns([_Step(seen_keys=[_TOUR_KEY]), _Step(seen_keys=[_TOUR_KEY])])
+    task = _make_task(channel, runs)
+
+    channel.fail = True
+    assert _run_times(task, fake_store, 1) == ["unsent"]
+    assert fake_store.seen.get("check", set()) == set()
+
+    channel.fail = False
+    second = run_task(
+        task,
+        cast(PostgresStore, fake_store),
+        _START + timedelta(minutes=1),
+        _DEADLINE_SECONDS,
+        _RECENT_LIMIT,
+    )
+    assert second == "ok"
+    assert channel.messages == [("check", "Tour dates are out.")]
+    assert fake_store.seen["check"] == {_TOUR_KEY}
+
+
+def test_error_is_sent_once_until_a_run_works(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
+    """Errors in a row send one message. An error after a good run sends again."""
+    runs = _ScriptedRuns(
+        [
+            _Step(error=RuntimeError("boom")),
+            _Step(error=RuntimeError("boom")),
+            _Step(send=False),
+            _Step(error=RuntimeError("bust")),
+        ]
     )
 
-    assert outcome == report
-    assert channel.messages == [("Weekly digest", "Three new songs.")]
+    statuses = _run_times(_make_task(channel, runs), fake_store, 4)
+
+    assert statuses == ["error", "error", "ok", "error"]
+    assert channel.messages == [
+        ("check failed", "RuntimeError: boom"),
+        ("check failed", "RuntimeError: bust"),
+    ]
 
 
-def test_run_task_turns_agent_error_into_outcome(store: PostgresStore) -> None:
-    """An agent that raises gives an error outcome."""
-    task = _make_task(
-        _ListChannel(), DeliverAlways(), [], error=RuntimeError("boom")
+@pytest.mark.parametrize(
+    ("step", "reason"),
+    [
+        (_Step(answer="  "), "empty answer"),
+        (_Step(decide=False), "no notify decision"),
+    ],
+)
+def test_run_without_answer_or_decision_is_an_error(
+    fake_store: FakeStore, channel: ListChannel, step: _Step, reason: str
+) -> None:
+    """An empty answer, or a run no gate judged, is an error.
+
+    Args:
+        fake_store: The fake store.
+        channel: The channel.
+        step: The scripted run.
+        reason: What the error message must say.
+    """
+    statuses = _run_times(_make_task(channel, _ScriptedRuns([step])), fake_store, 1)
+
+    assert statuses == ["error"]
+    [(_, body)] = channel.messages
+    assert reason in body
+
+
+def test_slow_run_is_an_error(fake_store: FakeStore, channel: ListChannel) -> None:
+    """A run past its deadline ends as an error."""
+    runs = _ScriptedRuns([_Step(sleep_seconds=0.5)])
+
+    statuses = _run_times(
+        _make_task(channel, runs), fake_store, 1, deadline_seconds=0.05
     )
 
-    [outcome] = _run_times(task, store, 1)
-
-    assert outcome is not None
-    assert outcome.status == "error"
-    assert "boom" in outcome.body
-
-
-def test_run_task_without_report_is_error(store: PostgresStore) -> None:
-    """A run that never reports gives an error outcome."""
-    task = _make_task(_ListChannel(), DeliverAlways(), [None])
-
-    [outcome] = _run_times(task, store, 1)
-
-    assert outcome is not None
-    assert outcome.status == "error"
-    assert outcome.fingerprint == "no-report:check"
+    assert statuses == ["error"]
+    [(subject, body)] = channel.messages
+    assert subject == "check failed"
+    assert body.startswith("TimeoutError")
 
 
-def test_run_task_skips_claimed_fire(store: PostgresStore) -> None:
+def test_run_reads_newest_messages(fake_store: FakeStore, channel: ListChannel) -> None:
+    """The run gets the newest earlier messages, up to the limit."""
+    fake_store.messages["check"] = [
+        SentMessage(
+            subject=f"m{hour}", body="text", sent_at=_START + timedelta(hours=hour)
+        )
+        for hour in range(3)
+    ]
+    runs = _ScriptedRuns([_Step()])
+
+    _run_times(_make_task(channel, runs), fake_store, 1)
+
+    assert [message.subject for message in runs.recent[0]] == ["m2", "m1"]
+
+
+def test_run_task_skips_claimed_fire(
+    fake_store: FakeStore, channel: ListChannel
+) -> None:
     """The same fire runs only once."""
-    channel = _ListChannel()
-    report = Outcome(status="ok", title="Digest")
-    task = _make_task(channel, DeliverAlways(), [report, report])
+    task = _make_task(channel, _ScriptedRuns([_Step(), _Step()]))
+    store = cast(PostgresStore, fake_store)
 
-    first = run_task(task, store, _START, _DEADLINE_SECONDS)
-    second = run_task(task, store, _START, _DEADLINE_SECONDS)
+    first = run_task(task, store, _START, _DEADLINE_SECONDS, _RECENT_LIMIT)
+    second = run_task(task, store, _START, _DEADLINE_SECONDS, _RECENT_LIMIT)
 
-    assert first == report
+    assert first == "ok"
     assert second is None
     assert len(channel.messages) == 1
 
@@ -467,45 +509,59 @@ def test_store_keeps_finished_run(
 
 
 @pytest.mark.live
-def test_store_round_trips_state(live_store: PostgresStore, task_id: str) -> None:
-    """Saved state comes back with aware times, and keeps its last delivery."""
-    alert = Outcome(status="alert", title="Disk full", fingerprint="disk:/var")
-    later = _START + timedelta(hours=1)
+def test_store_last_status_skips_running_and_later_runs(
+    live_store: PostgresStore, task_id: str
+) -> None:
+    """Only finished runs before the fire count."""
+    live_store.claim_run(task_id, _START)
+    live_store.finish_run(task_id, _START, "error")
+    live_store.claim_run(task_id, _START + timedelta(minutes=1))
+    live_store.claim_run(task_id, _START + timedelta(minutes=2))
+    live_store.finish_run(task_id, _START + timedelta(minutes=2), "ok")
 
-    live_store.put_state(task_id, "disk:/var", alert, _START, delivered=True)
-    live_store.put_state(task_id, "disk:/var", alert, later, delivered=False)
-    record = live_store.get_state(task_id, "disk:/var")
-
-    assert record is not None
-    assert record == StateRecord(
-        status="alert", title="Disk full", last_seen=later, last_delivered=_START
-    )
-    assert record.last_seen.tzinfo is not None
-    assert live_store.get_state(task_id, "other") is None
+    assert live_store.get_last_status(task_id, _START) is None
+    assert live_store.get_last_status(task_id, _START + timedelta(minutes=2)) == "error"
+    assert live_store.get_last_status(task_id, _START + timedelta(minutes=3)) == "ok"
 
 
 @pytest.mark.live
-def test_store_finds_and_clears_problems(
+def test_store_saves_result(live_store: PostgresStore, task_id: str) -> None:
+    """Seen keys, page texts and messages come back. A key is kept once."""
+    first = RunResult(
+        message=Message(subject="New", body="Two new items."),
+        seen_keys=["https://a.example.com/1", "https://a.example.com/2"],
+        snapshots={_SHOP_URL: "HK$128"},
+    )
+    second = RunResult(
+        seen_keys=["https://a.example.com/1"], snapshots={_SHOP_URL: "HK$98"}
+    )
+
+    live_store.save_result(task_id, first, _START)
+    live_store.save_result(task_id, second, _START + timedelta(hours=1))
+
+    keys = ["https://a.example.com/1", "https://a.example.com/3"]
+    assert live_store.get_seen_keys(task_id, keys) == {"https://a.example.com/1"}
+    assert live_store.get_seen_keys(task_id, []) == set()
+    assert live_store.get_snapshot(task_id, _SHOP_URL) == "HK$98"
+    assert live_store.get_snapshot(task_id, "https://shop.example.com/other") is None
+    [message] = live_store.get_recent_messages(task_id, 5)
+    assert (message.subject, message.body, message.sent_at) == (
+        "New",
+        "Two new items.",
+        _START,
+    )
+    assert message.sent_at.tzinfo is not None
+
+
+@pytest.mark.live
+def test_store_returns_newest_messages_first(
     live_store: PostgresStore, task_id: str
 ) -> None:
-    """The newest problem is found, and none is left after clearing."""
-    disk = Outcome(status="alert", title="Disk full")
-    failure = Outcome(status="error", title="Run failed")
-    ok = Outcome(status="ok", title="All fine")
-    live_store.put_state(task_id, "disk", disk, _START, delivered=True)
-    live_store.put_state(
-        task_id, "failure", failure, _START + timedelta(minutes=1), delivered=True
-    )
-    live_store.put_state(
-        task_id, "-", ok, _START + timedelta(minutes=2), delivered=False
-    )
+    """Recent messages come newest first, up to the limit."""
+    for hour in range(3):
+        result = RunResult(message=Message(subject=f"m{hour}", body="text"))
+        live_store.save_result(task_id, result, _START + timedelta(hours=hour))
 
-    problem = live_store.get_last_problem(task_id)
-    live_store.clear_problems(task_id)
+    recent = live_store.get_recent_messages(task_id, 2)
 
-    assert problem is not None
-    assert problem.title == "Run failed"
-    assert live_store.get_last_problem(task_id) is None
-    disk_state = live_store.get_state(task_id, "disk")
-    assert disk_state is not None
-    assert disk_state.status == "ok"
+    assert [message.subject for message in recent] == ["m2", "m1"]

@@ -5,6 +5,30 @@
 id = "daily-chart"
 cron = "0 8 * * *"
 tz = "UTC"
-mode = "digest"
+notify = "always"
 channel = "console"
-prompt = "Get today's global top 10 songs. Report them with status ok, a short title, and the list as the body."
+prompt = "Get today's global top 10 songs and list them."
+
+# A tracker. The monitor tools remember what earlier runs saw, and the
+# answer is sent only when its novelty score reaches the threshold.
+#
+# [[tasks]]
+# id = "eason-tour"
+# cron = "0 9 * * *"
+# tz = "Asia/Hong_Kong"
+# notify = "when_new"
+# channel = "console"
+# prompt = """Has Eason Chan announced a new tour? Use monitor_tool with
+# search_news and web_search, in English and in Chinese (陳奕迅 巡迴演唱會).
+# Give the dates and cities of any new shows."""
+
+# A page tracker.
+#
+# [[tasks]]
+# id = "album-price"
+# cron = "0 10 * * *"
+# tz = "Asia/Hong_Kong"
+# notify = "when_new"
+# channel = "console"
+# prompt = """Use monitor_webpage on https://example.com/album. Tell me if
+# the album's price changed, with the old and new price."""

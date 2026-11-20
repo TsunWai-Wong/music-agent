@@ -1,4 +1,4 @@
-"""One scheduled task: when it runs, what it does, and who hears about it."""
+"""One scheduled task, and the parts of one of its runs."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -6,23 +6,31 @@ from dataclasses import dataclass
 from agent.agent import Agent
 
 from .delivery import Channel
-from .outcome import OutcomeSink
-from .policy import Policy
+from .models import SentMessage
+from .monitor import Monitor
+from .store import PostgresStore
 from .trigger import Trigger
+
+
+@dataclass(frozen=True)
+class AgentRun:
+    """One run's agent, and the monitor whose state is saved after it."""
+
+    agent: Agent
+    monitor: Monitor
 
 
 @dataclass(frozen=True)
 class ScheduledTask:
     """A task definition. Immutable and safe to share.
 
-    build_agent runs once per fire, so each run gets its own agent. Use
-    SkillRegistry.fork_registry() in it. See docs/scheduler.md.
+    build_run runs once per fire, so each run gets its own agent, monitor and
+    notify gate. See docs/scheduler.md.
     """
 
     id: str
     trigger: Trigger
     prompt: str
-    build_agent: Callable[[OutcomeSink], Agent]
     channel: Channel
-    policy: Policy
-    user_id: str | None = None
+    user_id: str | None
+    build_run: Callable[[PostgresStore, list[SentMessage]], AgentRun]

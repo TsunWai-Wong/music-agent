@@ -7,8 +7,7 @@ from datetime import datetime, timezone
 
 from src.config import Settings
 
-from .outcome import Outcome
-from .runner import run_task
+from .runner import RunStatus, run_task
 from .store import PostgresStore
 from .task import ScheduledTask
 
@@ -34,6 +33,7 @@ class Scheduler:
         self._store = store
         self._tick_seconds = settings.scheduler_tick_seconds
         self._deadline_seconds = settings.scheduler_run_deadline_seconds
+        self._recent_limit = settings.scheduler_recent_messages
         self._tasks: dict[str, ScheduledTask] = {}
         # Only a plan, so losing it on restart is safe.
         self._next: dict[str, datetime | None] = {}
@@ -104,12 +104,17 @@ class Scheduler:
             fire_at: When the fire was scheduled.
         """
         future = self._pool.submit(
-            run_task, task, self._store, fire_at, self._deadline_seconds
+            run_task,
+            task,
+            self._store,
+            fire_at,
+            self._deadline_seconds,
+            self._recent_limit,
         )
         future.add_done_callback(lambda done: self._log_failure(task.id, done))
 
     @staticmethod
-    def _log_failure(task_id: str, done: Future[Outcome | None]) -> None:
+    def _log_failure(task_id: str, done: Future[RunStatus | None]) -> None:
         """Log an error that escaped run_task, since a Future hides it.
 
         Args:

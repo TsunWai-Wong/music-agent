@@ -1,24 +1,16 @@
 """Load scheduled tasks from a TOML file. See docs/scheduler.md."""
 
 import tomllib
-from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    PositiveFloat,
-    ValidationError,
-    ValidationInfo,
-    field_validator,
-)
+from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic_core import ErrorDetails
 
 from src.config import NonBlankStr, Settings
 
 from .delivery import Channel, ConsoleChannel, WebhookChannel
-from .policy import DeliverAlways, DeliverOnTransition, Policy
+from .notify_gate import Notify
 from .trigger import CronExpr, CronTrigger, TimeZone
 
 
@@ -31,30 +23,9 @@ class TaskSpec(BaseModel):
     cron: CronExpr
     tz: TimeZone
     prompt: NonBlankStr
-    mode: Literal["digest", "monitor"]
+    notify: Notify
     channel: Literal["console", "webhook"]
     user_id: NonBlankStr | None = None
-    # None sends no reminders.
-    renotify_hours: PositiveFloat | None = None
-
-    @field_validator("renotify_hours")
-    @classmethod
-    def _check_renotify(cls, value: float | None, info: ValidationInfo) -> float | None:
-        """Allow reminders only on a monitor.
-
-        Args:
-            value: Hours between reminders.
-            info: The fields checked so far.
-
-        Returns:
-            The hours, unchanged.
-
-        Raises:
-            ValueError: A digest sets it.
-        """
-        if value is not None and info.data.get("mode") == "digest":
-            raise ValueError("only a monitor can set it")
-        return value
 
     def build_trigger(self) -> CronTrigger:
         """Return when the task fires.
@@ -63,20 +34,6 @@ class TaskSpec(BaseModel):
             The cron trigger.
         """
         return CronTrigger(expr=self.cron, tz=self.tz)
-
-    def build_policy(self) -> Policy:
-        """Return which runs are sent.
-
-        Returns:
-            DeliverAlways for a digest, DeliverOnTransition for a monitor.
-        """
-        if self.mode == "digest":
-            return DeliverAlways()
-        renotify_after = None
-        if self.renotify_hours is not None:
-            renotify_after = timedelta(hours=self.renotify_hours)
-        # A monitor always says when a problem ends. Trackers (#46) won't.
-        return DeliverOnTransition(renotify_after=renotify_after, notify_recovery=True)
 
     def build_channel(self, settings: Settings) -> Channel:
         """Return where messages go.

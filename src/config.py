@@ -274,6 +274,11 @@ class Settings(BaseSettings):
     scheduler_lease_seconds: PositiveInt
     scheduler_tasks_path: Path
     scheduler_log_level: LogLevel
+    scheduler_recent_messages: NonNegativeInt
+    scheduler_recent_message_max_chars: PositiveInt
+    scheduler_webpage_diff_context_lines: NonNegativeInt
+    scheduler_webpage_diff_max_chars: PositiveInt
+    scheduler_novelty_threshold: Fraction
 
     @classmethod
     def settings_customise_sources(
