@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Mapping
+from typing import Literal
 
 import httpx
 
@@ -98,21 +99,54 @@ class SpotifyClient:
             ProviderError: The call failed.
         """
         query = f"track:{title} artist:{artist}" if artist else title
-        limit = self._settings.spotify_search_limit
-        reply = self.send_request(
-            "GET", "/search", {"q": query, "type": "track", "limit": limit}
-        )
+        items = self._search(query, "track")
+        if not items:
+            return None
         with guard_parsing(self.source):
-            items = (reply or {})["tracks"]["items"]
-            if not items:
-                return None
             if artist:
                 wanted = (title.casefold(), artist.casefold())
                 for item in items:
                     name = item["name"].casefold()
                     if (name, item["artists"][0]["name"].casefold()) == wanted:
                         return item
-            return items[0]
+        return items[0]
+
+    def find_artist(self, name: str) -> JsonObject | None:
+        """Return Spotify's best artist for a search, or None if nothing matches.
+
+        An artist with the same name wins, ignoring case. Otherwise the top
+        result wins.
+
+        Args:
+            name: The artist name.
+
+        Returns:
+            Spotify's artist object.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        items = self._search(name, "artist")
+        with guard_parsing(self.source):
+            for item in items:
+                if item["name"].casefold() == name.casefold():
+                    return item
+        return items[0] if items else None
+
+    def find_album(self, query: str) -> JsonObject | None:
+        """Return Spotify's top album for a search, or None if nothing matches.
+
+        Args:
+            query: Any search text, such as "U87 Eason Chan".
+
+        Returns:
+            Spotify's album object.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        items = self._search(query, "album")
+        return items[0] if items else None
 
     def read_track(self, track_id: str) -> JsonObject:
         """Return Spotify's track object for a track id.
@@ -130,6 +164,32 @@ class SpotifyClient:
         if reply is None:
             raise ProviderError(self.source, "unexpected response")
         return reply
+
+    def _search(
+        self, query: str, item_type: Literal["track", "artist", "album"]
+    ) -> list[JsonObject]:
+        """Search the catalog for one type of entry.
+
+        Args:
+            query: The search text.
+            item_type: What to search for.
+
+        Returns:
+            The results, best first.
+
+        Raises:
+            ProviderError: The call failed.
+        """
+        params = {
+            "q": query,
+            "type": item_type,
+            "limit": self._settings.spotify_search_limit,
+        }
+        reply = self.send_request("GET", "/search", params)
+        with guard_parsing(self.source):
+            items = (reply or {})[f"{item_type}s"]["items"]
+            # Spotify sometimes puts null in the list.
+            return [item for item in items if item]
 
     def _renew_access_token(self) -> None:
         """Swap the user's refresh token for a new access token.

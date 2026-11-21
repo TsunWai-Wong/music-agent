@@ -127,6 +127,18 @@ class WebResult(Item):
     published: dt.date | None = None
 
 
+class Image(Item):
+    """An image, its caption and the page it is on."""
+
+    # The page the image is on.
+    url: str
+    image_url: str
+    thumbnail_url: str | None = None
+    caption: str
+    # catalog: an official image of the subject. web: a search hit.
+    match: Literal["catalog", "web"]
+
+
 class Webpage(Item):
     """The visible text of a web page. `url` is the page."""
 
@@ -145,6 +157,14 @@ class ItunesTrack(Item):
     artwork_url: str | None = None
     # Some songs have no 30-second preview.
     preview_url: str | None = None
+
+
+class ItunesAlbum(Item):
+    """An album in the iTunes Store. `url` is its store page."""
+
+    title: str
+    artist: str
+    artwork_url: str | None = None
 
 
 class EstimatedKey(BaseModel):

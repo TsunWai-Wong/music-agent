@@ -25,6 +25,7 @@ NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 KeyProfile = Annotated[list[PositiveFloat], Field(min_length=12, max_length=12)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+ImageKind = Literal["artist", "album", "song", "event", "other"]
 
 
 class DeciderApi(StrEnum):
@@ -94,6 +95,7 @@ class Settings(BaseSettings):
     musicbrainz_base_url: NonBlankStr
     musicbrainz_web_url: NonBlankStr
     wikidata_sparql_url: NonBlankStr
+    wiki_commons_api_url: NonBlankStr
     lastfm_base_url: NonBlankStr
     youtube_base_url: NonBlankStr
     youtube_watch_url: NonBlankStr
@@ -211,6 +213,7 @@ class Settings(BaseSettings):
     cache_dir: Path
     cache_ttl_musicbrainz_s: NonNegativeInt
     cache_ttl_wikidata_s: NonNegativeInt
+    cache_ttl_wiki_commons_s: NonNegativeInt
     cache_ttl_youtube_s: NonNegativeInt
     cache_ttl_lastfm_s: NonNegativeInt
     cache_ttl_ticketmaster_s: NonNegativeInt
@@ -219,6 +222,7 @@ class Settings(BaseSettings):
     cache_ttl_itunes_s: NonNegativeInt
     rate_interval_musicbrainz_s: NonNegativeFloat
     rate_interval_wikidata_s: NonNegativeFloat
+    rate_interval_wiki_commons_s: NonNegativeFloat
     rate_interval_youtube_s: NonNegativeFloat
     rate_interval_lastfm_s: NonNegativeFloat
     rate_interval_ticketmaster_s: NonNegativeFloat
@@ -231,6 +235,7 @@ class Settings(BaseSettings):
     youtube_official_keywords: list[str]
     youtube_other_keywords: list[str]
     wikidata_language: NonBlankStr
+    wiki_commons_thumb_width: PositiveInt
     ticketmaster_page_size: PositiveInt
     search_music_type: NonBlankStr
     search_music_limit: PositiveInt
@@ -241,6 +246,7 @@ class Settings(BaseSettings):
     spotify_search_limit: Annotated[int, Field(ge=1, le=10)]
     itunes_country: NonBlankStr
     itunes_search_limit: Annotated[int, Field(ge=1, le=200)]
+    itunes_artwork_size: PositiveInt
     audio_low_cutoff_hz: PositiveFloat
     audio_mfcc_count: PositiveInt
     audio_key_major_profile: KeyProfile
@@ -264,6 +270,8 @@ class Settings(BaseSettings):
     news_language: NonBlankStr
     news_limit: PositiveInt
     web_limit: PositiveInt
+    image_limit: PositiveInt
+    image_sources: dict[ImageKind, Annotated[list[NonBlankStr], Field(min_length=1)]]
     playback_queue_limit: PositiveInt
     playlist_songs_max: PositiveInt
     playlist_public: bool

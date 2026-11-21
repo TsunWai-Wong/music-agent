@@ -153,6 +153,7 @@ cache_dir = ".cache/http"
 # How long each API's responses are cached. 0 turns caching off.
 cache_ttl_musicbrainz_s = 604800
 cache_ttl_wikidata_s = 604800
+cache_ttl_wiki_commons_s = 86400
 cache_ttl_youtube_s = 86400
 cache_ttl_lastfm_s = 21600
 cache_ttl_ticketmaster_s = 21600
@@ -163,6 +164,7 @@ cache_ttl_itunes_s = 86400
 # Minimum gap between requests to each API. 0 means no limit.
 rate_interval_musicbrainz_s = 1.0
 rate_interval_wikidata_s = 0.0
+rate_interval_wiki_commons_s = 0.0
 rate_interval_youtube_s = 0.0
 rate_interval_lastfm_s = 0.2
 rate_interval_ticketmaster_s = 0.2
@@ -189,6 +191,9 @@ youtube_other_keywords = [
 # Wikidata
 wikidata_language = "en"
 
+# Width of the Wikimedia Commons thumbnails that search_image returns, in pixels
+wiki_commons_thumb_width = 320
+
 # Results per MusicBrainz browse call. MusicBrainz allows at most 100.
 musicbrainz_page_size = 100
 
@@ -202,7 +207,8 @@ spotify_page_size = 50
 # at most 100.
 spotify_items_per_call = 100
 
-# Songs read per Spotify search. find_track picks the best match among them.
+# Results read per Spotify search. find_track and find_artist pick the best
+# match among them.
 # Spotify allows at most 10.
 spotify_search_limit = 5
 
@@ -210,6 +216,9 @@ spotify_search_limit = 5
 itunes_country = "US"
 # Songs read per iTunes search. iTunes allows at most 200.
 itunes_search_limit = 5
+# Width and height of the iTunes covers that search_image returns, in
+# pixels. iTunes gives 100x100 links and serves other sizes from them.
+itunes_artwork_size = 600
 
 # Audio features
 # Energy below this counts as low frequency, mostly bass and kick drums.
@@ -258,6 +267,10 @@ news_days = 30
 news_language = "en"
 news_limit = 10
 web_limit = 5
+image_limit = 5
+# Sources that search_image tries for each kind, in order. It stops at the
+# first one that finds images. Names match the finders in ImageService.
+image_sources = { artist = ["spotify_artist", "wiki_commons", "brave"], album = ["spotify_album", "itunes_album", "brave"], song = ["spotify_song", "itunes_song", "brave"], event = ["brave"], other = ["brave"] }
 # Next songs that control_playback's status shows
 playback_queue_limit = 5
 # Songs that manage_playlist's show reads from one playlist. One Spotify call
