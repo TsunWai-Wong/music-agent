@@ -161,17 +161,23 @@ class EventStore:
             int(e.data.get(field_name, 0)) for e in self.list_events(kind, None, run_id)
         )
 
-    def list_history(self) -> list[Event]:
+    def list_history(self, run_id: str | None = None) -> list[Event]:
         """Return the events a request's messages are built from.
 
         The last summary leads, and the turns it covers are dropped.
+
+        Args:
+            run_id: Read only this run. None reads the depth-0 session turns.
+
+        Returns:
+            The history events, oldest first.
         """
-        summary = self.get_last_event(HISTORY_SUMMARIZED)
+        summary = self.get_last_event(HISTORY_SUMMARIZED, run_id=run_id)
         since = summary.seq - 1 if summary else -1
         return [
             e
-            for e in self.list_events(since=since)
-            if e.depth == 0 and e.kind in HISTORY_KINDS
+            for e in self.list_events(run_id=run_id, since=since)
+            if e.kind in HISTORY_KINDS and (run_id is not None or e.depth == 0)
         ]
 
     def list_unrecorded(self) -> list[Event]:
@@ -289,6 +295,14 @@ class RunState:
     def list_events(self, kind: str | None = None, key: str | None = None) -> list[Event]:
         """Return this run's matching events."""
         return self.event_store.list_events(kind, key, self.run_id)
+
+    def list_history(self) -> list[Event]:
+        """Return the history this run's model calls are built from.
+
+        Returns:
+            The session's history at depth 0, else this run's own history.
+        """
+        return self.event_store.list_history(None if self.depth == 0 else self.run_id)
 
     def list_session_history(self) -> list[Event]:
         """Return the whole session's history, not just this run's.

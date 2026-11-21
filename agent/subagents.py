@@ -114,7 +114,7 @@ class Handle:
 
 
 class SubAgentRegistry:
-    """Sub-agents by name. Every path lands on spawn_agent()."""
+    """Sub-agents by name. Every path lands on start_agent()."""
 
     def __init__(
         self, settings: Settings, pool: ThreadPoolExecutor | None = None
@@ -189,7 +189,7 @@ class SubAgentRegistry:
             for s in self._specs.values()
         ) or "(no sub-agents registered)"
 
-    def spawn_agent(
+    def start_agent(
         self,
         name: str,
         task: SubTask,
@@ -331,7 +331,7 @@ class SubAgentRegistry:
             if state is None:
                 raise ValueError("a delegated task needs its parent's run state")
             brief = SubTask(task=task, context=context)
-            return self.spawn_agent(
+            return self.start_agent(
                 name, brief, state, mode=Mode.BLOCKING
             ).get_result().text
 
