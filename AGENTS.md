@@ -17,6 +17,16 @@
 - **PEP 8/257 documentation:** All classes, methods, and functions must have appropriate PEP-style (Google style) docstrings describing their purpose and, where useful, their parameters, return values.
 - **Type hints:** All function and method parameters must have explicit type hints, and all functions and methods must have an explicit return type annotation. Use precise types rather than overly broad types such as `Any` whenever practical.
 
+## Checks
+
+Before you commit, run these. All must pass.
+
+- `uv run ruff check .` and `uv run ruff format .`
+- `uv run mypy`
+- `uv run pytest`
+
+Use `# type: ignore[code]` only when the code is right and mypy cannot see it, such as a third-party library with wrong types. Say why in a short comment.
+
 When committing, do not include Claude as the co-author. Start the message with a [Conventional Commits](https://www.conventionalcommits.org/) type, such as `feat:`, `fix:`, `docs:`, `refactor:`, `test:` or `chore:`.
 
 When opening a PR, fill in `.github/pull_request_template.md`. `gh pr create --body` does not use it on its own.
