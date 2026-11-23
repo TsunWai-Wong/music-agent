@@ -36,6 +36,11 @@ run_loop        agent   the question and the answer, total tokens
 - They leave out attachments and Gemini thought signatures.
 - A model failover or retry shows as an event on the `llm.chat` span.
 
+Each tool span also has:
+
+- `tool.id`: the provider's call ID. Use it to find the `llm.chat` message that made the call. Gemini sends no ID, so the agent builds one, and identical calls get the same one.
+- `evidence.id`: the result's ID in the session, such as `E3`. It never repeats, and sub-agents share the count. The model sees it as `<tool_result id="E3">`.
+
 ## When Phoenix is down
 
 - At startup the agent checks Phoenix once (`tracing_probe_timeout_s` in `config.toml`).

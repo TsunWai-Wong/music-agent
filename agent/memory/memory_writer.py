@@ -86,11 +86,22 @@ class MemoryWriter(Middleware):
             self.flush_turns(state, reason)
         return CONTINUE
 
-    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
+    def after_tool(
+        self, state: RunState, output: str, call: ToolCall, evidence_id: str
+    ) -> str:
         """Save the facts a skill script printed, and add the counts.
 
         Any script stdout shaped like a fact file is saved. So the agent
         needs no save tool, and the script runner knows nothing of memory.
+
+        Args:
+            state: The current run.
+            output: The tool output.
+            call: The tool call.
+            evidence_id: The result's ID. Unused.
+
+        Returns:
+            The output, with the save counts if facts were saved.
         """
         fact_file = self._read_fact_file(output)
         if fact_file is None:

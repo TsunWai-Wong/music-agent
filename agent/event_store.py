@@ -69,7 +69,8 @@ class EventStore:
     """Append-only log of a session. No update and no delete.
 
     Readers take an optional run_id. None means the whole session.
-    Writes are locked, so threads get unique seqs. Reads are not locked.
+    Writes are locked, so threads get unique seqs and evidence IDs.
+    Reads are not locked.
     """
 
     def __init__(self, events: list[Event] | None = None) -> None:
@@ -80,6 +81,25 @@ class EventStore:
         """
         self._events: list[Event] = list(events or [])
         self._lock = threading.Lock()
+        # Start after the highest ID, so a reloaded log never reuses one.
+        self._evidence_count = max(
+            (
+                int(e.data["evidence_id"][1:])
+                for e in self._events
+                if "evidence_id" in e.data
+            ),
+            default=0,
+        )
+
+    def claim_evidence_id(self) -> str:
+        """Return the next evidence ID in this session, such as E3.
+
+        Returns:
+            The new ID.
+        """
+        with self._lock:
+            self._evidence_count += 1
+            return f"E{self._evidence_count}"
 
     def append_event(
         self,
@@ -315,10 +335,27 @@ class RunState:
         """
         return self.event_store.list_history()
 
-    def record_message(self, kind: str, message: Message, key: str = "") -> Event:
-        """Record a history turn, filling both text and payload from the message."""
+    def record_message(
+        self, kind: str, message: Message, key: str = "", **data: object
+    ) -> Event:
+        """Record a history turn, filling both text and payload from the message.
+
+        Args:
+            kind: What happened.
+            message: The turn.
+            key: What it was about.
+            **data: Extra fields.
+
+        Returns:
+            The new event.
+        """
         return self.append_event(
-            "history", kind, key, text=message.text or "", payload=message.model_dump()
+            "history",
+            kind,
+            key,
+            text=message.text or "",
+            payload=message.model_dump(),
+            **data,
         )
 
     @property

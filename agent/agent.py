@@ -317,6 +317,14 @@ class Agent:
 
         Consulting comes first because a pause halfway would leave calls
         without results, and every provider rejects that.
+
+        Args:
+            state: The current run.
+            response: The model reply with the tool calls.
+
+        Raises:
+            RunPaused: A middleware wants a human.
+            _Halted: A middleware stopped the run.
         """
         decisions: list[Decision] = []
         for call in response.tool_calls:
@@ -335,39 +343,74 @@ class Agent:
                 tool_calls=response.tool_calls,
             ),
         )
-        outputs = self._execute_calls(state, response.tool_calls, decisions)
+        # Claimed before running, so each tool span can show its ID.
+        evidence_ids = [
+            state.event_store.claim_evidence_id() for _ in response.tool_calls
+        ]
+        outputs = self._execute_calls(
+            state, response.tool_calls, decisions, evidence_ids
+        )
 
         # Stay on this thread: middleware writes to the log, in call order.
-        for call, output in zip(response.tool_calls, outputs):
-            output = self.middleware.transform_value("after_tool", state, output, call)
+        for call, output, evidence_id in zip(
+            response.tool_calls, outputs, evidence_ids
+        ):
+            output = self.middleware.transform_value(
+                "after_tool", state, output, call, evidence_id
+            )
             result = ToolResult(call_id=call.id, name=call.name, output=output)
             state.record_message(
                 TOOL_RESULT,
                 Message(role="tool", text=output, tool_result=result),
                 key=call.name,
+                call_id=call.id,
+                evidence_id=evidence_id,
             )
 
     def _execute_calls(
-        self, state: RunState, calls: list[ToolCall], decisions: list[Decision]
+        self,
+        state: RunState,
+        calls: list[ToolCall],
+        decisions: list[Decision],
+        evidence_ids: list[str],
     ) -> list[str]:
         """Run a batch and return raw outputs in call order.
 
         Parallel-safe tools share a pool. The rest run here in order.
+
+        Args:
+            state: The current run.
+            calls: The tool calls.
+            decisions: The middleware decision for each call.
+            evidence_ids: The evidence ID for each call.
+
+        Returns:
+            The raw outputs, in call order.
         """
         pooled = {
             i for i, call in enumerate(calls) if self.tools.is_parallel_safe(call.name)
         }
         if len(pooled) < 2:
-            return [self._run_call(state, c, d) for c, d in zip(calls, decisions)]
+            return [
+                self._run_call(state, call, decision, evidence_id)
+                for call, decision, evidence_id in zip(calls, decisions, evidence_ids)
+            ]
 
         # OTel context is thread-local, so attach it in each worker.
         parent_context = otel_context.get_current()
 
         def run_pooled(i: int) -> str:
-            """Run one call on a pool thread under the parent's trace."""
+            """Run one call on a pool thread under the parent's trace.
+
+            Args:
+                i: The call's index in the batch.
+
+            Returns:
+                The raw output.
+            """
             token = otel_context.attach(parent_context)
             try:
-                return self._run_call(state, calls[i], decisions[i])
+                return self._run_call(state, calls[i], decisions[i], evidence_ids[i])
             finally:
                 otel_context.detach(token)
 
@@ -376,19 +419,35 @@ class Agent:
             max_workers=len(pooled), thread_name_prefix="tool"
         ) as pool:
             futures = {pool.submit(run_pooled, i): i for i in pooled}
-            for i, (call, decision) in enumerate(zip(calls, decisions)):
+            for i in range(len(calls)):
                 if i not in pooled:
-                    outputs[i] = self._run_call(state, call, decision)
+                    outputs[i] = self._run_call(
+                        state, calls[i], decisions[i], evidence_ids[i]
+                    )
             for future, i in futures.items():
                 outputs[i] = future.result()
         return outputs
 
-    def _run_call(self, state: RunState, call: ToolCall, decision: Decision) -> str:
-        """Run one tool call, or report why it was refused."""
+    def _run_call(
+        self, state: RunState, call: ToolCall, decision: Decision, evidence_id: str
+    ) -> str:
+        """Run one tool call, or report why it was refused.
+
+        Args:
+            state: The current run.
+            call: The tool call.
+            decision: The middleware decision for the call.
+            evidence_id: The ID the model will see on the result.
+
+        Returns:
+            The raw output, or the refusal.
+        """
         with tracer.start_as_current_span(
             call.name, openinference_span_kind="tool"
         ) as span:
             span.set_attribute(SpanAttributes.TOOL_NAME, call.name)
+            span.set_attribute(SpanAttributes.TOOL_ID, call.id)
+            span.set_attribute("evidence.id", evidence_id)
             span.set_input(json.dumps(call.arguments))
 
             if isinstance(decision, Deny):

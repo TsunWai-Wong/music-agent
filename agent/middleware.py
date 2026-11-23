@@ -132,8 +132,20 @@ class Middleware:
         """See the final answer once. The decision is ignored."""
         return CONTINUE
 
-    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
-        """Transform one tool result. Returns the output, not a decision."""
+    def after_tool(
+        self, state: RunState, output: str, call: ToolCall, evidence_id: str
+    ) -> str:
+        """Transform one tool result. Returns the output, not a decision.
+
+        Args:
+            state: The current run.
+            output: The tool output so far.
+            call: The tool call.
+            evidence_id: The result's ID in this session, such as E3.
+
+        Returns:
+            The output.
+        """
         return output
 
 
