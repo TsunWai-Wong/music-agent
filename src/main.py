@@ -12,7 +12,7 @@ import psycopg
 from agent.agent import Agent, AgentLoopError
 from agent.decider import build_decider
 from agent.docker_sandbox import DockerSandbox
-from agent.guardrails import InputGuard, ToolResultSanitizer
+from agent.guardrails import GroundingGate, InputGuard, ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
 from agent.middleware import Middleware, MiddlewareRegistry
@@ -194,6 +194,7 @@ def build_agent(
         tools.register_tool("list_facts", memory_tools.list_facts)
         tools.register_tool("search_memory", memory_tools.search_memory)
     middleware.register_middleware(ToolResultSanitizer(settings))
+    middleware.register_middleware(GroundingGate())
     return Agent(
         settings,
         tools,

@@ -98,8 +98,9 @@ def test_identical_calls_get_different_evidence_ids() -> None:
 
 
 _CLAIMS = (
-    '{"claims": [{"text": "It came out in 2026.", "sources": ["E1"]},'
-    ' {"text": "Want more?", "sources": []}]}'
+    '{"claims": [{"text": "It came out in 2026.", "type": "fact",'
+    ' "sources": ["E1"]},'
+    ' {"text": "Want more?", "type": "chat", "sources": []}]}'
 )
 
 

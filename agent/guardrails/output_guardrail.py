@@ -6,7 +6,10 @@ import hashlib
 import logging
 from typing import TYPE_CHECKING
 
-from ..event_store import RunState
+from opentelemetry import trace
+
+from ..answer import Claim, parse_answer
+from ..event_store import TOOL_RESULT, RunState
 from ..middleware import CONTINUE, Decision, Inject, Middleware, Pause, Stop
 from ..subagents import Mode, SubAgentRegistry, SubTask
 
@@ -102,3 +105,96 @@ class ReviewGate(Middleware):
             f"A review of your answer found problems:\n\n{verdict}\n\n"
             f"Address them, then give your answer again."
         )
+
+
+class GroundingGate(Middleware):
+    """Check each claim's sources with code, and log a verdict.
+
+    Log only: it never blocks an answer. See docs/tool_grounding.md.
+    """
+
+    # Set by tool_registry.py and agent.py, so not tunable.
+    FAILED_PREFIXES = ("Error:", "Refused:")
+
+    def on_model_stop(self, state: RunState, answer: str) -> Decision:
+        """Check every claim in the answer, then let it through.
+
+        Args:
+            state: The current run.
+            answer: The model's final message.
+
+        Returns:
+            Always CONTINUE.
+        """
+        span = trace.get_current_span()
+        parsed = parse_answer(answer)
+        if parsed is None:
+            state.append_event("on_model_stop", "grounding_skipped")
+            span.add_event("grounding_skipped")
+            return CONTINUE
+
+        session_ids = {
+            str(e.data["evidence_id"])
+            for e in state.event_store.list_events(TOOL_RESULT)
+            if "evidence_id" in e.data
+        }
+        done_ids = {
+            str(e.data["evidence_id"])
+            for e in state.list_events(TOOL_RESULT)
+            if "evidence_id" in e.data
+            and not self._read_output(e.text).startswith(self.FAILED_PREFIXES)
+        }
+        for claim in parsed.claims:
+            verdict, step = self._check_claim(claim, session_ids, done_ids)
+            event = state.append_event(
+                "on_model_stop",
+                "grounding_checked",
+                key=verdict,
+                verdict=verdict,
+                step=step,
+                claim_type=claim.type,
+                claim=claim.text,
+                sources=claim.sources,
+            )
+            span.add_event("grounding_checked", event.data)
+        return CONTINUE
+
+    @staticmethod
+    def _read_output(text: str) -> str:
+        """Return a recorded tool result without its opening tag.
+
+        Args:
+            text: The tool result as the model read it.
+
+        Returns:
+            The text inside <tool_result>.
+        """
+        if text.startswith("<tool_result"):
+            return text.split("\n", 1)[-1]
+        return text
+
+    @staticmethod
+    def _check_claim(
+        claim: Claim, session_ids: set[str], done_ids: set[str]
+    ) -> tuple[str, int]:
+        """Run the code steps on one claim.
+
+        Args:
+            claim: The claim.
+            session_ids: Evidence IDs of every tool result in the session.
+            done_ids: Evidence IDs of this run's results that did not fail.
+
+        Returns:
+            The verdict, and the step that decided it.
+        """
+        if claim.type in ("chat", "opinion"):
+            return "no_grounding_needed", 1
+        if not claim.sources:
+            return "no_source", 1
+        if not set(claim.sources) <= session_ids:
+            return "bad_source", 2
+        if claim.type == "fact":
+            return "code_passed", 2
+        if not set(claim.sources) & done_ids:
+            return "action_not_done", 3
+        return "code_passed", 3

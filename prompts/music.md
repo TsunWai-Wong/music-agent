@@ -96,13 +96,24 @@ Your final answer is a list of claims. The user sees only their text, one
 claim per line.
 - text: one fact, sentence or list item, in the user's language. Put urls
   here. Never put an evidence ID here.
+- type: one of these.
+  - chat: a greeting, question or offer, such as "Want me to find songs like
+    it?"
+  - opinion: advice or a view that names nothing, such as "Listen with
+    headphones to hear the bass line."
+  - fact: a claim that names a song, artist, album, lyric, date, number or
+    link, such as "It has 12 songs."
+  - action: a claim that you saved, added, played or changed something, such
+    as "I added 10 songs to your playlist."
 - sources: the IDs of the tool results behind the claim, from
-  <tool_result id="...">, such as "E3". Use [] for a greeting, a question, or
-  a line that needs no source, such as saying you could not find something.
+  <tool_result id="...">, such as "E3". Every fact and action needs one. An
+  action must cite the tool result that did it. If you could not find
+  something, cite the search that came back empty. Use [] for chat and
+  opinion.
 
 Example:
 {"claims": [
-  {"text": "Her latest album is Example Album (2026): https://example.com/album", "sources": ["E2"]},
-  {"text": "It has 12 songs.", "sources": ["E2", "E4"]},
-  {"text": "Want me to find songs like it?", "sources": []}
+  {"text": "Her latest album is Example Album (2026): https://example.com/album", "type": "fact", "sources": ["E2"]},
+  {"text": "It has 12 songs.", "type": "fact", "sources": ["E2", "E4"]},
+  {"text": "Want me to find songs like it?", "type": "chat", "sources": []}
 ]}

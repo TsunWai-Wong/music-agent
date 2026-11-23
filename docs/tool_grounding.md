@@ -1,0 +1,219 @@
+# Tool grounding: problems and patterns
+
+Review of all 89 traces in Phoenix, from 2026-11-16 to 2026-11-23.
+Every trace used `gemini-3.5-flash-lite`.
+Only 7 of them are in `traces/`. The rest were read from Phoenix at `localhost:6006`.
+
+A grounded answer comes from tool results, not from the model's own memory.
+The agent is grounded when it looks up facts.
+It fails when it builds a list, quotes lyrics, or talks about its own actions.
+
+Part 1 lists the three problems with the traces behind them.
+Part 2 lists the patterns behind the problems.
+Part 3 lists ideas to try.
+
+---
+
+# Part 1: Problems
+
+## Problem 1: It claims an action it never did
+
+**`c517ed8c`** (2026-11-18)
+
+- User: "take note that mz favorite artist is avril lavigne".
+- Agent: "Got it! I've saved Avril Lavigne as your favorite artist."
+- It made zero tool calls.
+- `memory.user_memories` has no row that mentions Avril.
+- No memory extraction ran after this turn.
+
+Why:
+
+- The agent has no save tool.
+- `MemoryWriter` saves in the background. It runs every 6 user turns
+  (`memory_flush_every_turns`), after 900 seconds (`memory_max_age_seconds`),
+  or when the chat exits.
+- The extractor can also decide a turn is not worth saving. An extraction at
+  18:47 that evening returned `{"memories": []}`.
+- `prompts/music.md` says nothing about memory. So the agent can't know if a
+  save happened.
+
+Other action claims were fine:
+
+- Playlists (`2404ead5`, `48a0d511`, `8e2369b0`) matched the `manage_playlist` results.
+- Profile counts ("37 new facts added", "3 added, 3 removed, 34 kept") matched `saved_facts`.
+- Playback (`335b5d80`) reported the Spotify Premium error honestly.
+
+## Problem 2: It answers from its own knowledge
+
+### `f0fc5dea`: "recommend me some new songs based on my taste"
+
+- `list_facts` returned 37 facts (15 current, 22 profile).
+- It ran no search.
+- It named 3 songs: 難道喜歡處處場 (Serrini), 一人分角 (Terence Lam), 廢力 (The Hertz).
+- None of them appear in any tool result. None are on iTunes.
+- So the agent had the profile and still made up songs.
+
+### `3861c929`: "5 songs that have similar vibes as ironic"
+
+- It ran one web search. The Spotalike snippet named Just a Girl, Black Velvet and Every Morning.
+- The answer used only Just a Girl.
+- You Oughta Know, Torn, Why Not and Bitch came from memory.
+- You Oughta Know is cited to Chosic. The Chosic snippet doesn't name it, and the agent never opened the page.
+
+### `53f3dc24`: "i think you got the wrong ironic"
+
+- The search was about Avril's cover, not about similar songs.
+- All 5 songs came from memory: You Learn, Complicated, Superwoman, I'm with You, Cardigan.
+- "Cardigan" by Alanis Morissette and "Superwoman" by Kalan Porter are not on iTunes.
+- The answer even hedges: "(or similar mid-2000s radio rock)".
+
+### `2404ead5`: "10 songs with a similar mood to my favorite song, in a new playlist"
+
+- It picked 善良之歌 by Pandora and ran `analyze_audio` (148 BPM, B major).
+- The search returned nothing about similar songs.
+- 8 of the 10 songs are already in the user's favourites or recent plays from `list_facts`.
+- Two first picks, 頌讚詩 (Jay Fung) and 人神合一 (Eason Chan), are not on Spotify or iTunes.
+  It swapped them for DWBF and 漸漸.
+- The answer says the songs match "the uplifting Cantopop-rock mood". No tool compared moods.
+
+### `8e2369b0`: BTS playlist
+
+- It asked Spotify for "Dynamic" by BTS. The real song is "Dynamite".
+- Spotify caught it and the agent reported it. A small slip, but from memory.
+
+### `9a2d7d4d`: Beyond 嘅專輯《樂與怒》點樣聽會更有味道？
+
+- The appreciation subagent named only 《海闊天空》.
+- The main agent added 《狂人日記》 and 《全是愛》 to the answer.
+- 《狂人日記》 is not on iTunes. Beyond's real track is 《狂人山莊》.
+
+### `275efe41`: 《沉默是金》
+
+- The search returned the full lyrics.
+- The agent quoted 「受盡了冷眼千夫所指」. That line is not in those lyrics.
+- Its other quote, 「笑罵由人，灑脫地做人」, is real and was in the result.
+
+### `6bfcec61`: 富士山下講緊乜？
+
+- The subagent's answer was grounded in Lin Xi's "富士山愛情論".
+- The main agent added 「情人節不要說穿」 and 「想哭就哭吧」 as lyrics.
+- Neither line is in any tool result.
+- The answer then links the real lyrics page, so the quotes look sourced.
+
+### `693f98f1` and `832bba8a`: "build my music profile"
+
+- The skill asks for a summary with "main genres".
+- `spotify_facts.py` returned no genre facts.
+- The agent wrote "Main genres: Canto-pop / Cantopop and HK indie".
+- After `832bba8a`, the memory writer saved "User enjoys Canto-pop and Hong Kong
+  indie music genres." as a profile fact (2026-11-17 14:13).
+- `memory_search` returned that fact again on 2026-11-18.
+- So a made-up line is now a stored fact.
+
+### Small facts from memory
+
+- `f6724085`: U87 is "named after the Neumann U87 microphone".
+- `157dd471`: Forever 1 came out in "August 2022".
+- `f3037992`: the 千夕之爭 story and a 千千闕歌 lyric.
+
+These are true, but no tool returned them.
+The answer reads the same whether the model's memory is right or wrong.
+
+## Problem 3: It ignores the tool result
+
+- `3861c929`: the search named Black Velvet and Every Morning. Both were dropped for songs from memory.
+- `2404ead5`: the `analyze_audio` result was never compared with anything.
+- `ff7f06a2` (see `trace_review.md`): a snippet listed 普通人, 撲克 and 牛鬼蛇神 as 2026 releases. The answer left them out.
+- `356f1a0b` (see `trace_review.md`): the results showed an MV, a teaser and a guitar tutorial. The answer called them live performances.
+
+---
+
+# Part 2: Patterns
+
+## 1. Lookups are grounded, lists are not
+
+Fact questions copy the tool result closely: credits, awards, latest release, concerts, charts.
+`045129b6` copied the 903 award winners exactly from the Ming Pao snippet.
+
+Lists of songs are different.
+A search for "songs like X" returns pages about X, not other songs.
+So the model fills the list from memory.
+
+## 2. The search is mostly for show
+
+It searches, answers from memory, and puts a real link next to the answer.
+59 of the 64 links in answers came from tool results.
+The other 5 are the 4 fake `watch?v=...` links in `d6b300dd` and a generic Spotify page in `335b5d80`.
+So a link check passes, but a claim check fails.
+
+## 3. The main agent adds to the subagent's answer
+
+`music.md` says: "Share the report with its urls. Add no claim it does not make."
+It still adds songs (`9a2d7d4d`) and lyrics (`275efe41`, `6bfcec61`).
+
+## 4. The lyric rule is only in the subagent's prompt
+
+`appreciation.md` says: "Quote a lyric only if you read it on a page."
+`music.md` has no such rule.
+The main agent quotes from memory, even when the real lyrics are in its context.
+
+## 5. Missing data gets filled in
+
+The skill asks for "main genres". The script has none.
+The model invents them, and memory stores them.
+
+## 6. It claims actions it has no tool for
+
+It can't save memory, but nothing tells it that.
+
+---
+
+# Part 3: Ideas to try
+
+- Tell the agent it can't save memory, or give it a small save tool.
+  Then it can only say "saved" after a real tool result.
+- Copy "Quote a lyric only if you read it on a page" into `music.md`.
+- Before listing a recommended song, check it with `search_music`. Drop any song not found.
+- In `skills/build-music-profile/SKILL.md`, say to skip a summary line when the script has no data for it.
+- Add a grounding eval. Flag song names and quotes in an answer that appear in no tool result.
+  A simple string check found most cases above.
+
+---
+
+# GroundingGate
+
+`GroundingGate` in `agent/guardrails/output_guardrail.py` checks each claim in a chat answer.
+It runs on `on_model_stop`. It only logs: it never blocks an answer.
+
+Each claim has a type: `chat`, `opinion`, `fact` or `action`.
+The steps run in order. The first one that fails decides the verdict.
+
+1. `chat` and `opinion` pass as `no_grounding_needed`.
+   A `fact` or `action` with no sources is `no_source`.
+2. A source that is not an evidence ID in this session is `bad_source`.
+3. An `action` must cite a tool result from this run that does not start with `Error:` or `Refused:`.
+   Otherwise it is `action_not_done`.
+
+A claim that passes is `code_passed`.
+If the answer is not claims, the gate logs `grounding_skipped`.
+
+Each verdict is a `grounding_checked` event, keyed by the verdict.
+It is also an event on the `run_loop` span.
+Both carry the claim type and the step that decided it.
+
+Limits:
+
+- The model labels its own claims. It can call a fact `chat` or `opinion`.
+- Step 3 does not check that the cited tool did the claimed action.
+- A tool error that does not start with `Error:` counts as a success.
+
+---
+
+# How this was checked
+
+- The key traces were read by hand.
+- A script pulled bold text, quoted titles and 《》 titles from each answer.
+  It then searched for each one in the user input, chat history and tool results.
+- Suspect songs were looked up on the iTunes Search API.
+  "Not found" is strong evidence, not proof.
+- Memory claims were checked in `memory.user_memories` in Postgres.

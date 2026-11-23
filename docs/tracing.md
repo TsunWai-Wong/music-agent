@@ -35,6 +35,7 @@ run_loop        agent   the question and the answer, total tokens
 - `llm.chat` spans are written by `agent/llm_service.py`, so they work for every provider, including Gemini.
 - They leave out attachments and Gemini thought signatures.
 - A model failover or retry shows as an event on the `llm.chat` span.
+- Grounding verdicts show as `grounding_checked` events on the `run_loop` span. See `docs/tool_grounding.md`.
 
 Each tool span also has:
 
