@@ -201,6 +201,7 @@ def build_agent(
         middleware=middleware,
         memories=store,
         user_id=user_id,
+        answer_as_claims=True,
     )
 
 
@@ -245,6 +246,7 @@ def build_scheduled_agent(
         f"{music}\n\n{prompts.get_prompt('scheduled')}",
         skills=run_skills,
         middleware=middleware,
+        answer_as_claims=True,
     )
 
 

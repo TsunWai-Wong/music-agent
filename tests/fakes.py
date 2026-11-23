@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from pydantic import BaseModel
+
 from agent.decider import DeciderError, DeciderRequest, DeciderResponse, NoulAnswer
 from agent.llm_service import LLMService
 from agent.providers import ChatResponse, Message
@@ -68,6 +70,7 @@ class FakeLLM:
         messages: list[Message],
         system: str | None = None,
         tools: list[ToolSchema] | None = None,
+        text_format: type[BaseModel] | None = None,
     ) -> ChatResponse:
         """Record the call, then reply with the fixed text.
 
@@ -75,6 +78,7 @@ class FakeLLM:
             messages: The conversation.
             system: The system instruction.
             tools: Tools the model may call. Ignored.
+            text_format: The required answer shape. Ignored.
 
         Returns:
             The fixed reply.

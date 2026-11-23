@@ -90,12 +90,19 @@ class OpenAIProvider:
         if tools is not None:
             kwargs["tools"] = [self._build_function_tool(tool) for tool in tools]
 
-        if text_format is not None:
+        if text_format is None:
+            response = self.client.chat.completions.create(**kwargs)
+        elif tools is None:
             response = self.client.chat.completions.parse(
                 response_format=text_format, **kwargs
             )
         else:
-            response = self.client.chat.completions.create(**kwargs)
+            # parse() refuses tools that are not strict, so only send the schema.
+            from openai.lib._parsing import type_to_response_format_param
+
+            response = self.client.chat.completions.create(
+                response_format=type_to_response_format_param(text_format), **kwargs
+            )
 
         return self._parse_response(response)
 

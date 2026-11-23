@@ -1,11 +1,14 @@
-"""Tests for the evidence IDs the agent loop gives tool results."""
+"""Tests for the evidence IDs and the claims answer of the agent loop."""
 
 from __future__ import annotations
 
 from typing import cast
 
+from pydantic import BaseModel
+
 from agent.agent import Agent
-from agent.event_store import TOOL_RESULT, RunState
+from agent.answer import Answer
+from agent.event_store import AGENT_MESSAGE, TOOL_RESULT, RunState
 from agent.guardrails import ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.middleware import MiddlewareRegistry
@@ -26,23 +29,27 @@ class _ScriptedLLM:
             responses: The replies, in order.
         """
         self.responses = iter(responses)
+        self.text_formats: list[type[BaseModel] | None] = []
 
     def send_chat(
         self,
         messages: list[Message],
         system: str | None = None,
         tools: list[ToolSchema] | None = None,
+        text_format: type[BaseModel] | None = None,
     ) -> ChatResponse:
-        """Return the next reply.
+        """Record the answer shape, then return the next reply.
 
         Args:
             messages: The conversation. Ignored.
             system: The system instruction. Ignored.
             tools: Tools the model may call. Ignored.
+            text_format: The required answer shape.
 
         Returns:
             The next reply.
         """
+        self.text_formats.append(text_format)
         return next(self.responses)
 
 
@@ -90,3 +97,58 @@ def test_identical_calls_get_different_evidence_ids() -> None:
         '<tool_result id="E1">',
         '<tool_result id="E2">',
     ]
+
+
+_CLAIMS = (
+    '{"claims": [{"text": "It came out in 2026.", "sources": ["E1"]},'
+    ' {"text": "Want more?", "sources": []}]}'
+)
+
+
+def _ask_once(text: str, answer_as_claims: bool) -> tuple[str, RunState, _ScriptedLLM]:
+    """Run one question that the model answers with the given text.
+
+    Args:
+        text: The model's final message.
+        answer_as_claims: Whether the agent answers as claims.
+
+    Returns:
+        The returned answer, the run and the fake model.
+    """
+    llm = _ScriptedLLM([ChatResponse(text=text)])
+    agent = Agent(
+        Settings(),
+        ToolRegistry(),
+        cast(LLMService, llm),
+        "Help.",
+        answer_as_claims=answer_as_claims,
+    )
+    state = RunState.begin_run("q")
+    return agent.run_loop("q", state=state), state, llm
+
+
+def test_claims_answer_returns_joined_text() -> None:
+    """The user gets the claims' text, and the history keeps the claims."""
+    answer, state, llm = _ask_once(_CLAIMS, answer_as_claims=True)
+
+    assert answer == "It came out in 2026.\nWant more?"
+    assert llm.text_formats == [Answer]
+    assert [e.text for e in state.list_events(AGENT_MESSAGE)] == [_CLAIMS]
+    assert not state.has_event("answer_unparsed")
+
+
+def test_unparsed_answer_returns_raw_text() -> None:
+    """A message that is not claims comes back as is, with an event."""
+    answer, state, _ = _ask_once("Hi there!", answer_as_claims=True)
+
+    assert answer == "Hi there!"
+    assert [e.text for e in state.list_events("answer_unparsed")] == ["Hi there!"]
+
+
+def test_plain_agent_skips_claims() -> None:
+    """Without claims, no shape is asked for and the message is not read."""
+    answer, state, llm = _ask_once(_CLAIMS, answer_as_claims=False)
+
+    assert answer == _CLAIMS
+    assert llm.text_formats == [None]
+    assert not state.has_event("answer_unparsed")

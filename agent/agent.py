@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from openinference.semconv.trace import SpanAttributes
 from opentelemetry import context as otel_context
 
+from .answer import Answer, parse_answer
 from .context_assembler import ContextAssembler
 from .event_store import AGENT_MESSAGE, TOOL_RESULT, USER_MESSAGE, RunState
 from .llm_service import LLMService
@@ -89,6 +90,7 @@ class Agent:
         middleware: MiddlewareRegistry | None = None,
         memories: UserMemoryStore | None = None,
         user_id: str = "",
+        answer_as_claims: bool = False,
     ) -> None:
         """Set up the agent.
 
@@ -101,6 +103,8 @@ class Agent:
             middleware: The guardrail stack.
             memories: The user's memory store.
             user_id: Whose memories to read. Empty disables recall.
+            answer_as_claims: Make the model answer as claims with sources,
+                and return their joined text.
         """
         self.tools = tools
         self.llm = llm
@@ -112,6 +116,7 @@ class Agent:
         self.max_steps = settings.agent_max_steps
         self.memory_types = settings.memory_injected_types
         self.memory_min_confidence = settings.memory_min_inject_confidence
+        self.answer_as_claims = answer_as_claims
 
     def run_loop(
         self,
@@ -226,7 +231,7 @@ class Agent:
             if self._apply_gate("on_model_stop", state, answer):
                 continue
 
-            return self._finish_run(span, state, answer)
+            return self._finish_run(span, state, self._read_answer(state, answer))
 
         raise AgentLoopError(f"Agent did not complete within {max_steps} steps")
 
@@ -274,6 +279,7 @@ class Agent:
                 memories=memories,
             ),
             tools=tool_schemas,
+            text_format=Answer if self.answer_as_claims else None,
         )
 
         usage = response.usage
@@ -292,6 +298,24 @@ class Agent:
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_COMPLETION, completion)
         span.set_attribute(SpanAttributes.LLM_TOKEN_COUNT_TOTAL, prompt + completion)
         return response
+
+    def _read_answer(self, state: RunState, answer: str) -> str:
+        """Return the text the user sees.
+
+        Args:
+            state: The current run.
+            answer: The model's final message.
+
+        Returns:
+            The claims' joined text, or the message as is when it is not claims.
+        """
+        if not self.answer_as_claims:
+            return answer
+        parsed = parse_answer(answer)
+        if parsed is None:
+            state.append_event("run", "answer_unparsed", text=answer)
+            return answer
+        return parsed.join_text()
 
     def _recall_memories(self) -> str | None:
         """Return the user's standing preferences, or None if there are none.
