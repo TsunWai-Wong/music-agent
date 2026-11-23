@@ -92,7 +92,8 @@ class GeminiProvider:
 
         response = self.client.models.generate_content(
             model=model or self.default_model,
-            contents=self._build_contents(messages),
+            # The SDK takes plain dicts, but types them as TypedDicts.
+            contents=self._build_contents(messages),  # type: ignore[arg-type]
             config=types.GenerateContentConfig(**config) if config else None,
         )
         return self._parse_response(response)
@@ -156,8 +157,8 @@ class GeminiProvider:
 
     def _build_content(self, message: Message) -> JsonObject:
         """Translate one Message into a Gemini content."""
-        if message.role == "tool":
-            result = message.tool_result
+        result = message.tool_result
+        if message.role == "tool" and result:
             return {
                 "role": "user",
                 "parts": [
@@ -233,20 +234,23 @@ class GeminiProvider:
     @staticmethod
     def _parse_response(response: GenerateContentResponse) -> ChatResponse:
         """Flatten a Gemini response into a ChatResponse."""
-        parts = response.candidates[0].content.parts or []
+        content = response.candidates[0].content if response.candidates else None
+        if content is None:
+            raise ValueError("Gemini returned no content")
+        parts = content.parts or []
 
-        texts = [p.text for p in parts if getattr(p, "text", None)]
+        texts = [p.text for p in parts if p.text]
         tool_calls = [
             ToolCall(
-                id=GeminiProvider._build_call_id(index, dict(p.function_call.args)),
-                name=p.function_call.name,
-                arguments=dict(p.function_call.args or {}),
+                id=GeminiProvider._build_call_id(index, p.function_call.args or {}),
+                name=p.function_call.name or "",
+                arguments=p.function_call.args or {},
                 signature=base64.b64encode(p.thought_signature).decode()
                 if p.thought_signature
                 else None,
             )
             for index, p in enumerate(parts)
-            if getattr(p, "function_call", None)
+            if p.function_call
         ]
 
         meta = getattr(response, "usage_metadata", None)

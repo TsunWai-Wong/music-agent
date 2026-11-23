@@ -111,8 +111,8 @@ class OpenAIProvider:
 
     def _build_message(self, message: Message) -> JsonObject:
         """Translate one Message into a Chat Completions item."""
-        if message.role == "tool":
-            result = message.tool_result
+        result = message.tool_result
+        if message.role == "tool" and result:
             return {
                 "role": "tool",
                 "tool_call_id": result.call_id,
@@ -203,6 +203,7 @@ class OpenAIProvider:
                 arguments=json.loads(call.function.arguments or "{}"),
             )
             for call in (message.tool_calls or [])
+            if call.type == "function"
         ]
 
         usage = getattr(response, "usage", None)

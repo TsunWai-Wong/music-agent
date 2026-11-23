@@ -289,6 +289,8 @@ class MemoryWriter(Middleware):
         try:
             if verdict.verb == "add":
                 return self.store.add_memory(self.user_id, draft, run_id)
+            if verdict.target_id is None:
+                return None
             if verdict.verb == "update":
                 return self.store.update_memory(
                     self.user_id, verdict.target_id, draft, run_id

@@ -1,7 +1,7 @@
 """Last.fm: listener charts. These are not official sales charts."""
 
 from src.core.errors import ProviderError, guard_parsing
-from src.core.http import HttpClient
+from src.core.http import HttpClient, ParamValue
 from src.core.schema import ChartEntry, parse_int
 
 
@@ -38,7 +38,11 @@ class LastfmAdapter:
         if scope != "global" and not target:
             raise ProviderError(source, f"{scope} chart needs a target")
         method, root, row, target_param = self._pick_method(scope, kind)
-        params = {"method": method, "limit": limit, "format": "json"}
+        params: dict[str, ParamValue] = {
+            "method": method,
+            "limit": limit,
+            "format": "json",
+        }
         if target_param:
             params[target_param] = target
         fetched = self._http.get_json("", params)

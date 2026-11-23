@@ -121,7 +121,7 @@ class PlaybackService:
         if song and track is None:
             return ToolResult(error=f"No song on Spotify matches {song!r}.")
         with guard_parsing(source):
-            uri = track["uri"] if track else None
+            uri = track["uri"] if track else ""
             picked = read_player_item("track", track) if track else None
 
         if action == "play":

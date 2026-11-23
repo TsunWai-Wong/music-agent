@@ -4,6 +4,8 @@ import datetime as dt
 import logging
 import readline  # noqa: F401  Lets input() erase whole Chinese characters.
 from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import cast
 
 import psycopg
 
@@ -98,7 +100,7 @@ def _build_tools(
         settings,
         skills,
         _build_script_backend(settings),
-        Settings.model_config["env_file"],
+        cast(Path, Settings.model_config["env_file"]),
         user_id,
     )
     tools.register_tool("run_skill_script", scripts.run_skill_script)

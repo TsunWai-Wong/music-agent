@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -59,7 +60,7 @@ class ModelChoice(BaseModel):
 def load_chain(
     settings: Settings,
     registry: ModelProviderRegistry,
-    chain: list[ModelChoice | dict] | None = None,
+    chain: Sequence[ModelChoice | dict] | None = None,
 ) -> list[ModelChoice]:
     """Build the list of models to try, in order.
 

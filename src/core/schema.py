@@ -225,7 +225,7 @@ class Playback(Item):
     name: str | None = None
     artist: str | None = None
     # An ad or a local file has no Spotify link.
-    url: str | None = None
+    url: str | None = None  # type: ignore[assignment]
     device: str | None = None
     is_playing: bool | None = None
     queue: list[PlayerItem] = Field(default_factory=list)

@@ -102,8 +102,9 @@ class Browser:
     @property
     def page(self) -> Page:
         """The Playwright page, launching the browser on first access."""
+        self.start_browser()
         if self._page is None:
-            self.start_browser()
+            raise RuntimeError("The browser has no page.")
         return self._page
 
     def start_browser(self) -> Browser:
@@ -150,10 +151,9 @@ class Browser:
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
         traceback: TracebackType | None,
-    ) -> bool:
+    ) -> None:
         """Close the browser and let any exception continue."""
         self.close_browser()
-        return False
 
     def _find_node(self, ref: int) -> Locator:
         """Find an element by its snapshot ref."""

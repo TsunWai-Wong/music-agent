@@ -23,7 +23,7 @@ from .models import JsonObject
 if TYPE_CHECKING:
     from .event_store import RunState
 
-PY_TO_JSON = {
+PY_TO_JSON: dict[object, str] = {
     str: "string",
     int: "integer",
     float: "number",
@@ -188,7 +188,8 @@ class ToolRegistry:
         summary, param_docs = self._parse_docstring(inspect.getdoc(handler) or "")
         hints = get_type_hints(handler)
 
-        properties, required = {}, []
+        properties: dict[str, JsonObject] = {}
+        required: list[str] = []
         for name, param in inspect.signature(handler).parameters.items():
             if wants_state and name == STATE_PARAM:
                 continue

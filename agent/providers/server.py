@@ -30,7 +30,7 @@ from ..models import JsonObject
 try:
     from mlx_vlm.tool_parsers import gemma4 as gemma4_parser
 except ImportError:
-    gemma4_parser = None
+    gemma4_parser = None  # type: ignore[assignment]
     print(
         "warning: gemma4 tool parser not found; tool calls will always "
         "fall back to constrained decoding"
@@ -137,7 +137,8 @@ class Server:
         prepared = self._decode_tool_args(messages)
 
         # After upgrades, check that enable_thinking still applies.
-        return apply_chat_template(
+        # It returns text unless return_messages is set.
+        return apply_chat_template(  # type: ignore[return-value]
             self.processor,
             self.config,
             self._flatten_content(prepared),
@@ -312,7 +313,7 @@ class Server:
         with self.gpu_lock:
             for r in mlx_vlm.stream_generate(
                 self.model,
-                self.processor,
+                self.processor,  # type: ignore[arg-type]
                 prompt,
                 image=images or None,
                 **kwargs,
@@ -423,7 +424,7 @@ class Server:
             finish_reason = "stop"
             for r in mlx_vlm.stream_generate(
                 self.model,
-                self.processor,
+                self.processor,  # type: ignore[arg-type]
                 prompt,
                 image=images or None,
                 max_tokens=self._get_max_tokens(req),

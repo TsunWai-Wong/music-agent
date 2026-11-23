@@ -180,7 +180,7 @@ class SpotifyClient:
         Raises:
             ProviderError: The call failed.
         """
-        params = {
+        params: dict[str, str | int] = {
             "q": query,
             "type": item_type,
             "limit": self._settings.spotify_search_limit,

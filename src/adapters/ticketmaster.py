@@ -80,7 +80,7 @@ class TicketmasterAdapter:
         )
         if not day or not matched:
             return None
-        venue = next(iter(embedded.get("venues") or []), {})
+        venue: JsonObject = next(iter(embedded.get("venues") or []), {})
         return Event(
             source=self._http.source,
             url=entry["url"],
