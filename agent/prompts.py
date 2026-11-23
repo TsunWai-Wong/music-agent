@@ -1,7 +1,7 @@
 """Load prompts from a folder of Markdown files."""
 
+import re
 from pathlib import Path
-from string import Template
 
 
 class PromptRegistry:
@@ -24,11 +24,11 @@ class PromptRegistry:
         }
 
     def get_prompt(self, name: str, **values: str) -> str:
-        """Return a prompt with its $placeholders filled in.
+        """Return a prompt with its {{placeholders}} filled in.
 
         Args:
             name: Prompt name, the file name without .md.
-            **values: A value for each $placeholder.
+            **values: A value for each {{placeholder}}.
 
         Returns:
             The prompt.
@@ -36,4 +36,6 @@ class PromptRegistry:
         Raises:
             KeyError: The prompt or one of its values is missing.
         """
-        return Template(self._prompts[name]).substitute(values)
+        return re.sub(
+            r"\{\{(\w+)\}\}", lambda match: values[match[1]], self._prompts[name]
+        )
