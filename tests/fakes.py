@@ -6,7 +6,14 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from agent.decider import DeciderError, DeciderRequest, DeciderResponse, NoulAnswer
+from agent.decider import (
+    DeciderError,
+    DeciderRequest,
+    DeciderResponse,
+    NoulAnswer,
+    ScoreAnswer,
+    ScoreQuestion,
+)
 from agent.llm_service import LLMService
 from agent.providers import ChatResponse, Message
 from agent.tool_registry import ToolSchema
@@ -17,16 +24,21 @@ class FakeDecider:
     """Answer with fixed scores, or fail, and keep every request."""
 
     def __init__(
-        self, scores: dict[str, float], error: DeciderError | None = None
+        self,
+        scores: dict[str, float],
+        error: DeciderError | None = None,
+        ratings: dict[str, float] | None = None,
     ) -> None:
         """Set the answers.
 
         Args:
-            scores: The probability of yes for each question name.
+            scores: The probability of yes for each yes/no question name.
             error: Raised instead of answering, if given.
+            ratings: The score for each score question name.
         """
         self.scores = scores
         self.error = error
+        self.ratings = ratings or {}
         self.requests: list[DeciderRequest] = []
 
     def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
@@ -36,7 +48,8 @@ class FakeDecider:
             request: The state and the questions.
 
         Returns:
-            One yes/no answer for each score.
+            One yes/no answer for each score, and one score answer for each
+            rating, with the question's levels as its legend.
 
         Raises:
             DeciderError: If an error was given.
@@ -44,10 +57,15 @@ class FakeDecider:
         self.requests.append(request)
         if self.error:
             raise self.error
-        answers = {
+        answers: dict[str, NoulAnswer | ScoreAnswer] = {
             name: NoulAnswer(type="noul", noul=score)
             for name, score in self.scores.items()
         }
+        for name, score in self.ratings.items():
+            question = request.questions[name]
+            assert isinstance(question, ScoreQuestion)
+            legend = {str(level): text for level, text in enumerate(question.criteria)}
+            answers[name] = ScoreAnswer(type="score", score=score, legend=legend)
         return DeciderResponse(model="fake", answers=answers)
 
 

@@ -1,13 +1,59 @@
-"""Tests for the grounding gate's code checks."""
+"""Tests for the grounding gate's code checks and its decider step."""
 
 import json
 
 import pytest
 
+from agent.decider import DeciderError, DeciderErrorKind
 from agent.event_store import TOOL_RESULT, RunState
 from agent.guardrails import GroundingGate
 from agent.middleware import CONTINUE
+from agent.prompts import PromptRegistry
 from agent.providers import Message
+from src.config import Settings
+from tests.fakes import FakeDecider
+
+
+@pytest.fixture
+def settings() -> Settings:
+    """Return the settings with a pass threshold of 0.75.
+
+    Returns:
+        The settings.
+    """
+    return Settings().model_copy(update={"grounding_pass_threshold": 0.75})
+
+
+def _make_gate(settings: Settings, decider: FakeDecider | None = None) -> GroundingGate:
+    """Build a gate with the repo's prompts.
+
+    Args:
+        settings: Application settings.
+        decider: The fake decider. None skips the decider step.
+
+    Returns:
+        The gate.
+    """
+    return GroundingGate(settings, PromptRegistry(settings.prompts_dir), decider)
+
+
+def _write_answer(*claims: tuple[str, str, list[str]]) -> str:
+    """Write an answer as claims.
+
+    Args:
+        *claims: Each claim's text, type and sources.
+
+    Returns:
+        The answer as JSON.
+    """
+    return json.dumps(
+        {
+            "claims": [
+                {"text": text, "type": claim_type, "sources": sources}
+                for text, claim_type, sources in claims
+            ]
+        }
+    )
 
 
 def _add_result(state: RunState, output: str) -> str:
@@ -42,10 +88,9 @@ def _check_claim(
     Returns:
         The verdict and the step that decided it.
     """
-    claim = {"text": text, "type": claim_type, "sources": sources}
-    answer = json.dumps({"claims": [claim]})
+    answer = _write_answer((text, claim_type, sources))
 
-    assert GroundingGate().on_model_stop(state, answer) == CONTINUE
+    assert _make_gate(Settings()).on_model_stop(state, answer) == CONTINUE
 
     event = state.get_last_event("grounding_checked")
     assert event is not None
@@ -114,10 +159,110 @@ def test_action_from_an_earlier_run_is_not_done() -> None:
     assert _check_claim(second, "action", [evidence_id]) == ("action_not_done", 3)
 
 
-def test_plain_text_is_skipped() -> None:
+def test_plain_text_is_skipped(settings: Settings) -> None:
     """An answer that is not claims is not checked."""
     state = RunState.begin_run("q")
 
-    assert GroundingGate().on_model_stop(state, "Hi there!") == CONTINUE
+    assert _make_gate(settings).on_model_stop(state, "Hi there!") == CONTINUE
     assert state.has_event("grounding_skipped")
     assert not state.has_event("grounding_checked")
+
+
+@pytest.mark.parametrize(
+    ("score", "verdict"),
+    [
+        (2.0, "supported"),
+        (1.5, "supported"),
+        (1.4, "not_supported"),
+        (0.6, "not_supported"),
+        (0.4, "contradicted"),
+    ],
+)
+def test_decider_rates_code_passed_claim(
+    settings: Settings, score: float, verdict: str
+) -> None:
+    """A score at the threshold passes, and a lower one gets the nearer level.
+
+    Args:
+        settings: Application settings.
+        score: The decider's score, from 0 to 2.
+        verdict: The expected verdict.
+    """
+    state = RunState.begin_run("q")
+    evidence_id = _add_result(state, "lyrics")
+    decider = FakeDecider({}, ratings={"claim_0": score})
+
+    answer = _write_answer(("「笑罵由人」", "fact", [evidence_id]))
+    _make_gate(settings, decider).on_model_stop(state, answer)
+
+    event = state.get_last_event("grounding_checked")
+    assert event is not None
+    assert (event.key, event.data["step"], event.data["score"]) == (verdict, 4, score)
+
+
+def test_one_request_rates_only_code_passed_claims(settings: Settings) -> None:
+    """Only code_passed claims are asked, with their cited results cut to the limit."""
+    settings = settings.model_copy(update={"grounding_result_max_chars": 5})
+    state = RunState.begin_run("q")
+    lyrics = _add_result(state, "abcdefgh")
+    _add_result(state, "not cited")
+    decider = FakeDecider({}, ratings={"claim_1": 2.0})
+
+    answer = _write_answer(("Hi!", "chat", []), ("「abc」", "fact", [lyrics]))
+    _make_gate(settings, decider).on_model_stop(state, answer)
+
+    [request] = decider.requests
+    assert request.state == f"[Result {lyrics}]\nabcde"
+    assert list(request.questions) == ["claim_1"]
+    question = request.questions["claim_1"]
+    assert question.type == "score"
+    assert question.criteria == ["contradicted", "not supported", "supported"]
+    assert "Type: fact" in question.instructions
+    assert f"Cites: {lyrics}" in question.instructions
+    assert "Claim: 「abc」" in question.instructions
+    verdicts = [e.key for e in state.list_events("grounding_checked")]
+    assert verdicts == ["no_grounding_needed", "supported"]
+
+
+def test_no_request_without_code_passed_claims(settings: Settings) -> None:
+    """The decider is not asked when no claim passed the code checks."""
+    decider = FakeDecider({})
+
+    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+    _make_gate(settings, decider).on_model_stop(RunState.begin_run("hi"), answer)
+
+    assert decider.requests == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        DeciderError(
+            DeciderErrorKind.TIMEOUT,
+            "The decider did not answer in time.",
+            retryable=False,
+        ),
+        None,
+    ],
+)
+def test_decider_failure_keeps_code_passed(
+    settings: Settings, error: DeciderError | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A decider error or a missing answer is logged, and claims stay code_passed.
+
+    Args:
+        settings: Application settings.
+        error: The decider's error. None gives no answer instead.
+        caplog: Captures the warning.
+    """
+    state = RunState.begin_run("q")
+    evidence_id = _add_result(state, "lyrics")
+
+    answer = _write_answer(("「笑罵由人」", "fact", [evidence_id]))
+    _make_gate(settings, FakeDecider({}, error)).on_model_stop(state, answer)
+
+    assert state.has_event("grounding_check_failed")
+    assert "grounding check failed" in caplog.text
+    event = state.get_last_event("grounding_checked")
+    assert event is not None
+    assert (event.key, event.data["step"]) == ("code_passed", 2)

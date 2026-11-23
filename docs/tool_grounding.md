@@ -193,19 +193,30 @@ The steps run in order. The first one that fails decides the verdict.
 2. A source that is not an evidence ID in this session is `bad_source`.
 3. An `action` must cite a tool result from this run that does not start with `Error:` or `Refused:`.
    Otherwise it is `action_not_done`.
+4. The decider rates each claim that passed steps 1 to 3 against its cited results.
+   All claims go in one request. The question is in `prompts/grounding.md`.
+   The levels are `contradicted`, `not supported` and `supported`.
+   A score at or above `grounding_pass_threshold` is `supported`.
+   A lower score gets the nearer level: `contradicted` or `not_supported`.
 
-A claim that passes is `code_passed`.
+A claim that passes steps 1 to 3 is `code_passed`.
+It stays `code_passed` if `DECIDER_URL` is not set or the decider fails.
+A failure is logged as a `grounding_check_failed` event and a warning.
 If the answer is not claims, the gate logs `grounding_skipped`.
 
 Each verdict is a `grounding_checked` event, keyed by the verdict.
 It is also an event on the `run_loop` span.
-Both carry the claim type and the step that decided it.
+Both carry the claim type, the step that decided it and the decider's score.
+The score is empty when the decider did not rate the claim.
 
 Limits:
 
 - The model labels its own claims. It can call a fact `chat` or `opinion`.
-- Step 3 does not check that the cited tool did the claimed action.
+- Without the decider, nothing checks that the cited tool did the claimed action.
 - A tool error that does not start with `Error:` counts as a success.
+- The decider reads only the first `grounding_result_max_chars` of each result.
+  A quote later on a long page reads as `not_supported`.
+- The decider call runs before the answer is returned, so it adds latency.
 
 ---
 

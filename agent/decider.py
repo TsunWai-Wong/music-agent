@@ -172,6 +172,28 @@ class DeciderResponse(BaseModel):
     usage: DeciderUsage | None = None
     latency_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
+    def read_answer[T: (NoulAnswer, ScoreAnswer)](self, name: str, kind: type[T]) -> T:
+        """Return the answer to one question.
+
+        Args:
+            name: The question's name.
+            kind: The answer's class, ``NoulAnswer`` or ``ScoreAnswer``.
+
+        Returns:
+            The answer.
+
+        Raises:
+            DeciderError: The answer is missing or of another kind.
+        """
+        answer = self.answers.get(name)
+        if not isinstance(answer, kind):
+            raise DeciderError(
+                DeciderErrorKind.INVALID_RESPONSE,
+                f"The decider gave no {kind.__name__} to {name}.",
+                retryable=False,
+            )
+        return answer
+
 
 class CloudflareEnvelope(BaseModel):
     """Cloudflare's wrapper around the response of a model on Workers AI.

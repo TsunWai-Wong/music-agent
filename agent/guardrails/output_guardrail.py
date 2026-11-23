@@ -9,12 +9,21 @@ from typing import TYPE_CHECKING
 from opentelemetry import trace
 
 from ..answer import Claim, parse_answer
+from ..decider import (
+    Decider,
+    DeciderError,
+    DeciderRequest,
+    ScoreAnswer,
+    ScoreQuestion,
+)
 from ..event_store import TOOL_RESULT, RunState
 from ..middleware import CONTINUE, Decision, Inject, Middleware, Pause, Stop
 from ..subagents import Mode, SubAgentRegistry, SubTask
 
 if TYPE_CHECKING:
     from src.config import Settings
+
+    from ..prompts import PromptRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -108,13 +117,30 @@ class ReviewGate(Middleware):
 
 
 class GroundingGate(Middleware):
-    """Check each claim's sources with code, and log a verdict.
+    """Check each claim with code, then with the decider, and log a verdict.
 
     Log only: it never blocks an answer. See docs/tool_grounding.md.
     """
 
     # Set by tool_registry.py and agent.py, so not tunable.
     FAILED_PREFIXES = ("Error:", "Refused:")
+    # The decider's levels, lowest first.
+    LEVELS = ["contradicted", "not supported", "supported"]
+
+    def __init__(
+        self, settings: Settings, prompts: PromptRegistry, decider: Decider | None
+    ) -> None:
+        """Set up the gate.
+
+        Args:
+            settings: Application settings.
+            prompts: Where the grounding prompt is read from.
+            decider: Rates the claims that pass the code checks. None skips it.
+        """
+        self._prompts = prompts
+        self._decider = decider
+        self._pass_threshold = settings.grounding_pass_threshold
+        self._result_max_chars = settings.grounding_result_max_chars
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
         """Check every claim in the answer, then let it through.
@@ -133,8 +159,8 @@ class GroundingGate(Middleware):
             span.add_event("grounding_skipped")
             return CONTINUE
 
-        session_ids = {
-            str(e.data["evidence_id"])
+        results = {
+            str(e.data["evidence_id"]): self._read_output(e.text)
             for e in state.event_store.list_events(TOOL_RESULT)
             if "evidence_id" in e.data
         }
@@ -144,14 +170,28 @@ class GroundingGate(Middleware):
             if "evidence_id" in e.data
             and not self._read_output(e.text).startswith(self.FAILED_PREFIXES)
         }
-        for claim in parsed.claims:
-            verdict, step = self._check_claim(claim, session_ids, done_ids)
+        session_ids = set(results)
+        checks = [
+            self._check_claim(claim, session_ids, done_ids) for claim in parsed.claims
+        ]
+        passed = {
+            index: parsed.claims[index]
+            for index, (verdict, _) in enumerate(checks)
+            if verdict == "code_passed"
+        }
+        ratings = self._rate_claims(state, passed, results)
+        for index, claim in enumerate(parsed.claims):
+            verdict, step = checks[index]
+            rating = ratings.get(index)
+            if rating is not None:
+                verdict, step = self._pick_verdict(rating), 4
             event = state.append_event(
                 "on_model_stop",
                 "grounding_checked",
                 key=verdict,
                 verdict=verdict,
                 step=step,
+                score=None if rating is None else rating.score,
                 claim_type=claim.type,
                 claim=claim.text,
                 sources=claim.sources,
@@ -159,9 +199,82 @@ class GroundingGate(Middleware):
             span.add_event("grounding_checked", event.data)
         return CONTINUE
 
+    def _rate_claims(
+        self, state: RunState, claims: dict[int, Claim], results: dict[str, str]
+    ) -> dict[int, ScoreAnswer]:
+        """Ask the decider to rate claims against their cited results.
+
+        All claims go in one request. A failure is logged with a warning.
+
+        Args:
+            state: The current run.
+            claims: The claims that passed the code checks, by their place.
+            results: Every tool result in the session, by evidence ID.
+
+        Returns:
+            Each claim's rating, by its place. Empty if there is no decider or
+            it failed.
+        """
+        if self._decider is None or not claims:
+            return {}
+        cited = dict.fromkeys(s for claim in claims.values() for s in claim.sources)
+        request = DeciderRequest(
+            state="\n\n".join(
+                f"[Result {s}]\n{results[s][: self._result_max_chars]}" for s in cited
+            ),
+            questions={
+                f"claim_{index}": self._build_question(claim)
+                for index, claim in claims.items()
+            },
+        )
+        try:
+            response = self._decider.ask_questions(request)
+            return {
+                index: response.read_answer(f"claim_{index}", ScoreAnswer)
+                for index in claims
+            }
+        except DeciderError as error:
+            event = state.append_event(
+                "on_model_stop", "grounding_check_failed", error=str(error)
+            )
+            trace.get_current_span().add_event("grounding_check_failed", event.data)
+            logger.warning("grounding check failed: %s", error)
+            return {}
+
+    def _build_question(self, claim: Claim) -> ScoreQuestion:
+        """Write the decider's question for one claim.
+
+        Args:
+            claim: The claim.
+
+        Returns:
+            The question, rated against LEVELS.
+        """
+        instructions = self._prompts.get_prompt(
+            "grounding",
+            claim_type=claim.type,
+            claim=claim.text,
+            sources=", ".join(claim.sources),
+        )
+        return ScoreQuestion(instructions=instructions, criteria=self.LEVELS)
+
+    def _pick_verdict(self, rating: ScoreAnswer) -> str:
+        """Turn the decider's rating into a verdict.
+
+        Args:
+            rating: The decider's rating of one claim.
+
+        Returns:
+            supported at or above the pass threshold. Below it, the nearer of
+            contradicted and not_supported.
+        """
+        if rating.fraction >= self._pass_threshold:
+            return "supported"
+        return "contradicted" if round(rating.score) == 0 else "not_supported"
+
     @staticmethod
     def _read_output(text: str) -> str:
-        """Return a recorded tool result without its opening tag.
+        """Return a recorded tool result without its tags.
 
         Args:
             text: The tool result as the model read it.
@@ -170,8 +283,8 @@ class GroundingGate(Middleware):
             The text inside <tool_result>.
         """
         if text.startswith("<tool_result"):
-            return text.split("\n", 1)[-1]
-        return text
+            text = text.split("\n", 1)[-1]
+        return text.split("\n</tool_result>", 1)[0]
 
     @staticmethod
     def _check_claim(

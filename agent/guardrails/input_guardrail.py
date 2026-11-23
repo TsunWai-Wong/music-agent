@@ -9,9 +9,7 @@ from typing import TYPE_CHECKING
 from ..decider import (
     Decider,
     DeciderError,
-    DeciderErrorKind,
     DeciderRequest,
-    DeciderResponse,
     NoulAnswer,
     NoulQuestion,
 )
@@ -136,8 +134,8 @@ class InputGuard(Middleware):
         )
         response = self._decider.ask_questions(request)
         return (
-            self._read_score(response, "injection"),
-            self._read_score(response, "off_topic"),
+            response.read_answer("injection", NoulAnswer).noul,
+            response.read_answer("off_topic", NoulAnswer).noul,
         )
 
     def _build_state(self, state: RunState, question: str) -> str:
@@ -171,29 +169,6 @@ class InputGuard(Middleware):
             if event.kind == AGENT_MESSAGE and event.text:
                 return event.text
         return ""
-
-    @staticmethod
-    def _read_score(response: DeciderResponse, name: str) -> float:
-        """Read one yes/no answer from the decider's response.
-
-        Args:
-            response: The decider's response.
-            name: The question's name.
-
-        Returns:
-            The probability of yes.
-
-        Raises:
-            DeciderError: The answer is missing or is not a yes/no answer.
-        """
-        answer = response.answers.get(name)
-        if not isinstance(answer, NoulAnswer):
-            raise DeciderError(
-                DeciderErrorKind.INVALID_RESPONSE,
-                f"The decider gave no yes/no answer to {name}.",
-                retryable=False,
-            )
-        return answer.noul
 
     def _pick_label(self, injection: float, off_topic: float) -> InputLabel:
         """Turn the two scores into one label. INJECTION is checked first.
