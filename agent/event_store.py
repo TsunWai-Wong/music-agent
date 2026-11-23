@@ -327,9 +327,12 @@ class RunState:
         event = self.get_last_event("artifact_hashed")
         return event.key if event else ""
 
-    @property
-    def attempts(self) -> int:
-        """How many model calls this run has made."""
+    def count_steps(self) -> int:
+        """Count this run's steps. Each step makes one model call.
+
+        Returns:
+            The number of steps.
+        """
         return self.count_events("model_call")
 
     @property

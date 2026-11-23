@@ -3,7 +3,7 @@
 Invariants always run and fail closed. Judgments cost money and may fail open.
 """
 
-from .agent_guardrail import AttemptBudget
+from .agent_guardrail import StepBudget
 from .input_guardrail import InputGuard, InputLabel
 from .output_guardrail import ReviewGate, hash_text
 from .tool_guardrail import (
@@ -16,7 +16,7 @@ from .tool_guardrail import (
 )
 
 __all__ = [
-    "AttemptBudget",
+    "StepBudget",
     "HumanApproval",
     "InputGuard",
     "InputLabel",

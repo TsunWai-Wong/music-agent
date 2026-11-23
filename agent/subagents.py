@@ -75,7 +75,7 @@ class SubResult(BaseModel):
     ok: bool
     text: str = ""
     tokens: int = 0
-    turns: int = 0
+    steps: int = 0
     run_id: str = ""
     error: str = ""
 
@@ -89,7 +89,7 @@ class SubAgentSpec:
 
     name: str
     build: Callable[[], Agent]
-    max_turns: int
+    max_steps: int
     max_depth: int
     default_mode: Mode = Mode.BLOCKING
     # Read by the model only when exposed as a tool.
@@ -137,7 +137,7 @@ class SubAgentRegistry:
         name: str,
         build: Callable[[], Agent],
         default_mode: Mode = Mode.BLOCKING,
-        max_turns: int | None = None,
+        max_steps: int | None = None,
         max_depth: int | None = None,
         tool_description: str = "",
     ) -> SubAgentRegistry:
@@ -147,7 +147,7 @@ class SubAgentRegistry:
             name: Its name.
             build: A factory that builds a fresh agent.
             default_mode: When callers collect its result.
-            max_turns: Its turn limit. None uses the configured one.
+            max_steps: Its step limit. None uses the configured one.
             max_depth: Its depth limit. None uses the configured one.
             tool_description: What the model reads if it is exposed as a tool.
 
@@ -158,8 +158,8 @@ class SubAgentRegistry:
             name=name,
             build=build,
             default_mode=default_mode,
-            max_turns=(
-                self.settings.subagent_max_turns if max_turns is None else max_turns
+            max_steps=(
+                self.settings.subagent_max_steps if max_steps is None else max_steps
             ),
             max_depth=(
                 self.settings.subagent_max_depth if max_depth is None else max_depth
@@ -185,7 +185,7 @@ class SubAgentRegistry:
     def describe_agents(self) -> str:
         """Return the registered sub-agents as text."""
         return "\n".join(
-            f"{s.name} [{s.default_mode.value}] turns={s.max_turns} depth<={s.max_depth}"
+            f"{s.name} [{s.default_mode.value}] steps={s.max_steps} depth<={s.max_depth}"
             for s in self._specs.values()
         ) or "(no sub-agents registered)"
 
@@ -238,7 +238,7 @@ class SubAgentRegistry:
                     try:
                         agent = spec.build()
                         text = agent.run_loop(
-                            task.render_brief(), state=child, max_turns=spec.max_turns
+                            task.render_brief(), state=child, max_steps=spec.max_steps
                         )
                         span.set_output(text or "")
                         state.append_event(
@@ -254,7 +254,7 @@ class SubAgentRegistry:
                             ok=True,
                             text=text or "",
                             tokens=child.total_tokens,
-                            turns=child.attempts,
+                            steps=child.count_steps(),
                             run_id=child.run_id,
                         )
                     except Exception as error:

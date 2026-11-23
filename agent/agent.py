@@ -40,7 +40,7 @@ tracer = get_tracer(__name__)
 
 
 class AgentLoopError(Exception):
-    """The agent did not finish within its turn limit."""
+    """The agent did not finish within its step limit."""
 
 
 class RunPaused(Exception):
@@ -53,7 +53,7 @@ class RunPaused(Exception):
 
         Args:
             state: The paused run.
-            pending: The model turn whose tools have not run, if any.
+            pending: The model reply whose tools have not run, if any.
             decision: The pause, with its question and key.
         """
         super().__init__(decision.question)
@@ -109,7 +109,7 @@ class Agent:
         self.middleware = middleware or MiddlewareRegistry()
         self.memories = memories
         self.user_id = user_id
-        self.max_turns = settings.agent_max_turns
+        self.max_steps = settings.agent_max_steps
         self.memory_types = settings.memory_injected_types
         self.memory_min_confidence = settings.memory_min_inject_confidence
 
@@ -119,7 +119,7 @@ class Agent:
         *,
         session: Session | None = None,
         state: RunState | None = None,
-        max_turns: int | None = None,
+        max_steps: int | None = None,
         files: list[str] | None = None,
         pending: ChatResponse | None = None,
     ) -> str:
@@ -129,30 +129,30 @@ class Agent:
             question: The user's question. None when resuming.
             session: Start a new run in this session.
             state: Continue this run. Takes priority over session.
-            max_turns: Turn limit for this run, instead of the configured one.
+            max_steps: Step limit for this run, instead of the configured one.
             files: Attachments for the question.
-            pending: A model turn whose tools still need to run.
+            pending: A model reply whose tools still need to run.
 
         Returns:
             The answer.
 
         Raises:
             RunPaused: A middleware wants a human. Pass it to resume_run().
-            AgentLoopError: The turn limit was reached.
+            AgentLoopError: The step limit was reached.
         """
         state = state or (
             session.begin_run(question or "")
             if session
             else RunState.begin_run(question or "")
         )
-        turns = self.max_turns if max_turns is None else max_turns
+        steps = self.max_steps if max_steps is None else max_steps
         with tracer.start_as_current_span(
             "run_loop", openinference_span_kind="agent"
         ) as span:
             # Never the attachments: base64 on a span is huge.
             span.set_input(question or state.task)
             try:
-                return self._drive_loop(state, question, turns, span, files, pending)
+                return self._drive_loop(state, question, steps, span, files, pending)
             except _Halted as halted:
                 return self._finish_run(span, state, halted.reason)
 
@@ -161,7 +161,7 @@ class Agent:
         paused: RunPaused,
         approved: bool,
         note: str = "",
-        max_turns: int | None = None,
+        max_steps: int | None = None,
     ) -> str:
         """Answer a pause and continue the run.
 
@@ -169,7 +169,7 @@ class Agent:
             paused: The pause being answered.
             approved: Whether the person approved.
             note: The person's note.
-            max_turns: Turn limit for this run, instead of the configured one.
+            max_steps: Step limit for this run, instead of the configured one.
 
         Returns:
             The answer.
@@ -185,14 +185,14 @@ class Agent:
             "on_resume", state, HumanDecision(approved, paused.key, note)
         )
         return self.run_loop(
-            None, state=state, max_turns=max_turns, pending=paused.pending
+            None, state=state, max_steps=max_steps, pending=paused.pending
         )
 
     def _drive_loop(
         self,
         state: RunState,
         question: str | None,
-        max_turns: int,
+        max_steps: int,
         span: OpenInferenceSpan,
         files: list[str] | None,
         pending: ChatResponse | None,
@@ -209,7 +209,7 @@ class Agent:
         tool_schemas = self.tools.get_schemas()
         memories = self._recall_memories()
 
-        for _ in range(max_turns):
+        for _ in range(max_steps):
             if pending is not None:
                 response, pending = pending, None
             else:
@@ -228,7 +228,7 @@ class Agent:
 
             return self._finish_run(span, state, answer)
 
-        raise AgentLoopError(f"Agent did not complete within {max_turns} turns")
+        raise AgentLoopError(f"Agent did not complete within {max_steps} steps")
 
     def _apply_gate(self, seam: str, state: RunState, *args: str) -> bool:
         """Fire one whole-run seam and act on its decision.
