@@ -20,10 +20,11 @@ from agent.providers.fallback import AllModelsFailed
 from agent.session import Session
 from agent.skill_scripts import HostScriptBackend, ScriptBackend, SkillScriptRunner
 from agent.skills import SkillRegistry
+from agent.subagents import SubAgentRegistry
 from agent.tool_registry import ToolRegistry
 from src.config import Settings, SkillScriptBackend
 from src.services import Services, build_services
-from src.tools import register_all
+from src.tools import register_all, register_appreciation_tools
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,53 @@ def _build_tools(
     return tools
 
 
+def build_appreciation_agent(
+    settings: Settings, prompts: PromptRegistry, services: Services
+) -> Agent:
+    """Build the sub-agent that researches one song or album.
+
+    It has only read-only research tools, and no skills, memory or guard.
+
+    Args:
+        settings: Application settings.
+        prompts: Where the appreciation prompt is read from.
+        services: The services behind the research tools.
+
+    Returns:
+        The agent.
+    """
+    tools = ToolRegistry()
+    register_appreciation_tools(tools, services)
+    middleware = MiddlewareRegistry()
+    middleware.register_middleware(ToolResultSanitizer(settings))
+    return Agent(
+        settings,
+        tools,
+        LLMService(settings),
+        prompts.get_prompt("appreciation"),
+        middleware=middleware,
+    )
+
+
+def build_subagents(
+    settings: Settings, prompts: PromptRegistry, services: Services
+) -> SubAgentRegistry:
+    """Build the registry of sub-agents the main agent can start.
+
+    Args:
+        settings: Application settings.
+        prompts: Where the sub-agent prompts are read from.
+        services: The services behind the sub-agent tools.
+
+    Returns:
+        The registry.
+    """
+    return SubAgentRegistry(settings).register_agent(
+        settings.appreciation_agent_name,
+        lambda: build_appreciation_agent(settings, prompts, services),
+    )
+
+
 def build_agent(
     settings: Settings,
     prompts: PromptRegistry,
@@ -117,7 +165,10 @@ def build_agent(
     """
     user_id = settings.memory_default_user_id
     skills = SkillRegistry(settings)
-    tools = _build_tools(settings, skills, build_services(settings, user_id), user_id)
+    services = build_services(settings, user_id)
+    tools = _build_tools(settings, skills, services, user_id)
+    # Unused until #66 adds the tool that starts it.
+    build_subagents(settings, prompts, services)
     llm = LLMService(settings)
     middleware = MiddlewareRegistry()
     guard = _build_input_guard(settings, llm, prompts)

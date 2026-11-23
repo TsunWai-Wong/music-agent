@@ -42,3 +42,21 @@ def register_all(registry: ToolRegistry, services: Services) -> None:
     for tool in spotify_tools:
         # They change the user's Spotify, so calls must run in order.
         registry.register_tool(tool.__name__, tool, parallel_safe=False)
+
+
+def register_appreciation_tools(registry: ToolRegistry, services: Services) -> None:
+    """Add the read-only research tools the appreciation sub-agent uses.
+
+    Args:
+        registry: The registry the sub-agent reads.
+        services: The services behind the tools.
+    """
+    tools = [
+        *build_news_web_tools(services.news),
+        *build_webpage_tools(services.webpages),
+        *build_music_info_tools(services.catalog),
+        *build_performance_tools(services.performances),
+        *build_audio_tools(services.audio),
+    ]
+    for tool in tools:
+        registry.register_tool(tool.__name__, tool, parallel_safe=True)
