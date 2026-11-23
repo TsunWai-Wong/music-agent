@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from collections.abc import Iterator
@@ -68,6 +69,7 @@ class EventStore:
     """Append-only log of a session. No update and no delete.
 
     Readers take an optional run_id. None means the whole session.
+    Writes are locked, so threads get unique seqs. Reads are not locked.
     """
 
     def __init__(self, events: list[Event] | None = None) -> None:
@@ -77,6 +79,7 @@ class EventStore:
             events: Events to load.
         """
         self._events: list[Event] = list(events or [])
+        self._lock = threading.Lock()
 
     def append_event(
         self,
@@ -105,18 +108,19 @@ class EventStore:
         Returns:
             The new event.
         """
-        event = Event(
-            seq=len(self._events),
-            run_id=run_id,
-            seam=seam,
-            kind=kind,
-            key=key,
-            data=data,
-            text=text,
-            payload=payload,
-            depth=depth,
-        )
-        self._events.append(event)
+        with self._lock:
+            event = Event(
+                seq=len(self._events),
+                run_id=run_id,
+                seam=seam,
+                kind=kind,
+                key=key,
+                data=data,
+                text=text,
+                payload=payload,
+                depth=depth,
+            )
+            self._events.append(event)
         return event
 
     def list_events(
