@@ -39,3 +39,19 @@ def test_parent_history_skips_sub_agent_events() -> None:
     registry.start_agent("helper", SubTask(task="CHILD brief"), parent)
 
     assert [e.text for e in parent.list_history()] == ["PARENT question"]
+
+
+def test_expose_as_tool_names_tool() -> None:
+    """An exposed sub-agent's tool name starts with delegate_agent_."""
+    settings = Settings()
+    registry = SubAgentRegistry(settings).register_agent(
+        "helper",
+        lambda: Agent(
+            settings, ToolRegistry(), cast(LLMService, FakeLLM("done")), "Help."
+        ),
+    )
+    tools = ToolRegistry()
+
+    registry.expose_as_tool(tools, "helper")
+
+    assert [schema.name for schema in tools.get_schemas()] == ["delegate_agent_helper"]

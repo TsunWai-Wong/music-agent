@@ -24,7 +24,11 @@ from agent.subagents import SubAgentRegistry
 from agent.tool_registry import ToolRegistry
 from src.config import Settings, SkillScriptBackend
 from src.services import Services, build_services
-from src.tools import register_all, register_appreciation_tools
+from src.tools import (
+    register_all,
+    register_appreciation_tools,
+    register_subagent_tools,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -167,8 +171,8 @@ def build_agent(
     skills = SkillRegistry(settings)
     services = build_services(settings, user_id)
     tools = _build_tools(settings, skills, services, user_id)
-    # Unused until #66 adds the tool that starts it.
-    build_subagents(settings, prompts, services)
+    subagents = build_subagents(settings, prompts, services)
+    register_subagent_tools(tools, subagents, settings.appreciation_agent_name)
     llm = LLMService(settings)
     middleware = MiddlewareRegistry()
     guard = _build_input_guard(settings, llm, prompts)

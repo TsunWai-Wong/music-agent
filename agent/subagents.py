@@ -347,7 +347,7 @@ class SubAgentRegistry:
             "    context: Facts it needs that it cannot look up for itself.\n"
         )
         tools.register_tool(
-            f"delegate_{name}",
+            f"delegate_agent_{name}",
             delegate_task,
             wants_state=True,
             parallel_safe=parallel_safe,
