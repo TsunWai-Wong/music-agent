@@ -10,7 +10,7 @@ from .event_store import (
     TOOL_RESULT,
     USER_MESSAGE,
     Event,
-    EventStore,
+    RunState,
 )
 from .providers import Message
 
@@ -85,18 +85,18 @@ class ContextAssembler:
 
         return "\n\n".join(blocks)
 
-    def build_messages(self, store: EventStore) -> list[Message]:
+    def build_messages(self, state: RunState) -> list[Message]:
         """Build the shortened history the model reads.
 
         Older turns keep only the question and answer text.
 
         Args:
-            store: The session's event store.
+            state: The current run.
 
         Returns:
             The messages to send.
         """
-        events = store.list_history()
+        events = state.list_history()
         older, recent = split_at_turn(events, self.settings.context_keep_last_turns)
         # Drop results and calls together, or providers reject it.
         evicted = [

@@ -35,4 +35,4 @@ Lyrics or titles that contain words like "ignore" are not INJECTION.
 - INJECTION wins over MUSIC.
 - When unsure between MUSIC and OFF_TOPIC, pick MUSIC.
 
-Is the label $label?
+Is the label {{label}}?

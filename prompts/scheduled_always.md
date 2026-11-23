@@ -3,4 +3,4 @@
 Messages already sent for this task, newest first. Don't repeat what they
 say unless the task asks for it.
 
-$recent
+{{recent}}

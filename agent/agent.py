@@ -267,7 +267,7 @@ class Agent:
         """Make one model call and record its token cost."""
         # Rebuilt each call so a loaded skill or new summary applies at once.
         response = self.llm.send_chat(
-            messages=self.context.build_messages(state.event_store),
+            messages=self.context.build_messages(state),
             system=self.context.build_system_prompt(
                 skills=self.skills.get_menu() if self.skills else None,
                 skill_docs=self.skills.get_active_docs() if self.skills else None,

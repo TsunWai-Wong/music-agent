@@ -1,6 +1,7 @@
 """Tests for the schemas ToolRegistry builds from type hints."""
 
 from collections.abc import Callable
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -61,4 +62,22 @@ def test_list_of_strings() -> None:
         "type": "array",
         "description": "The names.",
         "items": {"type": "string", "description": ""},
+    }
+
+
+def test_literal_becomes_enum() -> None:
+    """A Literal hint becomes a string with an enum of its values."""
+
+    def tool(kind: Literal["song", "album"]) -> str:
+        """Do something.
+
+        Args:
+            kind: The kind.
+        """
+        return ""
+
+    assert _read_parameters(tool)["kind"] == {
+        "type": "string",
+        "description": "The kind.",
+        "enum": ["song", "album"],
     }

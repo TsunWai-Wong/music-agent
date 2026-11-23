@@ -1,6 +1,6 @@
 ## Code Style & Conventions
 
-- **Keep It Simple:** Prefer simple, direct solutions. Avoid unnecessary complexity, overengineering, or fancy approaches.
+- **Keep It Simple:** Prefer simple, direct and minimalist solutions. Avoid unnecessary complexity, overengineering, or fancy approaches.
 - **No global variables or hard-coded values:** Do not use global variables, and do not hard-code tunable values in code. Marking a module-level name `Final` or writing it in `UPPER_CASE` does not make it acceptable. This covers limits and bounds (for example minimum and maximum song counts, text lengths, list sizes), defaults, thresholds, weights, timeouts, retry counts, URLs, model names, and file paths. Each such value must live in exactly one of these places:
   - **`.env`** (with a placeholder in `.env.example`) for secrets and values that differ between machines or deployments: API keys, URLs, providers, model names.
   - **`config.toml`** (committed) for application tuning that is reviewed with the code and shared by every environment: limits, bounds, defaults, pool sizes. Add the key named after its `Settings` field; never put secrets here.

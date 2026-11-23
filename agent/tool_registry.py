@@ -45,6 +45,7 @@ class ParameterSchema(BaseModel):
 
     type: JsonType
     description: str = ""
+    enum: list[str] | None = None
     # Gemini requires this for arrays. None for every other type.
     items: ParameterSchema | None = None
     # Only for an object, such as a list item that is a Pydantic model.
@@ -197,6 +198,8 @@ class ToolRegistry:
                 "type": PY_TO_JSON.get(origin, "string"),
                 "description": param_docs.get(name, ""),
             }
+            if origin is Literal:
+                properties[name]["enum"] = list(get_args(hint))
             if origin is list:
                 # A bare list falls back to string elements.
                 element = next(iter(get_args(hint)), str)

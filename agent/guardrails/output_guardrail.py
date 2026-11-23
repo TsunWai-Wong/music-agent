@@ -71,7 +71,7 @@ class ReviewGate(Middleware):
         )
 
         try:
-            result = self.subagents.spawn_agent(
+            result = self.subagents.start_agent(
                 self.agent_name, brief, state, mode=Mode.BLOCKING
             ).get_result()
         except Exception as error:

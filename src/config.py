@@ -158,6 +158,7 @@ class Settings(BaseSettings):
     subagent_max_depth: NonNegativeInt
     subagent_max_workers: PositiveInt
     subagent_join_timeout_seconds: PositiveFloat
+    appreciation_agent_name: NonBlankStr
     browser_headless: bool
     browser_viewport_width: PositiveInt
     browser_viewport_height: PositiveInt
