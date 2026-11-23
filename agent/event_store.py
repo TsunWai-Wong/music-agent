@@ -300,8 +300,14 @@ class RunState:
         payload, depth, seq or at.
         """
         return self.event_store.append_event(
-            self.run_id, seam, kind, key,
-            text=text, payload=payload, depth=self.depth, **data,
+            self.run_id,
+            seam,
+            kind,
+            key,
+            text=text,
+            payload=payload,
+            depth=self.depth,
+            **data,
         )
 
     def count_events(self, kind: str, key: str | None = None) -> int:
@@ -316,7 +322,9 @@ class RunState:
         """Return this run's newest matching event, if any."""
         return self.event_store.get_last_event(kind, key, self.run_id)
 
-    def list_events(self, kind: str | None = None, key: str | None = None) -> list[Event]:
+    def list_events(
+        self, kind: str | None = None, key: str | None = None
+    ) -> list[Event]:
         """Return this run's matching events."""
         return self.event_store.list_events(kind, key, self.run_id)
 

@@ -9,8 +9,8 @@ from .output_guardrail import ReviewGate, hash_text
 from .tool_guardrail import (
     HumanApproval,
     Rule,
-    TieredApproval,
     Tier,
+    TieredApproval,
     ToolResultSanitizer,
     hash_call,
 )

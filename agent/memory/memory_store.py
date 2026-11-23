@@ -347,9 +347,7 @@ class UserMemoryStore:
             span.set_attribute("retriever.hits", len(rows))
             return rows
 
-    def _search_vectors(
-        self, user_id: str, query: str, limit: int
-    ) -> list[JsonObject]:
+    def _search_vectors(self, user_id: str, query: str, limit: int) -> list[JsonObject]:
         """Return nearest neighbours, or nothing without an embedder."""
         vector = self._embed_text(query, QUERY_PROMPT)
         if vector is None:

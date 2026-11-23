@@ -32,6 +32,7 @@ from .tool_registry import ToolSchema
 
 if TYPE_CHECKING:
     from openinference.instrumentation._spans import OpenInferenceSpan
+
     from src.config import Settings
 
 logger = logging.getLogger(__name__)

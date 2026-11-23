@@ -241,9 +241,7 @@ def test_runs_shell_script(tmp_path: Path, docker_settings: Settings) -> None:
     script.write_text('printf "%s\\n" "$@" "$TOKEN"\necho oops >&2\nexit 3\n')
     sandbox = _sandbox(tmp_path, docker_settings)
 
-    result = sandbox.run_script(
-        script, ["a b", "$(id)"], {"TOKEN": "t"}, network=False
-    )
+    result = sandbox.run_script(script, ["a b", "$(id)"], {"TOKEN": "t"}, network=False)
 
     assert result == (3, "a b\n$(id)\nt\n", "oops\n")
     assert list((tmp_path / "runs").iterdir()) == []

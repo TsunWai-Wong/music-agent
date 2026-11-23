@@ -154,9 +154,7 @@ class PlaylistService:
         tracks, warnings = self._find_tracks(songs)
         return self._add_tracks(playlist, tracks, warnings)
 
-    def _find_tracks(
-        self, songs: list[SongRef]
-    ) -> tuple[list[JsonObject], list[str]]:
+    def _find_tracks(self, songs: list[SongRef]) -> tuple[list[JsonObject], list[str]]:
         """Look up each song on Spotify.
 
         A url is read by its id. Otherwise the title and artist are searched.

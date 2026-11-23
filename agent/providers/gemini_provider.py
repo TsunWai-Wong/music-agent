@@ -23,12 +23,14 @@ from .base import (
 from .errors import StructuredOutputError
 
 if TYPE_CHECKING:
-    from google.genai.types import GenerateContentResponse, GenerateContentResponseUsageMetadata
+    from google.genai.types import (
+        GenerateContentResponse,
+        GenerateContentResponseUsageMetadata,
+    )
+
     from src.config import Settings
 
-IMAGE_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"}
-)
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"})
 
 
 class GeminiProvider:
@@ -215,6 +217,20 @@ class GeminiProvider:
         return schema.model_dump(exclude_none=True)
 
     @staticmethod
+    def _build_call_id(index: int, args: JsonObject) -> str:
+        """Derive a call ID, because Gemini sends none.
+
+        Args:
+            index: The call's position in the response.
+            args: The call's arguments.
+
+        Returns:
+            The call ID.
+        """
+        key = json.dumps(args, sort_keys=True, default=str)
+        return f"gemini-{index}-{abs(hash(key))}"
+
+    @staticmethod
     def _parse_response(response: GenerateContentResponse) -> ChatResponse:
         """Flatten a Gemini response into a ChatResponse."""
         parts = response.candidates[0].content.parts or []
@@ -222,8 +238,7 @@ class GeminiProvider:
         texts = [p.text for p in parts if getattr(p, "text", None)]
         tool_calls = [
             ToolCall(
-                # Gemini sends no call id, so derive one from the call.
-                id=f"gemini-{index}-{abs(hash(json.dumps(dict(p.function_call.args), sort_keys=True, default=str)))}",
+                id=GeminiProvider._build_call_id(index, dict(p.function_call.args)),
                 name=p.function_call.name,
                 arguments=dict(p.function_call.args or {}),
                 signature=base64.b64encode(p.thought_signature).decode()

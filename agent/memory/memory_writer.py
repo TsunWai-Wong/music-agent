@@ -225,7 +225,9 @@ class MemoryWriter(Middleware):
         for row in candidates:
             if _normalize_text(row.get("content")) == _normalize_text(draft.content):
                 return MemoryOperation(
-                    verb="noop", target_id=row["id"], reason="already stored, word for word"
+                    verb="noop",
+                    target_id=row["id"],
+                    reason="already stored, word for word",
                 )
 
         return self._enforce_rules(
@@ -292,9 +294,7 @@ class MemoryWriter(Middleware):
                     self.user_id, verdict.target_id, draft, run_id
                 )
             if verdict.verb == "invalidate":
-                return self.store.delete_memory(
-                    self.user_id, verdict.target_id, run_id
-                )
+                return self.store.delete_memory(self.user_id, verdict.target_id, run_id)
         except KeyError as error:
             # The target went inactive since the read. Rare.
             logger.warning("Reconcile target vanished (%s); adding instead", error)
@@ -328,7 +328,9 @@ def _render_transcript(events: list[Event], max_events: int, max_chars: int) -> 
 def _format_memory(memory: JsonObject) -> str:
     """Render a draft or a stored row for the reconcile prompt."""
     head = f"[id={memory['id']}] " if memory.get("id") else ""
-    when = f" recorded={memory['created_at']:%Y-%m-%d}" if memory.get("created_at") else ""
+    when = (
+        f" recorded={memory['created_at']:%Y-%m-%d}" if memory.get("created_at") else ""
+    )
     return (
         f"{head}type={memory['memory_type']} "
         f"confidence={memory['confidence']}{when}\n  {memory['content']}"

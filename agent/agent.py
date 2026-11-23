@@ -31,6 +31,7 @@ from .tool_registry import ToolRegistry, ToolSchema
 
 if TYPE_CHECKING:
     from openinference.instrumentation._spans import OpenInferenceSpan
+
     from src.config import Settings
 
     from .memory.memory_store import UserMemoryStore
@@ -489,9 +490,7 @@ class Agent:
 
         return output
 
-    def _finish_run(
-        self, span: OpenInferenceSpan, state: RunState, answer: str
-    ) -> str:
+    def _finish_run(self, span: OpenInferenceSpan, state: RunState, answer: str) -> str:
         """Fire on_run_end once, stamp the run and return the answer."""
         self.middleware.consult_seam("on_run_end", state, answer)
         state.append_event(

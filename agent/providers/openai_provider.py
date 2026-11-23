@@ -24,14 +24,13 @@ from .base import (
 if TYPE_CHECKING:
     from openai import OpenAI
     from openai.types.chat import ChatCompletion
+
     from src.config import Settings
 
 # Servers ignore unknown keys, so filenames can travel here.
 FILENAME_KEY = "x_filename"
 
-IMAGE_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"}
-)
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"})
 
 
 class OpenAIProvider:

@@ -184,10 +184,14 @@ class SubAgentRegistry:
 
     def describe_agents(self) -> str:
         """Return the registered sub-agents as text."""
-        return "\n".join(
-            f"{s.name} [{s.default_mode.value}] steps={s.max_steps} depth<={s.max_depth}"
-            for s in self._specs.values()
-        ) or "(no sub-agents registered)"
+        return (
+            "\n".join(
+                f"{s.name} [{s.default_mode.value}] "
+                f"steps={s.max_steps} depth<={s.max_depth}"
+                for s in self._specs.values()
+            )
+            or "(no sub-agents registered)"
+        )
 
     def start_agent(
         self,
@@ -331,9 +335,11 @@ class SubAgentRegistry:
             if state is None:
                 raise ValueError("a delegated task needs its parent's run state")
             brief = SubTask(task=task, context=context)
-            return self.start_agent(
-                name, brief, state, mode=Mode.BLOCKING
-            ).get_result().text
+            return (
+                self.start_agent(name, brief, state, mode=Mode.BLOCKING)
+                .get_result()
+                .text
+            )
 
         summary = spec.tool_description or (
             f"Delegate a self-contained sub-task to the {name} agent."

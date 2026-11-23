@@ -76,9 +76,7 @@ class ContextAssembler:
             if not content:
                 continue
             if len(content) > cap:
-                logger.warning(
-                    "%s truncated: %d -> %d chars", name, len(content), cap
-                )
+                logger.warning("%s truncated: %d -> %d chars", name, len(content), cap)
                 content = content[:cap] + "\n…[truncated]"
             blocks.append(f"[{name}]\n{content}")
 
@@ -109,9 +107,7 @@ class ContextAssembler:
     def _build_message(event: Event) -> Message:
         """Turn one event back into its message. Summaries become user turns."""
         if event.kind == HISTORY_SUMMARIZED:
-            return Message(
-                role="user", text=f"[Conversation summary]\n{event.text}"
-            )
+            return Message(role="user", text=f"[Conversation summary]\n{event.text}")
         return Message.model_validate(event.payload)
 
 

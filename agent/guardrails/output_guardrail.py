@@ -80,16 +80,16 @@ class ReviewGate(Middleware):
             )
             logger.warning("reviewer unavailable: %s", error)
             return (
-                CONTINUE
-                if self.fail_open
-                else Stop(f"Reviewer unavailable: {error}")
+                CONTINUE if self.fail_open else Stop(f"Reviewer unavailable: {error}")
             )
 
         if not result.ok:
             state.append_event(
                 "on_model_stop", "review_errored", key=key, error=result.error
             )
-            return CONTINUE if self.fail_open else Stop(f"Reviewer failed: {result.error}")
+            return (
+                CONTINUE if self.fail_open else Stop(f"Reviewer failed: {result.error}")
+            )
 
         verdict = (result.text or "").strip()
         if verdict.upper().startswith(self.APPROVED):

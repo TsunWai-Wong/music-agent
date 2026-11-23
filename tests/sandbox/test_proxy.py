@@ -34,9 +34,20 @@ def other_container_ip(proxy_settings: Settings) -> Iterator[str]:
     name = f"sandbox-test-{uuid.uuid4().hex}"
     subprocess.run(
         [
-            "docker", "run", "-d", "--rm", "--name", name, "--network", network,
-            "--entrypoint", "python3", proxy_settings.sandbox_image,
-            "-m", "http.server", "8000",
+            "docker",
+            "run",
+            "-d",
+            "--rm",
+            "--name",
+            name,
+            "--network",
+            network,
+            "--entrypoint",
+            "python3",
+            proxy_settings.sandbox_image,
+            "-m",
+            "http.server",
+            "8000",
         ],
         capture_output=True,
         check=True,
@@ -44,8 +55,11 @@ def other_container_ip(proxy_settings: Settings) -> Iterator[str]:
     try:
         yield subprocess.run(
             [
-                "docker", "inspect", "--format",
-                "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name,
+                "docker",
+                "inspect",
+                "--format",
+                "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+                name,
             ],
             capture_output=True,
             text=True,

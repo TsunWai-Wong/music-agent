@@ -35,9 +35,7 @@ def _record_tool_call(state: RunState, call_id: str) -> None:
     """
     call = ToolCall(id=call_id, name="search_music")
     result = ToolResult(call_id=call_id, name=call.name, output=call_id)
-    state.record_message(
-        AGENT_MESSAGE, Message(role="assistant", tool_calls=[call])
-    )
+    state.record_message(AGENT_MESSAGE, Message(role="assistant", tool_calls=[call]))
     state.record_message(
         TOOL_RESULT,
         Message(role="tool", text=call_id, tool_result=result),

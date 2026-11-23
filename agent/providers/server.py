@@ -21,6 +21,7 @@ from mlx_vlm.prompt_utils import apply_chat_template
 from mlx_vlm.sample_utils import make_sampler
 from mlx_vlm.structured import build_json_schema_logits_processor
 from pydantic import BaseModel
+
 from src.config import Settings
 
 from ..models import JsonObject
@@ -30,8 +31,10 @@ try:
     from mlx_vlm.tool_parsers import gemma4 as gemma4_parser
 except ImportError:
     gemma4_parser = None
-    print("warning: gemma4 tool parser not found; tool calls will always "
-          "fall back to constrained decoding")
+    print(
+        "warning: gemma4 tool parser not found; tool calls will always "
+        "fall back to constrained decoding"
+    )
 
 
 class ChatRequest(BaseModel):
@@ -235,16 +238,18 @@ class Server:
         branches = []
         for t in tools:
             fn = t.get("function", t)
-            branches.append({
-                "type": "object",
-                "properties": {
-                    # enum-of-one: more schema compilers support it than const.
-                    "name": {"type": "string", "enum": [fn["name"]]},
-                    "arguments": fn.get("parameters", {"type": "object"}),
-                },
-                "required": ["name", "arguments"],
-                "additionalProperties": False,
-            })
+            branches.append(
+                {
+                    "type": "object",
+                    "properties": {
+                        # enum-of-one: more schema compilers support it than const.
+                        "name": {"type": "string", "enum": [fn["name"]]},
+                        "arguments": fn.get("parameters", {"type": "object"}),
+                    },
+                    "required": ["name", "arguments"],
+                    "additionalProperties": False,
+                }
+            )
         return branches[0] if len(branches) == 1 else {"anyOf": branches}
 
     def build_sampler(self, temperature: float | None) -> Callable:
@@ -296,9 +301,7 @@ class Server:
         if schema is None:
             kwargs["sampler"] = self.build_sampler(temperature)
         else:
-            kwargs["sampler"] = make_sampler(
-                temp=self.settings.server_structured_temp
-            )
+            kwargs["sampler"] = make_sampler(temp=self.settings.server_structured_temp)
             # Built per request: it holds its position in the grammar.
             kwargs["logits_processors"] = [
                 build_json_schema_logits_processor(self.tokenizer, schema)
@@ -308,7 +311,9 @@ class Server:
         prompt_tokens = completion_tokens = 0
         with self.gpu_lock:
             for r in mlx_vlm.stream_generate(
-                self.model, self.processor, prompt,
+                self.model,
+                self.processor,
+                prompt,
                 image=images or None,
                 **kwargs,
             ):
@@ -332,11 +337,13 @@ class Server:
             "object": "chat.completion",
             "created": int(time.time()),
             "model": self.model_id,
-            "choices": [{
-                "index": 0,
-                "message": message,
-                "finish_reason": "tool_calls" if tool_calls else "stop",
-            }],
+            "choices": [
+                {
+                    "index": 0,
+                    "message": message,
+                    "finish_reason": "tool_calls" if tool_calls else "stop",
+                }
+            ],
         }
         if usage is not None:
             body["usage"] = usage
@@ -363,11 +370,13 @@ class Server:
             "choices": [],
         }
         if delta is not None or finish_reason is not None:
-            body["choices"] = [{
-                "index": 0,
-                "delta": delta or {},
-                "finish_reason": finish_reason,
-            }]
+            body["choices"] = [
+                {
+                    "index": 0,
+                    "delta": delta or {},
+                    "finish_reason": finish_reason,
+                }
+            ]
         if usage is not None:
             body["usage"] = usage
         return body
@@ -404,13 +413,18 @@ class Server:
         include_usage = bool((req.stream_options or {}).get("include_usage"))
 
         async with self.request_lock:
-            yield self.format_sse(self.build_chunk(
-                cid, created, delta={"role": "assistant", "content": ""}))
+            yield self.format_sse(
+                self.build_chunk(
+                    cid, created, delta={"role": "assistant", "content": ""}
+                )
+            )
 
             prompt_tokens = completion_tokens = 0
             finish_reason = "stop"
             for r in mlx_vlm.stream_generate(
-                self.model, self.processor, prompt,
+                self.model,
+                self.processor,
+                prompt,
                 image=images or None,
                 max_tokens=self._get_max_tokens(req),
                 sampler=self.build_sampler(req.temperature),
@@ -422,15 +436,21 @@ class Server:
                 if r.finish_reason:
                     finish_reason = r.finish_reason
                 if r.text:
-                    yield self.format_sse(self.build_chunk(
-                        cid, created, delta={"content": r.text}))
+                    yield self.format_sse(
+                        self.build_chunk(cid, created, delta={"content": r.text})
+                    )
 
-            yield self.format_sse(self.build_chunk(
-                cid, created, delta={}, finish_reason=finish_reason))
+            yield self.format_sse(
+                self.build_chunk(cid, created, delta={}, finish_reason=finish_reason)
+            )
             if include_usage:
-                yield self.format_sse(self.build_chunk(
-                    cid, created,
-                    usage=self.build_usage(prompt_tokens, completion_tokens)))
+                yield self.format_sse(
+                    self.build_chunk(
+                        cid,
+                        created,
+                        usage=self.build_usage(prompt_tokens, completion_tokens),
+                    )
+                )
 
         yield "data: [DONE]\n\n"
 
@@ -441,14 +461,18 @@ class Server:
         out = []
         for c in calls:
             args = c.get("arguments", {})
-            out.append({
-                "id": f"call_{uuid.uuid4().hex[:8]}",
-                "type": "function",
-                "function": {
-                    "name": c["name"],
-                    "arguments": args if isinstance(args, str) else json.dumps(args),
-                },
-            })
+            out.append(
+                {
+                    "id": f"call_{uuid.uuid4().hex[:8]}",
+                    "type": "function",
+                    "function": {
+                        "name": c["name"],
+                        "arguments": args
+                        if isinstance(args, str)
+                        else json.dumps(args),
+                    },
+                }
+            )
         return out
 
     def is_tool_attempt(self, text: str) -> bool:
@@ -476,15 +500,16 @@ class Server:
                 raise HTTPException(
                     status_code=400,
                     detail="stream=true is not supported with tools or "
-                           "response_format on this server: constrained "
-                           "decoding produces a single grammar-checked "
-                           "result, not deltas.",
+                    "response_format on this server: constrained "
+                    "decoding produces a single grammar-checked "
+                    "result, not deltas.",
                 )
             prompt = self.build_prompt(req.messages, thinking=req.thinking)
             # The generator takes the lock. Holding it here would deadlock.
             return StreamingResponse(
                 self.stream_chat(prompt, req, self.collect_images(req.messages)),
-                media_type="text/event-stream")
+                media_type="text/event-stream",
+            )
 
         # One list for placeholders and pixels. They must match.
         images = self.collect_images(req.messages)
@@ -496,16 +521,18 @@ class Server:
                     "schema", req.response_format["json_schema"]
                 )
                 prompt = self.build_prompt(req.messages, thinking=False)
-                text, usage = self.generate_reply(prompt, max_tokens,
-                                                  images=images, schema=schema)
+                text, usage = self.generate_reply(
+                    prompt, max_tokens, images=images, schema=schema
+                )
                 return self.build_envelope(content=text, usage=usage)
 
             if req.tools:
-                prompt = self.build_prompt(req.messages, tools=req.tools,
-                                           thinking=req.thinking)
-                raw, usage = self.generate_reply(prompt, max_tokens,
-                                                 images=images,
-                                                 temperature=req.temperature)
+                prompt = self.build_prompt(
+                    req.messages, tools=req.tools, thinking=req.thinking
+                )
+                raw, usage = self.generate_reply(
+                    prompt, max_tokens, images=images, temperature=req.temperature
+                )
 
                 if gemma4_parser is not None:
                     try:
@@ -522,7 +549,8 @@ class Server:
                 if self.is_tool_attempt(raw):
                     union = self.build_union_schema(req.tools)
                     fixed, fixed_usage = self.generate_reply(
-                        prompt, max_tokens, images=images, schema=union)
+                        prompt, max_tokens, images=images, schema=union
+                    )
                     return self.build_envelope(
                         tool_calls=self.format_tool_calls(json.loads(fixed)),
                         usage=fixed_usage,
@@ -531,14 +559,14 @@ class Server:
                 return self.build_envelope(content=raw, usage=usage)
 
             prompt = self.build_prompt(req.messages, thinking=req.thinking)
-            text, usage = self.generate_reply(prompt, max_tokens, images=images,
-                                              temperature=req.temperature)
+            text, usage = self.generate_reply(
+                prompt, max_tokens, images=images, temperature=req.temperature
+            )
             return self.build_envelope(content=text, usage=usage)
 
     def list_models(self) -> JsonObject:
         """Return the loaded model in the OpenAI list shape."""
-        return {"object": "list",
-                "data": [{"id": self.model_id, "object": "model"}]}
+        return {"object": "list", "data": [{"id": self.model_id, "object": "model"}]}
 
 
 if __name__ == "__main__":

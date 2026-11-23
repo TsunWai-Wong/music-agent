@@ -102,7 +102,11 @@ def test_logs_label_and_scores(
     _make_guard(settings, decider).on_run_start(state, "question")
     event = state.get_last_event("input_checked")
     assert event is not None
-    assert event.data == {"label": label, "injection": injection, "off_topic": off_topic}
+    assert event.data == {
+        "label": label,
+        "injection": injection,
+        "off_topic": off_topic,
+    }
 
 
 @pytest.mark.parametrize(

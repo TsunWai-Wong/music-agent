@@ -78,9 +78,7 @@ def test_identical_calls_get_different_evidence_ids() -> None:
     )
     tools = ToolRegistry()
     tools.register_tool("search_music", _search_music)
-    middleware = MiddlewareRegistry().register_middleware(
-        ToolResultSanitizer(settings)
-    )
+    middleware = MiddlewareRegistry().register_middleware(ToolResultSanitizer(settings))
     agent = Agent(
         settings, tools, cast(LLMService, llm), "Help.", middleware=middleware
     )
