@@ -10,9 +10,12 @@ from typing import TYPE_CHECKING
 
 from .event_store import RunState
 from .models import JsonObject
+from .monitoring import get_tracer
 
 if TYPE_CHECKING:
     from .providers import ToolCall
+
+tracer = get_tracer(__name__)
 
 
 @dataclass(frozen=True)
@@ -219,7 +222,8 @@ class MiddlewareRegistry:
             *args: Arguments for the hook.
 
         Returns:
-            The decision, which is also recorded on the log.
+            The decision, which is also recorded on the log and on a span.
+            A seam with no middleware gets no span.
 
         Raises:
             KeyError: The seam is not a decision seam.
@@ -227,18 +231,35 @@ class MiddlewareRegistry:
         if seam not in DECISION_SEAMS:
             raise KeyError(f"{seam!r} is not a decision seam: {DECISION_SEAMS}")
 
-        for reg in self._by_seam[seam]:
-            decision = getattr(reg.mw, seam)(state, *args)
-            if not isinstance(decision, Continue):
-                state.append_event(
-                    seam,
-                    type(decision).__name__.lower(),
-                    key=getattr(decision, "key", ""),
-                    by=reg.name,
-                    detail=str(decision),
-                )
-                return decision
-        return CONTINUE
+        regs = self._by_seam[seam]
+        if not regs:
+            return CONTINUE
+
+        with tracer.start_as_current_span(
+            seam, openinference_span_kind="guardrail"
+        ) as span:
+            for reg in regs:
+                decision = getattr(reg.mw, seam)(state, *args)
+                if not isinstance(decision, Continue):
+                    kind = type(decision).__name__.lower()
+                    detail = str(decision)
+                    state.append_event(
+                        seam,
+                        kind,
+                        key=getattr(decision, "key", ""),
+                        by=reg.name,
+                        detail=detail,
+                    )
+                    span.set_attributes(
+                        {
+                            "decision": kind,
+                            "decision.by": reg.name,
+                            "decision.detail": detail,
+                        }
+                    )
+                    return decision
+            span.set_attribute("decision", "continue")
+            return CONTINUE
 
     def transform_value(
         self, seam: str, state: RunState, value: str, *args: object
