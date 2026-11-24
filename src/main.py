@@ -221,7 +221,11 @@ def build_agent(
         settings,
         tools,
         llm,
-        prompts.get_prompt("music", today=dt.date.today().isoformat()),
+        prompts.get_prompt(
+            "music",
+            today=dt.date.today().isoformat(),
+            max_steps=str(settings.agent_max_steps),
+        ),
         skills=skills,
         middleware=middleware,
         memories=store,
@@ -259,7 +263,11 @@ def build_scheduled_agent(
     tools = _build_tools(settings, run_skills, services, user_id)
     for tool in run_tools:
         tools.register_tool(tool.__name__, tool)
-    music = prompts.get_prompt("music", today=dt.date.today().isoformat())
+    music = prompts.get_prompt(
+        "music",
+        today=dt.date.today().isoformat(),
+        max_steps=str(settings.agent_max_steps),
+    )
     middleware = MiddlewareRegistry()
     for run_mw in run_middleware:
         middleware.register_middleware(run_mw)

@@ -221,12 +221,18 @@ class Agent:
         tool_schemas = self.tools.get_schemas()
         memories = self._recall_memories()
 
-        for _ in range(max_steps):
+        for step in range(max_steps):
             if pending is not None:
                 response, pending = pending, None
             else:
                 self._apply_gate("before_model", state)
-                response = self._call_model(state, tool_schemas, memories, span)
+                # The last step has no tools, so the model must answer.
+                last_step = step == max_steps - 1
+                if last_step:
+                    state.append_event("before_model", "last_step")
+                response = self._call_model(
+                    state, None if last_step else tool_schemas, memories, span
+                )
 
             if response.tool_calls:
                 self._run_tools(state, response)
@@ -272,11 +278,21 @@ class Agent:
     def _call_model(
         self,
         state: RunState,
-        tool_schemas: list[ToolSchema],
+        tool_schemas: list[ToolSchema] | None,
         memories: str | None,
         span: OpenInferenceSpan,
     ) -> ChatResponse:
-        """Make one model call and record its token cost."""
+        """Make one model call and record its token cost.
+
+        Args:
+            state: The current run.
+            tool_schemas: Tools the model may call. None offers no tools.
+            memories: The user's standing preferences, if any.
+            span: The run's span.
+
+        Returns:
+            The model's reply.
+        """
         # Rebuilt each call so a loaded skill or new summary applies at once.
         response = self.llm.send_chat(
             messages=self.context.build_messages(state),

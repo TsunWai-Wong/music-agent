@@ -298,3 +298,19 @@ def test_failed_claims_go_back_then_are_left_out(settings: Settings) -> None:
     assert second == Stop(f"Hi!\n{note}")
     rounds = [e.data["round"] for e in state.list_events("grounding_checked")]
     assert rounds == [1, 1, 2, 2]
+
+
+def test_last_step_leaves_failed_claims_out(settings: Settings) -> None:
+    """With no step left, failed claims are left out even with rounds left."""
+    settings = settings.model_copy(
+        update={"grounding_enforce": True, "grounding_max_rounds": 2}
+    )
+    state = RunState.begin_run("hi")
+    state.append_event("before_model", "last_step")
+    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+
+    decision = _make_gate(settings).on_model_stop(state, answer)
+
+    note = PromptRegistry(settings.prompts_dir).get_prompt("grounding_removed")
+    assert decision == Stop(f"Hi!\n{note}")
+    assert not state.has_event("grounding_sent_back")

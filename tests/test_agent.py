@@ -38,6 +38,7 @@ class _ScriptedLLM:
         """
         self.responses = iter(responses)
         self.text_formats: list[type[BaseModel] | None] = []
+        self.tools: list[list[ToolSchema] | None] = []
 
     def send_chat(
         self,
@@ -46,18 +47,19 @@ class _ScriptedLLM:
         tools: list[ToolSchema] | None = None,
         text_format: type[BaseModel] | None = None,
     ) -> ChatResponse:
-        """Record the answer shape, then return the next reply.
+        """Record the tools and answer shape, then return the next reply.
 
         Args:
             messages: The conversation. Ignored.
             system: The system instruction. Ignored.
-            tools: Tools the model may call. Ignored.
+            tools: Tools the model may call.
             text_format: The required answer shape.
 
         Returns:
             The next reply.
         """
         self.text_formats.append(text_format)
+        self.tools.append(tools)
         return next(self.responses)
 
 
@@ -103,6 +105,22 @@ def test_identical_calls_get_different_evidence_ids() -> None:
         '<tool_result id="E1">',
         '<tool_result id="E2">',
     ]
+
+
+def test_last_step_offers_no_tools() -> None:
+    """On the last step the model gets no tools, so it must answer."""
+    call = ToolCall(id="c1", name="search_music", arguments={"query": "x"})
+    llm = _ScriptedLLM([ChatResponse(tool_calls=[call]), ChatResponse(text="done")])
+    tools = ToolRegistry()
+    tools.register_tool("search_music", _search_music)
+    agent = Agent(Settings(), tools, cast(LLMService, llm), "Help.")
+    state = RunState.begin_run("q")
+
+    answer = agent.run_loop("q", state=state, max_steps=2)
+
+    assert answer == "done"
+    assert [offered is None for offered in llm.tools] == [False, True]
+    assert state.count_events("last_step") == 1
 
 
 _CLAIMS = (

@@ -137,7 +137,11 @@ def test_instruction_is_music_then_scheduled(settings: Settings, llm: FakeLLM) -
     prompts = PromptRegistry(settings.prompts_dir)
     agent = _build_agent(settings, SkillRegistry(settings))
     agent.run_loop("Check for new releases.", session=Session.begin_session())
-    music = prompts.get_prompt("music", today=dt.date.today().isoformat())
+    music = prompts.get_prompt(
+        "music",
+        today=dt.date.today().isoformat(),
+        max_steps=str(settings.agent_max_steps),
+    )
     system = llm.calls[0][0]
     assert system is not None
     assert system.startswith(f"{music}\n\n{prompts.get_prompt('scheduled')}")

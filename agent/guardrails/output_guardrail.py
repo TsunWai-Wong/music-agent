@@ -156,8 +156,8 @@ class GroundingGate(Middleware):
 
         Returns:
             CONTINUE if enforcement is off or every claim passed. Inject with
-            the failed claims while rounds are left. Otherwise Stop, with only
-            the passed claims and a note.
+            the failed claims while rounds and steps are left. Otherwise Stop,
+            with only the passed claims and a note.
         """
         parsed = parse_answer(answer)
         if parsed is None:
@@ -174,7 +174,8 @@ class GroundingGate(Middleware):
         if not self._enforce or not failed:
             return CONTINUE
 
-        if sent_back < self._max_rounds:
+        # No step is left to fix the claims on the last step.
+        if sent_back < self._max_rounds and not state.has_event("last_step"):
             state.append_event(
                 "on_model_stop", "grounding_sent_back", failed=len(failed)
             )

@@ -220,6 +220,9 @@ Set `grounding_enforce = true` in `config.toml` to turn it on.
 - The model gets `grounding_max_rounds` tries to fix them.
 - After the last round, the gate stops the run. The reply keeps only the passed claims
   and adds the note in `prompts/grounding_removed.md`.
+- The last step of a run offers the model no tools, so it must answer.
+  The agent logs it as a `last_step` event. On that step the gate leaves failed claims out
+  at once, because no step is left to fix them.
 
 The feedback is stored as an `injected_message`, not a `user_message`.
 The model still reads it. The memory writer does not count or extract it.
@@ -235,8 +238,7 @@ Limits:
 - The decider reads only the first `grounding_result_max_chars` of each result.
   A quote later on a long page reads as `not_supported`.
 - The decider call runs before the answer is returned, so it adds latency.
-- Each round costs at least one model call. If the run hits `agent_max_steps` first,
-  it fails instead of returning a trimmed reply.
+- Each round costs at least one model call. A run that searches for long gets fewer rounds.
 - Rejected drafts stay in the history. Later runs and the memory writer can still read a dropped claim.
 - The removal note is fixed text, so it is in English in any chat.
 
