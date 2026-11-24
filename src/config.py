@@ -156,6 +156,8 @@ class Settings(BaseSettings):
     guard_context_max_chars: PositiveInt
     grounding_pass_threshold: Fraction
     grounding_result_max_chars: PositiveInt
+    grounding_enforce: bool
+    grounding_max_rounds: NonNegativeInt
     subagent_max_steps: PositiveInt
     subagent_max_depth: NonNegativeInt
     subagent_max_workers: PositiveInt

@@ -78,6 +78,11 @@ guard_context_max_chars = 1000
 grounding_pass_threshold = 0.75
 # The start of each cited result that the decider reads
 grounding_result_max_chars = 8000
+# Send failed claims back to the model, and leave them out after the last
+# round. False only logs the verdicts.
+grounding_enforce = false
+# How many times failed claims go back to the model
+grounding_max_rounds = 2
 
 # Sub-agents
 subagent_max_steps = 8

@@ -16,14 +16,17 @@ if TYPE_CHECKING:
 
 USER_MESSAGE = "user_message"
 AGENT_MESSAGE = "agent_message"
+# A middleware's message to the model, sent as a user turn.
+INJECTED_MESSAGE = "injected_message"
 TOOL_RESULT = "tool_result"
 HISTORY_SUMMARIZED = "history_summarized"
 
 # Explicit, so bookkeeping kinds cannot reach the model.
 HISTORY_KINDS = frozenset(
-    {USER_MESSAGE, AGENT_MESSAGE, TOOL_RESULT, HISTORY_SUMMARIZED}
+    {USER_MESSAGE, AGENT_MESSAGE, INJECTED_MESSAGE, TOOL_RESULT, HISTORY_SUMMARIZED}
 )
 
+# Not INJECTED_MESSAGE: the user never wrote it.
 MEMORY_KINDS = frozenset({USER_MESSAGE, AGENT_MESSAGE})
 
 

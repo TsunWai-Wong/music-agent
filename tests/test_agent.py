@@ -8,13 +8,21 @@ from pydantic import BaseModel
 
 from agent.agent import Agent
 from agent.answer import Answer
-from agent.event_store import AGENT_MESSAGE, TOOL_RESULT, RunState
-from agent.guardrails import ToolResultSanitizer
+from agent.event_store import (
+    AGENT_MESSAGE,
+    INJECTED_MESSAGE,
+    TOOL_RESULT,
+    USER_MESSAGE,
+    RunState,
+)
+from agent.guardrails import GroundingGate, ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.middleware import MiddlewareRegistry
+from agent.prompts import PromptRegistry
 from agent.providers import ChatResponse, Message, ToolCall
 from agent.tool_registry import ToolRegistry, ToolSchema
 from src.config import Settings
+from tests.fakes import FakeLLM
 
 
 class _ScriptedLLM:
@@ -151,3 +159,41 @@ def test_plain_agent_skips_claims() -> None:
     assert answer == _CLAIMS
     assert llm.text_formats == [None]
     assert not state.has_event("answer_unparsed")
+
+
+def test_unfixed_save_claim_is_left_out() -> None:
+    """Trace c517ed8c: "I've saved…" with no tool call goes back, then is cut."""
+    settings = Settings().model_copy(
+        update={"grounding_enforce": True, "grounding_max_rounds": 2}
+    )
+    prompts = PromptRegistry(settings.prompts_dir)
+    llm = FakeLLM(
+        '{"claims": [{"text": "Great pick!", "type": "chat", "sources": []},'
+        ' {"text": "I\'ve saved Avril Lavigne as your favorite.",'
+        ' "type": "action", "sources": []}]}'
+    )
+    middleware = MiddlewareRegistry().register_middleware(
+        GroundingGate(settings, prompts, None)
+    )
+    agent = Agent(
+        settings,
+        ToolRegistry(),
+        cast(LLMService, llm),
+        "Help.",
+        middleware=middleware,
+        answer_as_claims=True,
+    )
+    question = "take note that my favorite artist is avril lavigne"
+    state = RunState.begin_run(question)
+
+    answer = agent.run_loop(question, state=state)
+
+    assert answer == f"Great pick!\n{prompts.get_prompt('grounding_removed')}"
+    assert len(llm.calls) == 3
+    injected = state.list_events(INJECTED_MESSAGE)
+    assert len(injected) == 2
+    assert "I've saved Avril Lavigne" in injected[0].text
+    assert "no_source" in injected[0].text
+    unrecorded = state.event_store.list_unrecorded()
+    assert [e.kind for e in unrecorded].count(USER_MESSAGE) == 1
+    assert INJECTED_MESSAGE not in {e.kind for e in unrecorded}

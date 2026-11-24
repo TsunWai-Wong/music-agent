@@ -7,7 +7,7 @@ import pytest
 from agent.decider import DeciderError, DeciderErrorKind
 from agent.event_store import TOOL_RESULT, RunState
 from agent.guardrails import GroundingGate
-from agent.middleware import CONTINUE
+from agent.middleware import CONTINUE, Inject, Stop
 from agent.prompts import PromptRegistry
 from agent.providers import Message
 from src.config import Settings
@@ -266,3 +266,35 @@ def test_decider_failure_keeps_code_passed(
     event = state.get_last_event("grounding_checked")
     assert event is not None
     assert (event.key, event.data["step"]) == ("code_passed", 2)
+
+
+def test_enforced_gate_passes_grounded_answer(settings: Settings) -> None:
+    """With every claim passing, enforcement lets the answer through."""
+    settings = settings.model_copy(update={"grounding_enforce": True})
+    answer = _write_answer(("Hi!", "chat", []))
+
+    gate = _make_gate(settings)
+
+    assert gate.on_model_stop(RunState.begin_run("hi"), answer) == CONTINUE
+
+
+def test_failed_claims_go_back_then_are_left_out(settings: Settings) -> None:
+    """A failed claim goes back once, then is left out with a note."""
+    settings = settings.model_copy(
+        update={"grounding_enforce": True, "grounding_max_rounds": 1}
+    )
+    gate = _make_gate(settings)
+    state = RunState.begin_run("hi")
+    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+
+    first = gate.on_model_stop(state, answer)
+    second = gate.on_model_stop(state, answer)
+
+    assert isinstance(first, Inject)
+    assert '- "Saved.": no_source' in first.message
+    assert "Hi!" not in first.message
+    assert "type" not in first.message
+    note = PromptRegistry(settings.prompts_dir).get_prompt("grounding_removed")
+    assert second == Stop(f"Hi!\n{note}")
+    rounds = [e.data["round"] for e in state.list_events("grounding_checked")]
+    assert rounds == [1, 1, 2, 2]

@@ -12,7 +12,13 @@ from opentelemetry import context as otel_context
 
 from .answer import Answer, parse_answer
 from .context_assembler import ContextAssembler
-from .event_store import AGENT_MESSAGE, TOOL_RESULT, USER_MESSAGE, RunState
+from .event_store import (
+    AGENT_MESSAGE,
+    INJECTED_MESSAGE,
+    TOOL_RESULT,
+    USER_MESSAGE,
+    RunState,
+)
 from .llm_service import LLMService
 from .middleware import (
     Decision,
@@ -258,7 +264,7 @@ class Agent:
             raise RunPaused(state, None, decision)
         if isinstance(decision, Inject):
             state.record_message(
-                USER_MESSAGE, self.llm.build_user_message(decision.message)
+                INJECTED_MESSAGE, self.llm.build_user_message(decision.message)
             )
             return True
         return False

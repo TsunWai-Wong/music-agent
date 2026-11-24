@@ -183,7 +183,7 @@ It can't save memory, but nothing tells it that.
 # GroundingGate
 
 `GroundingGate` in `agent/guardrails/output_guardrail.py` checks each claim in a chat answer.
-It runs on `on_model_stop`. It only logs: it never blocks an answer.
+It runs on `on_model_stop`. By default it only logs. See "Enforcement" below.
 
 Each claim has a type: `chat`, `opinion`, `fact` or `action`.
 The steps run in order. The first one that fails decides the verdict.
@@ -206,8 +206,26 @@ If the answer is not claims, the gate logs `grounding_skipped`.
 
 Each verdict is a `grounding_checked` event, keyed by the verdict.
 It is also an event on the `run_loop` span.
-Both carry the claim type, the step that decided it and the decider's score.
+Both carry the claim type, the step that decided it, the decider's score and the round.
 The score is empty when the decider did not rate the claim.
+
+## Enforcement
+
+Set `grounding_enforce = true` in `config.toml` to turn it on.
+
+- A claim passes if it is `no_grounding_needed`, `code_passed` or `supported`. Every other verdict fails.
+- If a claim fails, the gate sends the failed claims back to the model with their verdicts.
+  The feedback is in `prompts/grounding_feedback.md`. It never mentions claim types.
+  Each send-back is a `grounding_sent_back` event.
+- The model gets `grounding_max_rounds` tries to fix them.
+- After the last round, the gate stops the run. The reply keeps only the passed claims
+  and adds the note in `prompts/grounding_removed.md`.
+
+The feedback is stored as an `injected_message`, not a `user_message`.
+The model still reads it. The memory writer does not count or extract it.
+
+To find a relabel, compare a run's `grounding_checked` events by `round`.
+The same claim text with a new type in a later round is a relabel.
 
 Limits:
 
@@ -217,6 +235,10 @@ Limits:
 - The decider reads only the first `grounding_result_max_chars` of each result.
   A quote later on a long page reads as `not_supported`.
 - The decider call runs before the answer is returned, so it adds latency.
+- Each round costs at least one model call. If the run hits `agent_max_steps` first,
+  it fails instead of returning a trimmed reply.
+- Rejected drafts stay in the history. Later runs and the memory writer can still read a dropped claim.
+- The removal note is fixed text, so it is in English in any chat.
 
 ---
 

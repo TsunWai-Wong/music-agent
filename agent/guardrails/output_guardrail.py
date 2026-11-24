@@ -119,13 +119,16 @@ class ReviewGate(Middleware):
 class GroundingGate(Middleware):
     """Check each claim with code, then with the decider, and log a verdict.
 
-    Log only: it never blocks an answer. See docs/tool_grounding.md.
+    With enforcement on, failed claims go back to the model. After the last
+    round they are left out. See docs/tool_grounding.md.
     """
 
     # Set by tool_registry.py and agent.py, so not tunable.
     FAILED_PREFIXES = ("Error:", "Refused:")
     # The decider's levels, lowest first.
     LEVELS = ["contradicted", "not supported", "supported"]
+    # Set by _check_claim and _pick_verdict. Every other verdict fails.
+    PASSED = frozenset({"no_grounding_needed", "code_passed", "supported"})
 
     def __init__(
         self, settings: Settings, prompts: PromptRegistry, decider: Decider | None
@@ -134,31 +137,69 @@ class GroundingGate(Middleware):
 
         Args:
             settings: Application settings.
-            prompts: Where the grounding prompt is read from.
+            prompts: Where the grounding prompts are read from.
             decider: Rates the claims that pass the code checks. None skips it.
         """
         self._prompts = prompts
         self._decider = decider
         self._pass_threshold = settings.grounding_pass_threshold
         self._result_max_chars = settings.grounding_result_max_chars
+        self._enforce = settings.grounding_enforce
+        self._max_rounds = settings.grounding_max_rounds
 
     def on_model_stop(self, state: RunState, answer: str) -> Decision:
-        """Check every claim in the answer, then let it through.
+        """Check every claim, then pass the answer, send it back or trim it.
 
         Args:
             state: The current run.
             answer: The model's final message.
 
         Returns:
-            Always CONTINUE.
+            CONTINUE if enforcement is off or every claim passed. Inject with
+            the failed claims while rounds are left. Otherwise Stop, with only
+            the passed claims and a note.
         """
-        span = trace.get_current_span()
         parsed = parse_answer(answer)
         if parsed is None:
             state.append_event("on_model_stop", "grounding_skipped")
-            span.add_event("grounding_skipped")
+            trace.get_current_span().add_event("grounding_skipped")
             return CONTINUE
 
+        sent_back = state.count_events("grounding_sent_back")
+        verdicts = self._check_claims(state, parsed.claims, sent_back + 1)
+        checked = list(zip(parsed.claims, verdicts))
+        failed = [
+            (claim, verdict) for claim, verdict in checked if verdict not in self.PASSED
+        ]
+        if not self._enforce or not failed:
+            return CONTINUE
+
+        if sent_back < self._max_rounds:
+            state.append_event(
+                "on_model_stop", "grounding_sent_back", failed=len(failed)
+            )
+            lines = "\n".join(
+                f'- "{claim.text}": {verdict}' for claim, verdict in failed
+            )
+            return Inject(self._prompts.get_prompt("grounding_feedback", claims=lines))
+
+        kept = [claim.text for claim, verdict in checked if verdict in self.PASSED]
+        return Stop("\n".join([*kept, self._prompts.get_prompt("grounding_removed")]))
+
+    def _check_claims(
+        self, state: RunState, claims: list[Claim], round_number: int
+    ) -> list[str]:
+        """Check each claim and log its verdict.
+
+        Args:
+            state: The current run.
+            claims: The answer's claims.
+            round_number: Which draft of the answer this is, from 1.
+
+        Returns:
+            Each claim's verdict, in order.
+        """
+        span = trace.get_current_span()
         results = {
             str(e.data["evidence_id"]): self._read_output(e.text)
             for e in state.event_store.list_events(TOOL_RESULT)
@@ -171,16 +212,15 @@ class GroundingGate(Middleware):
             and not self._read_output(e.text).startswith(self.FAILED_PREFIXES)
         }
         session_ids = set(results)
-        checks = [
-            self._check_claim(claim, session_ids, done_ids) for claim in parsed.claims
-        ]
+        checks = [self._check_claim(claim, session_ids, done_ids) for claim in claims]
         passed = {
-            index: parsed.claims[index]
+            index: claims[index]
             for index, (verdict, _) in enumerate(checks)
             if verdict == "code_passed"
         }
         ratings = self._rate_claims(state, passed, results)
-        for index, claim in enumerate(parsed.claims):
+        verdicts = []
+        for index, claim in enumerate(claims):
             verdict, step = checks[index]
             rating = ratings.get(index)
             if rating is not None:
@@ -192,12 +232,14 @@ class GroundingGate(Middleware):
                 verdict=verdict,
                 step=step,
                 score=None if rating is None else rating.score,
+                round=round_number,
                 claim_type=claim.type,
                 claim=claim.text,
                 sources=claim.sources,
             )
             span.add_event("grounding_checked", event.data)
-        return CONTINUE
+            verdicts.append(verdict)
+        return verdicts
 
     def _rate_claims(
         self, state: RunState, claims: dict[int, Claim], results: dict[str, str]
