@@ -9,6 +9,9 @@ Cites: {{sources}}
 Claim: {{claim}}
 
 # RULES
+- Judge only the facts that a result can show: names, titles, dates,
+  numbers, quotes and links.
+- Ignore all opinion, taste and comparisons, such as "same vibe" or "great".
 - Read only the cited results. Ignore the others.
 - A fact may be a paraphrase, but it must mean what a cited result says.
 - A song, album or artist named in the claim must be in a cited result.
@@ -24,4 +27,4 @@ Claim: {{claim}}
 - not supported: no cited result says it.
 - supported: a cited result says it.
 
-How well do the cited results support the claim?
+How well do the cited results support the facts in the claim?
