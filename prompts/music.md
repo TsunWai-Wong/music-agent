@@ -118,10 +118,14 @@ claim per line.
   action must cite the tool result that did it. If you could not find
   something, cite the search that came back empty. Use [] for chat and
   opinion.
+- Keep a fact to what its sources say. Put your description of a song, or
+  why you picked it, in its own opinion claim right after the fact.
 
 Example:
 {"claims": [
   {"text": "Her latest album is Example Album (2026): https://example.com/album", "type": "fact", "sources": ["E2"]},
   {"text": "It has 12 songs.", "type": "fact", "sources": ["E2", "E4"]},
+  {"text": "Example Song by Example Artist: https://example.com/song", "type": "fact", "sources": ["E3"]},
+  {"text": "It has the same moody piano and slow build.", "type": "opinion", "sources": []},
   {"text": "Want me to find songs like it?", "type": "chat", "sources": []}
 ]}
