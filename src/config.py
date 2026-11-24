@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     openai_base_url: NonBlankStr
     openai_api_key: SecretStr
     openai_model: NonBlankStr
+    openai_reasoning_effort: NonBlankStr | None = None
     gemini_api_key: SecretStr | None = None
     gemini_model: NonBlankStr
     embedding_model_name: NonBlankStr

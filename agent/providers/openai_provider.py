@@ -68,6 +68,7 @@ class OpenAIProvider:
         )
         # mlx_vlm.server reloads the weights if this name's case differs.
         self.default_model = model or settings.openai_model
+        self._reasoning_effort = settings.openai_reasoning_effort
 
     def send_chat(
         self,
@@ -88,6 +89,9 @@ class OpenAIProvider:
         }
         if tools is not None:
             kwargs["tools"] = [self._build_function_tool(tool) for tool in tools]
+        # Sent only when set, so the local server never sees it.
+        if self._reasoning_effort is not None:
+            kwargs["reasoning_effort"] = self._reasoning_effort
 
         if text_format is None:
             response = self.client.chat.completions.create(**kwargs)
