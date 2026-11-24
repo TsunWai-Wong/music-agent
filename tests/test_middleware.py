@@ -12,7 +12,23 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
 
 from agent import middleware
 from agent.event_store import RunState
-from agent.middleware import Decision, Middleware, MiddlewareRegistry, Stop
+from agent.middleware import CONTINUE, Decision, Middleware, MiddlewareRegistry, Stop
+
+
+class _Passer(Middleware):
+    """Let every run start."""
+
+    def on_run_start(self, state: RunState, question: str) -> Decision:
+        """Pass the run on.
+
+        Args:
+            state: The current run.
+            question: The run's question.
+
+        Returns:
+            CONTINUE.
+        """
+        return CONTINUE
 
 
 class _Stopper(Middleware):
@@ -51,7 +67,11 @@ def spans(monkeypatch: pytest.MonkeyPatch) -> InMemorySpanExporter:
 
 def test_seam_with_middleware_gets_span(spans: InMemorySpanExporter) -> None:
     """A seam with middleware gets one span with its decision."""
-    registry = MiddlewareRegistry().register_middleware(_Stopper())
+    registry = (
+        MiddlewareRegistry()
+        .register_middleware(_Passer())
+        .register_middleware(_Stopper(), cost=1)
+    )
 
     registry.consult_seam("on_run_start", RunState.begin_run("q"), "q")
 
@@ -59,9 +79,24 @@ def test_seam_with_middleware_gets_span(spans: InMemorySpanExporter) -> None:
     assert span.name == "on_run_start"
     assert span.attributes == {
         "openinference.span.kind": "GUARDRAIL",
+        "middleware": ("_Passer", "_Stopper"),
         "decision": "stop",
         "decision.by": "_Stopper",
         "decision.detail": "off topic",
+    }
+
+
+def test_continue_span_names_middleware(spans: InMemorySpanExporter) -> None:
+    """A Continue span still names the middleware that passed."""
+    registry = MiddlewareRegistry().register_middleware(_Passer())
+
+    registry.consult_seam("on_run_start", RunState.begin_run("q"), "q")
+
+    [span] = spans.get_finished_spans()
+    assert span.attributes == {
+        "openinference.span.kind": "GUARDRAIL",
+        "middleware": ("_Passer",),
+        "decision": "continue",
     }
 
 

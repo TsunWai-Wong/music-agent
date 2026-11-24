@@ -238,6 +238,7 @@ class MiddlewareRegistry:
         with tracer.start_as_current_span(
             seam, openinference_span_kind="guardrail"
         ) as span:
+            span.set_attribute("middleware", [reg.name for reg in regs])
             for reg in regs:
                 decision = getattr(reg.mw, seam)(state, *args)
                 if not isinstance(decision, Continue):
