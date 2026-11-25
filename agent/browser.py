@@ -33,7 +33,8 @@ INDEX_JS = """
     if (box.width === 0 || box.height === 0) continue;
 
     const st = getComputedStyle(el);
-    if (st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') continue;
+    if (st.visibility === 'hidden' || st.display === 'none' ||
+        st.opacity === '0') continue;
 
     const name = (
       el.getAttribute('aria-label') ||
@@ -101,8 +102,9 @@ class Browser:
     @property
     def page(self) -> Page:
         """The Playwright page, launching the browser on first access."""
+        self.start_browser()
         if self._page is None:
-            self.start_browser()
+            raise RuntimeError("The browser has no page.")
         return self._page
 
     def start_browser(self) -> Browser:
@@ -149,10 +151,9 @@ class Browser:
         exc_type: type[BaseException] | None,
         exc: BaseException | None,
         traceback: TracebackType | None,
-    ) -> bool:
+    ) -> None:
         """Close the browser and let any exception continue."""
         self.close_browser()
-        return False
 
     def _find_node(self, ref: int) -> Locator:
         """Find an element by its snapshot ref."""
@@ -191,7 +192,7 @@ class Browser:
             lines.append(f'[{e["ref"]}] {e["role"]} "{e["name"]}"{flags}')
 
         text = self.page.evaluate("document.body.innerText || ''").strip()
-        text = "\n".join(l for l in text.splitlines() if l.strip())
+        text = "\n".join(line for line in text.splitlines() if line.strip())
         text = text[: self.settings.browser_page_text_chars]
 
         snap = (

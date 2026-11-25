@@ -1,9 +1,11 @@
 """The Strands decider: its wire format and a client for it.
 
-Two kinds of question are modelled:
+Three kinds of question are modelled:
 
 * ``noul``: a yes/no question, answered with the probability of yes.
 * ``score``: a rating against ordered levels, answered with the expected level.
+* ``choice``: a pick of one option from a set with no order, answered with
+  the picked option and the probability of each one.
 
 ``HttpDecider`` posts to ``/v1/systemone``, or to a Cloudflare model URL with
 ``DeciderApi.CLOUDFLARE``. Every failure is a ``DeciderError`` with fixed text, so
@@ -66,7 +68,27 @@ class ScoreQuestion(BaseModel):
     criteria: list[NonBlankStr] = Field(min_length=2, max_length=10)
 
 
-DeciderQuestion = Annotated[NoulQuestion | ScoreQuestion, Field(discriminator="type")]
+class ChoiceQuestion(BaseModel):
+    """A pick of one option from a set with no order.
+
+    The decider accepts up to 255 options.
+
+    Attributes:
+        type: Always ``choice``.
+        instructions: The question itself.
+        criteria: What each option means, by the option's name.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["choice"] = "choice"
+    instructions: NonBlankStr
+    criteria: dict[NonBlankStr, NonBlankStr] = Field(min_length=2, max_length=255)
+
+
+DeciderQuestion = Annotated[
+    NoulQuestion | ScoreQuestion | ChoiceQuestion, Field(discriminator="type")
+]
 
 
 class DeciderRequest(BaseModel):
@@ -135,7 +157,25 @@ class ScoreAnswer(BaseModel):
         return self.score / (len(self.legend) - 1)
 
 
-DeciderAnswer = Annotated[NoulAnswer | ScoreAnswer, Field(discriminator="type")]
+class ChoiceAnswer(BaseModel):
+    """The decider's answer to a ``choice`` question.
+
+    Attributes:
+        type: Always ``choice``.
+        choice: The name of the most likely option.
+        probabilities: The probability of each option, by its name.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    type: Literal["choice"]
+    choice: NonBlankStr
+    probabilities: dict[str, Probability]
+
+
+DeciderAnswer = Annotated[
+    NoulAnswer | ScoreAnswer | ChoiceAnswer, Field(discriminator="type")
+]
 
 
 class DeciderUsage(BaseModel):
@@ -171,6 +211,31 @@ class DeciderResponse(BaseModel):
     answers: dict[str, DeciderAnswer]
     usage: DeciderUsage | None = None
     latency_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+    def read_answer[T: (NoulAnswer, ScoreAnswer, ChoiceAnswer)](
+        self, name: str, kind: type[T]
+    ) -> T:
+        """Return the answer to one question.
+
+        Args:
+            name: The question's name.
+            kind: The answer's class: ``NoulAnswer``, ``ScoreAnswer`` or
+                ``ChoiceAnswer``.
+
+        Returns:
+            The answer.
+
+        Raises:
+            DeciderError: The answer is missing or of another kind.
+        """
+        answer = self.answers.get(name)
+        if not isinstance(answer, kind):
+            raise DeciderError(
+                DeciderErrorKind.INVALID_RESPONSE,
+                f"The decider gave no {kind.__name__} to {name}.",
+                retryable=False,
+            )
+        return answer
 
 
 class CloudflareEnvelope(BaseModel):

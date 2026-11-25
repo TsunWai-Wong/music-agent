@@ -35,6 +35,12 @@ run_loop        agent   the question and the answer, total tokens
 - `llm.chat` spans are written by `agent/llm_service.py`, so they work for every provider, including Gemini.
 - They leave out attachments and Gemini thought signatures.
 - A model failover or retry shows as an event on the `llm.chat` span.
+- Grounding verdicts show as `grounding_checked` events on the `run_loop` span, one set per round. See `docs/tool_grounding.md`.
+
+Each tool span also has:
+
+- `tool.id`: the provider's call ID. Use it to find the `llm.chat` message that made the call. Gemini sends no ID, so the agent builds one, and identical calls get the same one.
+- `evidence.id`: the result's ID in the session, such as `E3`. It never repeats, and sub-agents share the count. The model sees it as `<tool_result id="E3">`.
 
 ## When Phoenix is down
 

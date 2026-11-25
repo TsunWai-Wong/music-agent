@@ -86,11 +86,22 @@ class MemoryWriter(Middleware):
             self.flush_turns(state, reason)
         return CONTINUE
 
-    def after_tool(self, state: RunState, output: str, call: ToolCall) -> str:
+    def after_tool(
+        self, state: RunState, output: str, call: ToolCall, evidence_id: str
+    ) -> str:
         """Save the facts a skill script printed, and add the counts.
 
         Any script stdout shaped like a fact file is saved. So the agent
         needs no save tool, and the script runner knows nothing of memory.
+
+        Args:
+            state: The current run.
+            output: The tool output.
+            call: The tool call.
+            evidence_id: The result's ID. Unused.
+
+        Returns:
+            The output, with the save counts if facts were saved.
         """
         fact_file = self._read_fact_file(output)
         if fact_file is None:
@@ -214,7 +225,9 @@ class MemoryWriter(Middleware):
         for row in candidates:
             if _normalize_text(row.get("content")) == _normalize_text(draft.content):
                 return MemoryOperation(
-                    verb="noop", target_id=row["id"], reason="already stored, word for word"
+                    verb="noop",
+                    target_id=row["id"],
+                    reason="already stored, word for word",
                 )
 
         return self._enforce_rules(
@@ -276,14 +289,14 @@ class MemoryWriter(Middleware):
         try:
             if verdict.verb == "add":
                 return self.store.add_memory(self.user_id, draft, run_id)
+            if verdict.target_id is None:
+                return None
             if verdict.verb == "update":
                 return self.store.update_memory(
                     self.user_id, verdict.target_id, draft, run_id
                 )
             if verdict.verb == "invalidate":
-                return self.store.delete_memory(
-                    self.user_id, verdict.target_id, run_id
-                )
+                return self.store.delete_memory(self.user_id, verdict.target_id, run_id)
         except KeyError as error:
             # The target went inactive since the read. Rare.
             logger.warning("Reconcile target vanished (%s); adding instead", error)
@@ -317,7 +330,9 @@ def _render_transcript(events: list[Event], max_events: int, max_chars: int) -> 
 def _format_memory(memory: JsonObject) -> str:
     """Render a draft or a stored row for the reconcile prompt."""
     head = f"[id={memory['id']}] " if memory.get("id") else ""
-    when = f" recorded={memory['created_at']:%Y-%m-%d}" if memory.get("created_at") else ""
+    when = (
+        f" recorded={memory['created_at']:%Y-%m-%d}" if memory.get("created_at") else ""
+    )
     return (
         f"{head}type={memory['memory_type']} "
         f"confidence={memory['confidence']}{when}\n  {memory['content']}"

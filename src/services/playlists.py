@@ -8,7 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.adapters.spotify import SpotifyClient
 from src.core.errors import ProviderError, guard_parsing
-from src.core.schema import JsonObject, PlayerItem, Playlist, ToolResult
+from src.core.schema import (
+    JsonObject,
+    PlayerItem,
+    Playlist,
+    PlaylistAction,
+    ToolResult,
+)
 from src.services.playback import read_player_item
 
 
@@ -137,7 +143,7 @@ class PlaylistService:
         if description:
             body["description"] = description
         created = self._spotify.send_request("POST", "/me/playlists", body=body) or {}
-        return self._add_tracks(created, tracks, warnings)
+        return self._add_tracks(created, "created", tracks, warnings)
 
     def _add_songs(self, name: str, songs: list[SongRef]) -> ToolResult[Playlist]:
         """Add songs to a playlist the user owns.
@@ -152,11 +158,9 @@ class PlaylistService:
         """
         playlist = self._find_playlist(name, owned_only=True)
         tracks, warnings = self._find_tracks(songs)
-        return self._add_tracks(playlist, tracks, warnings)
+        return self._add_tracks(playlist, "added", tracks, warnings)
 
-    def _find_tracks(
-        self, songs: list[SongRef]
-    ) -> tuple[list[JsonObject], list[str]]:
+    def _find_tracks(self, songs: list[SongRef]) -> tuple[list[JsonObject], list[str]]:
         """Look up each song on Spotify.
 
         A url is read by its id. Otherwise the title and artist are searched.
@@ -188,12 +192,17 @@ class PlaylistService:
         return tracks, warnings
 
     def _add_tracks(
-        self, playlist: JsonObject, tracks: list[JsonObject], warnings: list[str]
+        self,
+        playlist: JsonObject,
+        action: PlaylistAction,
+        tracks: list[JsonObject],
+        warnings: list[str],
     ) -> ToolResult[Playlist]:
         """Add tracks to a playlist.
 
         Args:
             playlist: Spotify's playlist object.
+            action: What the result says was done: created or added.
             tracks: Spotify's track objects.
             warnings: Warnings so far, such as songs not found.
 
@@ -211,7 +220,7 @@ class PlaylistService:
         added, error = self._send_uris("POST", path, uris)
         with guard_parsing(source):
             songs = [read_player_item("track", track) for track in tracks[:added]]
-            result = self._build_playlist(playlist, songs, added)
+            result = self._build_playlist(playlist, action, songs, added)
         return ToolResult(
             items=[result], sources_used=[source], warnings=warnings, error=error
         )
@@ -255,7 +264,9 @@ class PlaylistService:
             removed_songs = [
                 read_player_item("track", picked[uri]) for uri in uris[:removed]
             ]
-            result = self._build_playlist(playlist, removed_songs, -rows_removed)
+            result = self._build_playlist(
+                playlist, "removed", removed_songs, -rows_removed
+            )
         return ToolResult(
             items=[result], sources_used=[source], warnings=warnings, error=error
         )
@@ -360,7 +371,9 @@ class PlaylistService:
         """
         source = self._spotify.source
         with guard_parsing(source):
-            playlists = [self._build_playlist(row) for row in self._read_playlists()]
+            playlists = [
+                self._build_playlist(row, "listed") for row in self._read_playlists()
+            ]
         return ToolResult(items=playlists, sources_used=[source])
 
     def _show_playlist(self, name: str) -> ToolResult[Playlist]:
@@ -384,7 +397,7 @@ class PlaylistService:
                     "collaborate on."
                 )
                 return ToolResult(
-                    items=[self._build_playlist(playlist)],
+                    items=[self._build_playlist(playlist, "shown")],
                     sources_used=[source],
                     warnings=[followed],
                 )
@@ -396,7 +409,7 @@ class PlaylistService:
         with guard_parsing(source):
             items = [row["item"] for row in rows if row["item"]]
             songs = [read_player_item(item["type"], item) for item in items]
-            result = self._build_playlist(playlist, songs)
+            result = self._build_playlist(playlist, "shown", songs)
 
         warnings = []
         missing = len(rows) - len(songs)
@@ -518,6 +531,7 @@ class PlaylistService:
     def _build_playlist(
         self,
         playlist: JsonObject,
+        action: PlaylistAction,
         songs: list[PlayerItem] | None = None,
         count_change: int = 0,
     ) -> Playlist:
@@ -525,7 +539,8 @@ class PlaylistService:
 
         Args:
             playlist: Spotify's playlist object.
-            songs: The songs that were read, added or removed.
+            action: What the tool did.
+            songs: The songs that were shown, added or removed.
             count_change: Songs added, or minus songs removed, since Spotify
                 sent the playlist.
 
@@ -538,6 +553,7 @@ class PlaylistService:
             source=self._spotify.source,
             url=playlist["external_urls"]["spotify"],
             fetched_at=dt.datetime.now(dt.UTC),
+            action=action,
             name=playlist["name"],
             owner=owner.get("display_name") or owner["id"],
             song_count=None if total is None else total + count_change,

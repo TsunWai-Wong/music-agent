@@ -1,11 +1,11 @@
 # Application tuning. Keys match the Settings fields in src/config.py.
 # Secrets and per-machine values go in .env.
 
-# Agent loop
-agent_max_turns = 10
+# Agent loop. A step is one model call and the tools it asks for.
+agent_max_steps = 10
 
 # Context
-context_keep_last_turns = 3
+context_keep_last_runs = 3
 context_compress_threshold = 0.7
 context_skills_max_chars = 2000
 context_skill_docs_max_chars = 16000
@@ -46,8 +46,8 @@ prompts_dir = "prompts"
 
 # Guardrails
 tool_output_max_chars = 50000
-attempt_budget_max = 24
-attempt_budget_min = 0
+step_budget_max = 24
+step_budget_min = 0
 review_agent_name = "reviewer"
 review_max_rounds = 3
 review_fail_open = true
@@ -73,9 +73,17 @@ guard_injection_threshold = 0.5
 guard_off_topic_threshold = 0.5
 # The end of the last assistant reply that the guard reads, for follow-ups
 guard_context_max_chars = 1000
+# Grounding gate. The decider rates claims only if DECIDER_URL is set.
+# The start of each result that the decider reads
+grounding_result_max_chars = 8000
+# Send failed claims back to the model, and leave them out after the last
+# round. False only logs the verdicts.
+grounding_enforce = true
+# How many times failed claims go back to the model
+grounding_max_rounds = 2
 
 # Sub-agents
-subagent_max_turns = 8
+subagent_max_steps = 8
 subagent_max_depth = 1
 subagent_max_workers = 4
 subagent_join_timeout_seconds = 5.0

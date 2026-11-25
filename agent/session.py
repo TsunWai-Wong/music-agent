@@ -89,6 +89,4 @@ class Session:
     def from_dict(cls, raw: JsonObject) -> Session:
         """Rebuild a session from to_dict() output."""
         data = dict(raw)
-        return cls(
-            event_store=EventStore.from_dict(data.pop("event_store")), **data
-        )
+        return cls(event_store=EventStore.from_dict(data.pop("event_store")), **data)

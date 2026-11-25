@@ -155,9 +155,7 @@ def test_delegate_tool_sends_brief(
     )
 
 
-def test_delegate_tool_returns_error(
-    settings: Settings, arguments: JsonObject
-) -> None:
+def test_delegate_tool_returns_error(settings: Settings, arguments: JsonObject) -> None:
     """A failed sub-agent gives its error, not empty text."""
 
     def build_failing_agent() -> Agent:

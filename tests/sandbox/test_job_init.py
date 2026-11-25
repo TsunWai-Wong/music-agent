@@ -25,12 +25,21 @@ def _make_job(job: Path, files: dict[str, str]) -> None:
 
 
 def _read_result(result: Path) -> dict[str, str]:
-    """Return each file in the result tar as text."""
+    """Return each file in the result tar as text.
+
+    Args:
+        result: The result tar.
+
+    Returns:
+        The text of stdout, stderr and exit_code.
+    """
+    texts = {}
     with tarfile.open(result) as tar:
-        return {
-            name: tar.extractfile(name).read().decode()
-            for name in ("stdout", "stderr", "exit_code")
-        }
+        for name in ("stdout", "stderr", "exit_code"):
+            file = tar.extractfile(name)
+            assert file is not None
+            texts[name] = file.read().decode()
+    return texts
 
 
 def _run_init(tmp_path: Path) -> subprocess.CompletedProcess[str]:
@@ -102,15 +111,25 @@ def test_image_runs_job(tmp_path: Path, docker_settings: Settings) -> None:
 
     proc = subprocess.run(
         [
-            "docker", "run", "--rm",
-            "--network", "none",
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "none",
             "--read-only",
-            "--tmpfs", f"/tmp:size={settings.sandbox_tmpfs_size}",
-            "--cap-drop", "ALL",
-            "--security-opt", "no-new-privileges",
-            "--user", f"{os.getuid()}:{os.getgid()}",
-            "-v", f"{tmp_path}:/job",
-            settings.sandbox_image, "/job/job.tar", "/job/result.tar",
+            "--tmpfs",
+            f"/tmp:size={settings.sandbox_tmpfs_size}",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
+            "-v",
+            f"{tmp_path}:/job",
+            settings.sandbox_image,
+            "/job/job.tar",
+            "/job/result.tar",
         ],
         capture_output=True,
         text=True,

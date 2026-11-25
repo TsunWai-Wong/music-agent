@@ -12,6 +12,7 @@ _FIELD_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 # Stops an expression that never matches, like 31 February.
 _SEARCH_LIMIT_MINUTES = 366 * 24 * 60
 
+
 class Trigger(Protocol):
     """A schedule, reduced to the one question the clock asks."""
 
@@ -79,12 +80,9 @@ def _parse_expr(expr: str) -> tuple[frozenset[int], ...]:
     """
     parts = expr.split()
     if len(parts) != 5:
-        raise ValueError(
-            f"cron expression needs 5 fields, got {len(parts)}: {expr!r}"
-        )
+        raise ValueError(f"cron expression needs 5 fields, got {len(parts)}: {expr!r}")
     minutes, hours, days, months, weekdays = (
-        _parse_field(part, low, high)
-        for part, (low, high) in zip(parts, _FIELD_BOUNDS)
+        _parse_field(part, low, high) for part, (low, high) in zip(parts, _FIELD_BOUNDS)
     )
     weekdays = frozenset(0 if day == 7 else day for day in weekdays)
     return minutes, hours, days, months, weekdays

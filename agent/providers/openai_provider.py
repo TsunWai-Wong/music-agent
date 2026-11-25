@@ -24,14 +24,13 @@ from .base import (
 if TYPE_CHECKING:
     from openai import OpenAI
     from openai.types.chat import ChatCompletion
+
     from src.config import Settings
 
 # Servers ignore unknown keys, so filenames can travel here.
 FILENAME_KEY = "x_filename"
 
-IMAGE_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"}
-)
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff"})
 
 
 class OpenAIProvider:
@@ -69,6 +68,7 @@ class OpenAIProvider:
         )
         # mlx_vlm.server reloads the weights if this name's case differs.
         self.default_model = model or settings.openai_model
+        self._reasoning_effort = settings.openai_reasoning_effort
 
     def send_chat(
         self,
@@ -89,13 +89,23 @@ class OpenAIProvider:
         }
         if tools is not None:
             kwargs["tools"] = [self._build_function_tool(tool) for tool in tools]
+        # Sent only when set, so the local server never sees it.
+        if self._reasoning_effort is not None:
+            kwargs["reasoning_effort"] = self._reasoning_effort
 
-        if text_format is not None:
+        if text_format is None:
+            response = self.client.chat.completions.create(**kwargs)
+        elif tools is None:
             response = self.client.chat.completions.parse(
                 response_format=text_format, **kwargs
             )
         else:
-            response = self.client.chat.completions.create(**kwargs)
+            # parse() refuses tools that are not strict, so only send the schema.
+            from openai.lib._parsing import type_to_response_format_param
+
+            response = self.client.chat.completions.create(
+                response_format=type_to_response_format_param(text_format), **kwargs
+            )
 
         return self._parse_response(response)
 
@@ -105,8 +115,8 @@ class OpenAIProvider:
 
     def _build_message(self, message: Message) -> JsonObject:
         """Translate one Message into a Chat Completions item."""
-        if message.role == "tool":
-            result = message.tool_result
+        result = message.tool_result
+        if message.role == "tool" and result:
             return {
                 "role": "tool",
                 "tool_call_id": result.call_id,
@@ -197,6 +207,7 @@ class OpenAIProvider:
                 arguments=json.loads(call.function.arguments or "{}"),
             )
             for call in (message.tool_calls or [])
+            if call.type == "function"
         ]
 
         usage = getattr(response, "usage", None)

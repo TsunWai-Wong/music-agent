@@ -217,8 +217,7 @@ class UserMemoryStore:
     ) -> JsonObject:
         """Embed a draft and insert it, deriving its expiry."""
         vector = self._embed_text(draft.content, DOCUMENT_PROMPT)
-        return self._fetch_one(
-            _INSERT_SQL,
+        return self._insert_row(
             {
                 "user_id": user_id,
                 "op": op.value,
@@ -247,8 +246,7 @@ class UserMemoryStore:
     ) -> JsonObject:
         """Insert a tombstone that retires an active row."""
         # CHECK constraints need a type and confidence, so reuse the target's.
-        return self._fetch_one(
-            _INSERT_SQL,
+        return self._insert_row(
             {
                 "user_id": user_id,
                 "op": Operation.INVALIDATE.value,
@@ -347,9 +345,7 @@ class UserMemoryStore:
             span.set_attribute("retriever.hits", len(rows))
             return rows
 
-    def _search_vectors(
-        self, user_id: str, query: str, limit: int
-    ) -> list[JsonObject]:
+    def _search_vectors(self, user_id: str, query: str, limit: int) -> list[JsonObject]:
         """Return nearest neighbours, or nothing without an embedder."""
         vector = self._embed_text(query, QUERY_PROMPT)
         if vector is None:
@@ -364,6 +360,23 @@ class UserMemoryStore:
                 "limit": limit,
             },
         )
+
+    def _insert_row(self, params: JsonObject) -> JsonObject:
+        """Insert one memory row and return it.
+
+        Args:
+            params: The row's values.
+
+        Returns:
+            The new row.
+
+        Raises:
+            RuntimeError: The insert returned no row.
+        """
+        row = self._fetch_one(_INSERT_SQL, params)
+        if row is None:
+            raise RuntimeError("The insert returned no row.")
+        return row
 
     # Rows are fetched inside the block: the connection closes on exit.
     def _fetch_one(self, sql: str, params: JsonObject) -> JsonObject | None:

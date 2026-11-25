@@ -2,6 +2,7 @@
 
 import json
 import urllib.request
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from src.config import Settings
@@ -152,7 +153,7 @@ class ResendChannel:
 
 def _post_json(
     url: str,
-    payload: dict[str, str | list[str]],
+    payload: Mapping[str, str | Sequence[str]],
     headers: dict[str, str],
     timeout: float,
 ) -> None:

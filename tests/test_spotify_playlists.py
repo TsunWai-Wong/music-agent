@@ -17,6 +17,7 @@ from src.tools.spotify_playlists import build_playlist_tools
 
 _USER_ID = "me"
 _Reply = JsonObject | ProviderError | None
+_Tracks = dict[tuple[str, str | None], JsonObject]
 _NO_TITLE = "Each song needs a title or a url."
 
 
@@ -28,7 +29,7 @@ class _FakeSpotify:
     def __init__(
         self,
         replies: dict[str, _Reply | list[_Reply]],
-        tracks: dict[tuple[str, str | None], JsonObject] | None = None,
+        tracks: _Tracks | None = None,
     ) -> None:
         """Set up the fake.
 
@@ -147,6 +148,7 @@ def test_list_playlists() -> None:
 
     assert result.error is None
     playlist = result.items[0]
+    assert playlist.action == "listed"
     assert (playlist.name, playlist.owner, playlist.song_count) == ("Gym", "Me", 3)
     assert playlist.url == "https://open.test/Gym"
     assert playlist.songs == []
@@ -179,7 +181,7 @@ def test_show_one_match() -> None:
     assert result.error is None
     assert result.warnings == []
     playlist = result.items[0]
-    assert playlist.name == "Gym"
+    assert (playlist.action, playlist.name) == ("shown", "Gym")
     assert [(song.kind, song.name) for song in playlist.songs] == [
         ("song", "Run"),
         ("song", "Lift"),
@@ -324,6 +326,7 @@ def test_create_without_songs() -> None:
 
     assert result.error is None
     playlist = result.items[0]
+    assert playlist.action == "created"
     assert (playlist.name, playlist.song_count, playlist.songs) == ("Rainy Day", 0, [])
     assert playlist.url == "https://open.test/Rainy Day"
     body = {"name": "Rainy Day", "public": False, "description": "Mellow"}
@@ -332,7 +335,7 @@ def test_create_without_songs() -> None:
 
 def test_create_with_songs() -> None:
     """Create searches each song by title and artist, then adds them in one call."""
-    tracks = {
+    tracks: _Tracks = {
         ("Hello", "Adele"): _make_track("Hello", "Adele"),
         ("Halo", "Beyoncé"): _make_track("Halo", "Beyoncé"),
     }
@@ -360,7 +363,7 @@ def test_create_with_songs() -> None:
 
 def test_add_song_not_found() -> None:
     """A song the search can't find is a warning. The others are added."""
-    tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
+    tracks: _Tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
     fake = _FakeSpotify(_make_library(_make_playlist("Gym")), tracks)
     songs = [SongRef(title="Hello", artist="Adele"), SongRef(title="Nope")]
     result = _make_service(fake).run_action("add", "gym", songs)
@@ -368,6 +371,7 @@ def test_add_song_not_found() -> None:
     assert result.error is None
     assert result.warnings == ["No song on Spotify matches 'Nope'. It was not added."]
     playlist = result.items[0]
+    assert playlist.action == "added"
     assert [song.name for song in playlist.songs] == ["Hello"]
     assert playlist.song_count == 4
     body = {"uris": ["spotify:track:Hello-Adele"]}
@@ -378,7 +382,7 @@ def test_add_by_url_and_uri() -> None:
     """A Spotify url or URI is read by its id, with no search."""
     hello = _make_track("Hello", "Adele", track_id="4sPmO7WMQUAf45kwMOtONw")
     halo = _make_track("Halo", "Beyoncé", track_id="4JehYebiI9JE8sR8MisGVb")
-    tracks = {("Hello", "Adele"): hello, ("Halo", "Beyoncé"): halo}
+    tracks: _Tracks = {("Hello", "Adele"): hello, ("Halo", "Beyoncé"): halo}
     fake = _FakeSpotify(_make_library(_make_playlist("Gym")), tracks)
     songs = [
         SongRef(url="https://open.spotify.com/track/4sPmO7WMQUAf45kwMOtONw?si=a"),
@@ -417,7 +421,7 @@ def test_add_unknown_id() -> None:
 
 def test_add_in_groups() -> None:
     """More songs than one call holds are sent in groups."""
-    tracks = {(name, None): _make_track(name) for name in ("A", "B", "C")}
+    tracks: _Tracks = {(name, None): _make_track(name) for name in ("A", "B", "C")}
     fake = _FakeSpotify(_make_library(_make_playlist("Gym")), tracks)
     songs = [SongRef(title=name) for name in ("A", "B", "C")]
     result = _make_service(fake).run_action("add", "Gym", songs)
@@ -432,7 +436,7 @@ def test_add_in_groups() -> None:
 
 def test_add_group_fails() -> None:
     """A failed group is an error. The songs already added are listed."""
-    tracks = {(name, None): _make_track(name) for name in ("A", "B", "C")}
+    tracks: _Tracks = {(name, None): _make_track(name) for name in ("A", "B", "C")}
     replies = _make_library(_make_playlist("Gym"))
     failure = ProviderError("spotify", "HTTP 500: Server error")
     replies["POST /playlists/gym/items"] = [None, failure]
@@ -467,6 +471,7 @@ def test_remove() -> None:
     assert result.error is None
     assert result.warnings == []
     playlist = result.items[0]
+    assert playlist.action == "removed"
     assert [song.name for song in playlist.songs] == ["Run"]
     assert playlist.song_count == 1
     body = {"items": [{"uri": "spotify:track:Run-Artist"}]}
@@ -522,7 +527,7 @@ def test_remove_song_not_in_playlist() -> None:
     """A song not in the playlist is a warning. It is never searched or sent."""
     replies = _make_library(_make_playlist("Gym"))
     replies["/playlists/gym/items"] = _make_page([_make_row("Run")])
-    tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
+    tracks: _Tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
     fake = _FakeSpotify(replies, tracks)
     songs = [SongRef(title="Hello", artist="Adele")]
     result = _make_service(fake).run_action("remove", "Gym", songs)
@@ -570,7 +575,7 @@ def test_bad_arguments(
 
 def test_tool_takes_song_dicts() -> None:
     """The tool turns the model's song dicts into songs."""
-    tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
+    tracks: _Tracks = {("Hello", "Adele"): _make_track("Hello", "Adele")}
     fake = _FakeSpotify(_make_library(_make_playlist("Gym")), tracks)
     manage_playlist = build_playlist_tools(_make_service(fake))[0]
     reply = manage_playlist(

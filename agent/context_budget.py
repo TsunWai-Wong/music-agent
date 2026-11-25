@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from .context_assembler import split_at_turn
+from .context_assembler import split_at_run
 from .event_store import HISTORY_SUMMARIZED, Event, RunState
 from .middleware import CONTINUE, Decision, Middleware
 from .prompts import PromptRegistry
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class ContextBudget(Middleware):
-    """Summarize older turns when the conversation gets expensive."""
+    """Summarize older runs when the conversation gets expensive."""
 
     def __init__(
         self,
@@ -42,11 +42,11 @@ class ContextBudget(Middleware):
         self._summary_prompt = prompts.get_prompt("summary")
         self.token_budget = token_budget
         self.compress_threshold = settings.context_compress_threshold
-        self.keep_last_turns = settings.context_keep_last_turns
+        self.keep_last_runs = settings.context_keep_last_runs
         self.summary_model = summary_model
 
     def before_model(self, state: RunState) -> Decision:
-        """Summarize older turns if the last call passed the threshold."""
+        """Summarize older runs if the last call passed the threshold."""
         # Lags by one call: a request's size is unknown until it is made.
         call = state.get_last_event("model_call")
         used = int(call.data.get("input_tokens", 0)) if call else 0
@@ -55,7 +55,7 @@ class ContextBudget(Middleware):
             return CONTINUE
 
         history = state.list_session_history()
-        older, _ = split_at_turn(history, self.keep_last_turns)
+        older, _ = split_at_run(history, self.keep_last_runs)
 
         unsummarized = [e for e in older if e.kind != HISTORY_SUMMARIZED]
         if not unsummarized:
@@ -75,7 +75,7 @@ class ContextBudget(Middleware):
         return CONTINUE
 
     def _summarize_events(self, events: list[Event]) -> str | None:
-        """Summarize the text of older turns, or return None on failure."""
+        """Summarize the text of older runs, or return None on failure."""
         transcript = "\n\n".join(f"{e.kind}: {e.text}" for e in events if e.text)
         if not transcript:
             return None

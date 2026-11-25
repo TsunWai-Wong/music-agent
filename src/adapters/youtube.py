@@ -85,13 +85,16 @@ class YouTubeAdapter:
         snippet = entry["snippet"]
         title = html.unescape(snippet["title"])
         channel = html.unescape(snippet["channelTitle"])
+        published = parse_datetime(snippet["publishedAt"])
+        if published is None:
+            raise ValueError("publishedAt is not a date")
         return Video(
             source=self._http.source,
             url=f"{self._watch_url}?v={entry['id']}",
             fetched_at=fetched.fetched_at,
             title=title,
             channel=channel,
-            published=parse_datetime(snippet["publishedAt"]).date(),
+            published=published.date(),
             views=parse_int((entry.get("statistics") or {}).get("viewCount")),
             duration_s=self._parse_duration(
                 (entry.get("contentDetails") or {}).get("duration")

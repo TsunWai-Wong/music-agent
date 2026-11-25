@@ -225,18 +225,23 @@ class Playback(Item):
     name: str | None = None
     artist: str | None = None
     # An ad or a local file has no Spotify link.
-    url: str | None = None
+    url: str | None = None  # type: ignore[assignment]
     device: str | None = None
     is_playing: bool | None = None
     queue: list[PlayerItem] = Field(default_factory=list)
 
 
+PlaylistAction = Literal["listed", "shown", "created", "added", "removed"]
+
+
 class Playlist(Item):
     """A playlist in the user's Spotify library.
 
-    `songs` holds the songs shown, added or removed. It is empty for list.
+    `action` says what the tool did. `songs` holds the songs it showed, added
+    or removed, as `action` says. It is empty for list.
     """
 
+    action: PlaylistAction
     name: str
     owner: str
     # Spotify may leave it out for a playlist the user only follows.

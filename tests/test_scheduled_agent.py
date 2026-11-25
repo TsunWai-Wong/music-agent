@@ -137,7 +137,11 @@ def test_instruction_is_music_then_scheduled(settings: Settings, llm: FakeLLM) -
     prompts = PromptRegistry(settings.prompts_dir)
     agent = _build_agent(settings, SkillRegistry(settings))
     agent.run_loop("Check for new releases.", session=Session.begin_session())
-    music = prompts.get_prompt("music", today=dt.date.today().isoformat())
+    music = prompts.get_prompt(
+        "music",
+        today=dt.date.today().isoformat(),
+        max_steps=str(settings.agent_max_steps),
+    )
     system = llm.calls[0][0]
     assert system is not None
     assert system.startswith(f"{music}\n\n{prompts.get_prompt('scheduled')}")
@@ -163,3 +167,13 @@ def test_middleware_has_no_guard_or_writer(settings: Settings) -> None:
     assert "ToolResultSanitizer" in stack
     assert "InputGuard" not in stack
     assert "MemoryWriter" not in stack
+
+
+@pytest.mark.usefixtures("llm")
+def test_plain_answer_still_ends_with_done(settings: Settings) -> None:
+    """A scheduled answer that is not claims comes back as is."""
+    agent = _build_agent(settings, SkillRegistry(settings))
+
+    answer = agent.run_loop("Check for new releases.", session=Session.begin_session())
+
+    assert answer == "done"

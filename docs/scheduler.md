@@ -212,7 +212,7 @@ After a fire, the next one is computed from *now*, not from the fire time. A pro
 
 ## The deadline
 
-The deadline is wall-clock time, unlike the agent's `max_turns`. Ten turns of a model that stopped responding is still forever.
+The deadline is wall-clock time, unlike the agent's `max_steps`. Ten steps of a model that stopped responding is still forever.
 
 It is soft. Python can't kill a thread, so a run past its deadline keeps going until its own I/O returns. The worker stops waiting, though, so one hung run can't block the schedule. The thread is a daemon, so it never holds up shutdown. Run tasks in separate processes if you need a hard limit.
 

@@ -19,7 +19,7 @@ from src.core.schema import JsonObject
 
 _FETCHED_AT = dt.datetime(2026, 11, 18, tzinfo=dt.UTC)
 
-_ROW = {
+_ROW: JsonObject = {
     "wrapperType": "track",
     "kind": "song",
     "trackName": "Billie Jean",

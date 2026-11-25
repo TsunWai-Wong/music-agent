@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from agent.decider import DeciderError, DeciderRequest, DeciderResponse, NoulAnswer
+from pydantic import BaseModel
+
+from agent.decider import (
+    ChoiceAnswer,
+    DeciderError,
+    DeciderRequest,
+    DeciderResponse,
+    NoulAnswer,
+)
 from agent.llm_service import LLMService
 from agent.providers import ChatResponse, Message
 from agent.tool_registry import ToolSchema
@@ -15,16 +23,21 @@ class FakeDecider:
     """Answer with fixed scores, or fail, and keep every request."""
 
     def __init__(
-        self, scores: dict[str, float], error: DeciderError | None = None
+        self,
+        scores: dict[str, float],
+        error: DeciderError | None = None,
+        choices: dict[str, str] | None = None,
     ) -> None:
         """Set the answers.
 
         Args:
-            scores: The probability of yes for each question name.
+            scores: The probability of yes for each yes/no question name.
             error: Raised instead of answering, if given.
+            choices: The option picked for each choice question name.
         """
         self.scores = scores
         self.error = error
+        self.choices = choices or {}
         self.requests: list[DeciderRequest] = []
 
     def ask_questions(self, request: DeciderRequest) -> DeciderResponse:
@@ -34,7 +47,8 @@ class FakeDecider:
             request: The state and the questions.
 
         Returns:
-            One yes/no answer for each score.
+            One yes/no answer for each score, and one choice answer for each
+            choice.
 
         Raises:
             DeciderError: If an error was given.
@@ -42,10 +56,14 @@ class FakeDecider:
         self.requests.append(request)
         if self.error:
             raise self.error
-        answers = {
+        answers: dict[str, NoulAnswer | ChoiceAnswer] = {
             name: NoulAnswer(type="noul", noul=score)
             for name, score in self.scores.items()
         }
+        for name, choice in self.choices.items():
+            answers[name] = ChoiceAnswer(
+                type="choice", choice=choice, probabilities={choice: 0.8}
+            )
         return DeciderResponse(model="fake", answers=answers)
 
 
@@ -68,6 +86,7 @@ class FakeLLM:
         messages: list[Message],
         system: str | None = None,
         tools: list[ToolSchema] | None = None,
+        text_format: type[BaseModel] | None = None,
     ) -> ChatResponse:
         """Record the call, then reply with the fixed text.
 
@@ -75,6 +94,7 @@ class FakeLLM:
             messages: The conversation.
             system: The system instruction.
             tools: Tools the model may call. Ignored.
+            text_format: The required answer shape. Ignored.
 
         Returns:
             The fixed reply.

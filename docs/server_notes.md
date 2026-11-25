@@ -116,18 +116,20 @@ invoice = Invoice.model_validate_json(r.choices[0].message.content)
 r = client.chat.completions.create(
     model="gemma-4-e2b",
     messages=[{"role": "user", "content": "Weather in Frankfurt?"}],
-    tools=[{
-        "type": "function",
-        "function": {
-            "name": "get_weather",
-            "description": "Current weather for a city.",
-            "parameters": {
-                "type": "object",
-                "properties": {"city": {"type": "string"}},
-                "required": ["city"],
+    tools=[
+        {
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "description": "Current weather for a city.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"city": {"type": "string"}},
+                    "required": ["city"],
+                },
             },
-        },
-    }],
+        }
+    ],
 )
 print(r.choices[0].message.tool_calls)
 ```

@@ -128,7 +128,9 @@ def test_prepare_network(
     assert (["network", "connect", "net-0", sandbox._proxy] in calls) == connected
 
 
-def test_network_job_uses_slot_network(tmp_path: Path) -> None:
+def test_network_job_uses_slot_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A network job runs on its slot's network. Others get none."""
     sandbox = _sandbox(tmp_path, Settings())
     prepared: list[str] = []
@@ -141,8 +143,8 @@ def test_network_job_uses_slot_network(tmp_path: Path) -> None:
         networks.append(network)
         return subprocess.CompletedProcess([], 125, "", "docker failed")
 
-    sandbox._prepare_network = prepared.append
-    sandbox._run_container = fake_run
+    monkeypatch.setattr(sandbox, "_prepare_network", prepared.append)
+    monkeypatch.setattr(sandbox, "_run_container", fake_run)
 
     sandbox.run_job({}, ["true"], {}, network=True)
     sandbox.run_job({}, ["true"], {}, network=False)
@@ -152,7 +154,7 @@ def test_network_job_uses_slot_network(tmp_path: Path) -> None:
     assert networks == [slot_network, None]
 
 
-def test_network_failure(tmp_path: Path) -> None:
+def test_network_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A docker network error is returned and the slot is freed."""
     sandbox = _sandbox(tmp_path, Settings(), sandbox_max_runs=1)
 
@@ -162,7 +164,7 @@ def test_network_failure(tmp_path: Path) -> None:
             1, ["docker"], stderr="No such container: sandbox-proxy"
         )
 
-    sandbox._prepare_network = fail
+    monkeypatch.setattr(sandbox, "_prepare_network", fail)
 
     assert sandbox.run_job({}, ["true"], {}, network=True) == (
         -1,
@@ -181,7 +183,9 @@ def test_job_tar(tmp_path: Path) -> None:
 
     with tarfile.open(job) as tar:
         names = sorted(tar.getnames())
-        run_sh = tar.extractfile("run.sh").read().decode()
+        run_sh_file = tar.extractfile("run.sh")
+        assert run_sh_file is not None
+        run_sh = run_sh_file.read().decode()
     assert names == ["hi.py", "run.sh"]
     assert shlex.split(run_sh) == ["exec", "env", "TOKEN=x 'y'", *command]
 
@@ -198,7 +202,7 @@ def test_read_result(tmp_path: Path) -> None:
     assert _read_result(result) == (3, "out", "err")
 
 
-def test_run_folder(tmp_path: Path) -> None:
+def test_run_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each run gets a 0700 folder and the slot's uid. The folder is deleted."""
     sandbox = _sandbox(tmp_path, Settings())
     seen: dict[str, int] = {}
@@ -211,7 +215,7 @@ def test_run_folder(tmp_path: Path) -> None:
         seen["uid"] = uid
         return subprocess.CompletedProcess([], 125, "", "docker failed")
 
-    sandbox._run_container = fake_run
+    monkeypatch.setattr(sandbox, "_run_container", fake_run)
 
     assert sandbox.run_job({}, ["true"], {}, network=False) == (
         125,
@@ -241,9 +245,7 @@ def test_runs_shell_script(tmp_path: Path, docker_settings: Settings) -> None:
     script.write_text('printf "%s\\n" "$@" "$TOKEN"\necho oops >&2\nexit 3\n')
     sandbox = _sandbox(tmp_path, docker_settings)
 
-    result = sandbox.run_script(
-        script, ["a b", "$(id)"], {"TOKEN": "t"}, network=False
-    )
+    result = sandbox.run_script(script, ["a b", "$(id)"], {"TOKEN": "t"}, network=False)
 
     assert result == (3, "a b\n$(id)\nt\n", "oops\n")
     assert list((tmp_path / "runs").iterdir()) == []

@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     openai_base_url: NonBlankStr
     openai_api_key: SecretStr
     openai_model: NonBlankStr
+    openai_reasoning_effort: NonBlankStr | None = None
     gemini_api_key: SecretStr | None = None
     gemini_model: NonBlankStr
     embedding_model_name: NonBlankStr
@@ -116,8 +117,8 @@ class Settings(BaseSettings):
     resend_api_url: NonBlankStr
 
     # From config.toml
-    agent_max_turns: PositiveInt
-    context_keep_last_turns: NonNegativeInt
+    agent_max_steps: PositiveInt
+    context_keep_last_runs: NonNegativeInt
     context_compress_threshold: PositiveFloat
     context_skills_max_chars: PositiveInt
     context_skill_docs_max_chars: PositiveInt
@@ -143,8 +144,8 @@ class Settings(BaseSettings):
     skill_script_network: list[NonBlankStr]
     prompts_dir: Path
     tool_output_max_chars: PositiveInt
-    attempt_budget_max: PositiveInt
-    attempt_budget_min: NonNegativeInt
+    step_budget_max: PositiveInt
+    step_budget_min: NonNegativeInt
     review_agent_name: NonBlankStr
     review_max_rounds: NonNegativeInt
     review_fail_open: bool
@@ -154,7 +155,10 @@ class Settings(BaseSettings):
     guard_injection_threshold: Fraction
     guard_off_topic_threshold: Fraction
     guard_context_max_chars: PositiveInt
-    subagent_max_turns: PositiveInt
+    grounding_result_max_chars: PositiveInt
+    grounding_enforce: bool
+    grounding_max_rounds: NonNegativeInt
+    subagent_max_steps: PositiveInt
     subagent_max_depth: NonNegativeInt
     subagent_max_workers: PositiveInt
     subagent_join_timeout_seconds: PositiveFloat

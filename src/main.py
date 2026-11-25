@@ -4,13 +4,15 @@ import datetime as dt
 import logging
 import readline  # noqa: F401  Lets input() erase whole Chinese characters.
 from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import cast
 
 import psycopg
 
 from agent.agent import Agent, AgentLoopError
-from agent.decider import build_decider
+from agent.decider import Decider, build_decider
 from agent.docker_sandbox import DockerSandbox
-from agent.guardrails import InputGuard, ToolResultSanitizer
+from agent.guardrails import GroundingGate, InputGuard, ToolResultSanitizer
 from agent.llm_service import LLMService
 from agent.memory import MemoryTools, MemoryWriter, UserMemoryStore, build_memory
 from agent.middleware import Middleware, MiddlewareRegistry
@@ -47,26 +49,47 @@ def _build_memory(
         return None
 
 
+def _build_decider(settings: Settings) -> Decider | None:
+    """Return the decider, or None when DECIDER_URL is not set.
+
+    Args:
+        settings: Application settings.
+
+    Returns:
+        The decider, or None.
+    """
+    if settings.decider_url is None:
+        logger.warning(
+            "DECIDER_URL is not set; user messages are not checked, "
+            "and claims are only checked with code."
+        )
+        return None
+    return build_decider(settings)
+
+
 def _build_input_guard(
-    settings: Settings, llm: LLMService, prompts: PromptRegistry
+    settings: Settings,
+    decider: Decider | None,
+    llm: LLMService,
+    prompts: PromptRegistry,
 ) -> InputGuard | None:
     """Return the input guard, or None when it is off.
 
     Args:
         settings: Application settings.
+        decider: Labels user messages. None turns the guard off.
         llm: Writes the refusal.
         prompts: Where the guard and refusal prompts are read from.
 
     Returns:
-        The guard, or None if guard_enabled is off or DECIDER_URL is not set.
+        The guard, or None if guard_enabled is off or there is no decider.
     """
     if not settings.guard_enabled:
         logger.warning("guard_enabled is off; user messages are not checked.")
         return None
-    if settings.decider_url is None:
-        logger.warning("DECIDER_URL is not set; user messages are not checked.")
+    if decider is None:
         return None
-    return InputGuard(settings, build_decider(settings), llm, prompts)
+    return InputGuard(settings, decider, llm, prompts)
 
 
 def _build_script_backend(settings: Settings) -> ScriptBackend:
@@ -98,7 +121,7 @@ def _build_tools(
         settings,
         skills,
         _build_script_backend(settings),
-        Settings.model_config["env_file"],
+        cast(Path, Settings.model_config["env_file"]),
         user_id,
     )
     tools.register_tool("run_skill_script", scripts.run_skill_script)
@@ -175,7 +198,8 @@ def build_agent(
     register_subagent_tools(tools, subagents, settings.appreciation_agent_name)
     llm = LLMService(settings)
     middleware = MiddlewareRegistry()
-    guard = _build_input_guard(settings, llm, prompts)
+    decider = _build_decider(settings)
+    guard = _build_input_guard(settings, decider, llm, prompts)
     if guard:
         middleware.register_middleware(guard, cost=2)
     store = None
@@ -192,15 +216,21 @@ def build_agent(
         tools.register_tool("list_facts", memory_tools.list_facts)
         tools.register_tool("search_memory", memory_tools.search_memory)
     middleware.register_middleware(ToolResultSanitizer(settings))
+    middleware.register_middleware(GroundingGate(settings, prompts, decider))
     return Agent(
         settings,
         tools,
         llm,
-        prompts.get_prompt("music", today=dt.date.today().isoformat()),
+        prompts.get_prompt(
+            "music",
+            today=dt.date.today().isoformat(),
+            max_steps=str(settings.agent_max_steps),
+        ),
         skills=skills,
         middleware=middleware,
         memories=store,
         user_id=user_id,
+        answer_as_claims=True,
     )
 
 
@@ -233,7 +263,11 @@ def build_scheduled_agent(
     tools = _build_tools(settings, run_skills, services, user_id)
     for tool in run_tools:
         tools.register_tool(tool.__name__, tool)
-    music = prompts.get_prompt("music", today=dt.date.today().isoformat())
+    music = prompts.get_prompt(
+        "music",
+        today=dt.date.today().isoformat(),
+        max_steps=str(settings.agent_max_steps),
+    )
     middleware = MiddlewareRegistry()
     for run_mw in run_middleware:
         middleware.register_middleware(run_mw)
@@ -245,6 +279,7 @@ def build_scheduled_agent(
         f"{music}\n\n{prompts.get_prompt('scheduled')}",
         skills=run_skills,
         middleware=middleware,
+        answer_as_claims=True,
     )
 
 

@@ -16,14 +16,17 @@ if TYPE_CHECKING:
 
 USER_MESSAGE = "user_message"
 AGENT_MESSAGE = "agent_message"
+# A middleware's message to the model, sent as a user turn.
+INJECTED_MESSAGE = "injected_message"
 TOOL_RESULT = "tool_result"
 HISTORY_SUMMARIZED = "history_summarized"
 
 # Explicit, so bookkeeping kinds cannot reach the model.
 HISTORY_KINDS = frozenset(
-    {USER_MESSAGE, AGENT_MESSAGE, TOOL_RESULT, HISTORY_SUMMARIZED}
+    {USER_MESSAGE, AGENT_MESSAGE, INJECTED_MESSAGE, TOOL_RESULT, HISTORY_SUMMARIZED}
 )
 
+# Not INJECTED_MESSAGE: the user never wrote it.
 MEMORY_KINDS = frozenset({USER_MESSAGE, AGENT_MESSAGE})
 
 
@@ -69,7 +72,8 @@ class EventStore:
     """Append-only log of a session. No update and no delete.
 
     Readers take an optional run_id. None means the whole session.
-    Writes are locked, so threads get unique seqs. Reads are not locked.
+    Writes are locked, so threads get unique seqs and evidence IDs.
+    Reads are not locked.
     """
 
     def __init__(self, events: list[Event] | None = None) -> None:
@@ -80,6 +84,25 @@ class EventStore:
         """
         self._events: list[Event] = list(events or [])
         self._lock = threading.Lock()
+        # Start after the highest ID, so a reloaded log never reuses one.
+        self._evidence_count = max(
+            (
+                int(e.data["evidence_id"][1:])
+                for e in self._events
+                if "evidence_id" in e.data
+            ),
+            default=0,
+        )
+
+    def claim_evidence_id(self) -> str:
+        """Return the next evidence ID in this session, such as E3.
+
+        Returns:
+            The new ID.
+        """
+        with self._lock:
+            self._evidence_count += 1
+            return f"E{self._evidence_count}"
 
     def append_event(
         self,
@@ -280,8 +303,14 @@ class RunState:
         payload, depth, seq or at.
         """
         return self.event_store.append_event(
-            self.run_id, seam, kind, key,
-            text=text, payload=payload, depth=self.depth, **data,
+            self.run_id,
+            seam,
+            kind,
+            key,
+            text=text,
+            payload=payload,
+            depth=self.depth,
+            **data,
         )
 
     def count_events(self, kind: str, key: str | None = None) -> int:
@@ -296,7 +325,9 @@ class RunState:
         """Return this run's newest matching event, if any."""
         return self.event_store.get_last_event(kind, key, self.run_id)
 
-    def list_events(self, kind: str | None = None, key: str | None = None) -> list[Event]:
+    def list_events(
+        self, kind: str | None = None, key: str | None = None
+    ) -> list[Event]:
         """Return this run's matching events."""
         return self.event_store.list_events(kind, key, self.run_id)
 
@@ -315,10 +346,27 @@ class RunState:
         """
         return self.event_store.list_history()
 
-    def record_message(self, kind: str, message: Message, key: str = "") -> Event:
-        """Record a history turn, filling both text and payload from the message."""
+    def record_message(
+        self, kind: str, message: Message, key: str = "", **data: object
+    ) -> Event:
+        """Record a history turn, filling both text and payload from the message.
+
+        Args:
+            kind: What happened.
+            message: The turn.
+            key: What it was about.
+            **data: Extra fields.
+
+        Returns:
+            The new event.
+        """
         return self.append_event(
-            "history", kind, key, text=message.text or "", payload=message.model_dump()
+            "history",
+            kind,
+            key,
+            text=message.text or "",
+            payload=message.model_dump(),
+            **data,
         )
 
     @property
@@ -327,9 +375,12 @@ class RunState:
         event = self.get_last_event("artifact_hashed")
         return event.key if event else ""
 
-    @property
-    def attempts(self) -> int:
-        """How many model calls this run has made."""
+    def count_steps(self) -> int:
+        """Count this run's steps. Each step makes one model call.
+
+        Returns:
+            The number of steps.
+        """
         return self.count_events("model_call")
 
     @property

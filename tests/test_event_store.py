@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 
-from agent.event_store import EventStore
+from agent.event_store import TOOL_RESULT, EventStore, RunState
 
 
 def test_parallel_writers_get_unique_seqs() -> None:
@@ -47,3 +47,16 @@ def test_round_trip_keeps_events() -> None:
     assert list(raw) == ["events"]
     assert [e.seq for e in rebuilt] == [0, 1]
     assert list(rebuilt)[0] == list(store)[0]
+
+
+def test_evidence_ids_span_sub_agents_and_reloads() -> None:
+    """A sub-agent shares the count, and a reloaded log continues it."""
+    parent = RunState.begin_run("q")
+    child = parent.create_child("brief")
+    first = parent.event_store.claim_evidence_id()
+    second = child.event_store.claim_evidence_id()
+    child.append_event("history", TOOL_RESULT, evidence_id=second)
+
+    rebuilt = EventStore.from_dict(parent.event_store.to_dict())
+
+    assert [first, second, rebuilt.claim_evidence_id()] == ["E1", "E2", "E3"]
