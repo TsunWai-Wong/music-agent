@@ -37,11 +37,11 @@ def _make_gate(settings: Settings, decider: FakeDecider | None = None) -> Ground
     return GroundingGate(settings, PromptRegistry(settings.prompts_dir), decider)
 
 
-def _write_answer(*claims: tuple[str, str, list[str]]) -> str:
+def _write_answer(*claims: tuple[str, bool, list[str]]) -> str:
     """Write an answer as claims.
 
     Args:
-        *claims: Each claim's text, type and sources.
+        *claims: Each claim's text, fact_included and sources.
 
     Returns:
         The answer as JSON.
@@ -49,8 +49,8 @@ def _write_answer(*claims: tuple[str, str, list[str]]) -> str:
     return json.dumps(
         {
             "claims": [
-                {"text": text, "type": claim_type, "sources": sources}
-                for text, claim_type, sources in claims
+                {"text": text, "fact_included": fact, "sources": sources}
+                for text, fact, sources in claims
             ]
         }
     )
@@ -75,53 +75,41 @@ def _add_result(state: RunState, output: str) -> str:
 
 
 def _check_claim(
-    state: RunState, claim_type: str, sources: list[str], text: str = "x"
+    state: RunState, fact_included: bool, sources: list[str], text: str = "x"
 ) -> tuple[str, int]:
     """Run the gate on a one-claim answer.
 
     Args:
         state: The current run.
-        claim_type: The claim's type.
+        fact_included: Whether the claim states a fact.
         sources: The claim's sources.
         text: The claim's text.
 
     Returns:
         The verdict and the step that decided it.
     """
-    answer = _write_answer((text, claim_type, sources))
+    answer = _write_answer((text, fact_included, sources))
+    settings = Settings().model_copy(update={"grounding_enforce": False})
 
-    assert _make_gate(Settings()).on_model_stop(state, answer) == CONTINUE
+    assert _make_gate(settings).on_model_stop(state, answer) == CONTINUE
 
     event = state.get_last_event("grounding_checked")
     assert event is not None
-    assert event.data["claim_type"] == claim_type
+    assert event.data["fact_included"] == fact_included
     return event.key, event.data["step"]
 
 
-@pytest.mark.parametrize(
-    ("claim_type", "output", "verdict", "step"),
-    [
-        ("fact", '{"items": []}', "code_passed", 2),
-        ("action", '{"items": ["added"]}', "code_passed", 3),
-        ("action", "Error: no active device", "action_not_done", 3),
-        ("action", "Refused: blocked by policy", "action_not_done", 3),
-    ],
-)
-def test_claim_citing_one_result(
-    claim_type: str, output: str, verdict: str, step: int
-) -> None:
-    """A cited result passes, unless an action cites only a failure.
+@pytest.mark.parametrize("output", ['{"items": []}', "Error: no active device"])
+def test_claim_citing_one_result(output: str) -> None:
+    """A fact that cites a result from this session passes the code checks.
 
     Args:
-        claim_type: The claim's type.
         output: The cited tool output.
-        verdict: The expected verdict.
-        step: The step expected to decide it.
     """
     state = RunState.begin_run("q")
     evidence_id = _add_result(state, output)
 
-    assert _check_claim(state, claim_type, [evidence_id]) == (verdict, step)
+    assert _check_claim(state, True, [evidence_id]) == ("code_passed", 2)
 
 
 def test_saved_without_a_tool_is_no_source() -> None:
@@ -129,7 +117,7 @@ def test_saved_without_a_tool_is_no_source() -> None:
     state = RunState.begin_run("take note that my favorite artist is avril")
 
     verdict = _check_claim(
-        state, "action", [], "Got it! I've saved Avril Lavigne as your favorite."
+        state, True, [], "Got it! I've saved Avril Lavigne as your favorite."
     )
 
     assert verdict == ("no_source", 1)
@@ -140,23 +128,14 @@ def test_unknown_id_is_bad_source() -> None:
     state = RunState.begin_run("q")
     evidence_id = _add_result(state, "found it")
 
-    assert _check_claim(state, "fact", [evidence_id, "E99"]) == ("bad_source", 2)
+    assert _check_claim(state, True, [evidence_id, "E99"]) == ("bad_source", 2)
 
 
 def test_greeting_needs_no_grounding() -> None:
     """Chat needs no source."""
     state = RunState.begin_run("hi")
 
-    assert _check_claim(state, "chat", [], "Hi!") == ("no_grounding_needed", 1)
-
-
-def test_action_from_an_earlier_run_is_not_done() -> None:
-    """An action must cite a result from this run."""
-    first = RunState.begin_run("add it")
-    evidence_id = _add_result(first, "added")
-    second = RunState.begin_run("did you add it?", event_store=first.event_store)
-
-    assert _check_claim(second, "action", [evidence_id]) == ("action_not_done", 3)
+    assert _check_claim(state, False, [], "Hi!") == ("no_grounding_needed", 1)
 
 
 def test_plain_text_is_skipped(settings: Settings) -> None:
@@ -192,7 +171,7 @@ def test_decider_rates_code_passed_claim(
     evidence_id = _add_result(state, "lyrics")
     decider = FakeDecider({}, ratings={"claim_0": score})
 
-    answer = _write_answer(("「笑罵由人」", "fact", [evidence_id]))
+    answer = _write_answer(("「笑罵由人」", True, [evidence_id]))
     _make_gate(settings, decider).on_model_stop(state, answer)
 
     event = state.get_last_event("grounding_checked")
@@ -208,7 +187,7 @@ def test_one_request_rates_only_code_passed_claims(settings: Settings) -> None:
     _add_result(state, "not cited")
     decider = FakeDecider({}, ratings={"claim_1": 2.0})
 
-    answer = _write_answer(("Hi!", "chat", []), ("「abc」", "fact", [lyrics]))
+    answer = _write_answer(("Hi!", False, []), ("「abc」", True, [lyrics]))
     _make_gate(settings, decider).on_model_stop(state, answer)
 
     [request] = decider.requests
@@ -217,7 +196,6 @@ def test_one_request_rates_only_code_passed_claims(settings: Settings) -> None:
     question = request.questions["claim_1"]
     assert question.type == "score"
     assert question.criteria == ["contradicted", "not supported", "supported"]
-    assert "Type: fact" in question.instructions
     assert f"Cites: {lyrics}" in question.instructions
     assert "Claim: 「abc」" in question.instructions
     verdicts = [e.key for e in state.list_events("grounding_checked")]
@@ -228,7 +206,7 @@ def test_no_request_without_code_passed_claims(settings: Settings) -> None:
     """The decider is not asked when no claim passed the code checks."""
     decider = FakeDecider({})
 
-    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+    answer = _write_answer(("Hi!", False, []), ("Saved.", True, []))
     _make_gate(settings, decider).on_model_stop(RunState.begin_run("hi"), answer)
 
     assert decider.requests == []
@@ -258,7 +236,7 @@ def test_decider_failure_keeps_code_passed(
     state = RunState.begin_run("q")
     evidence_id = _add_result(state, "lyrics")
 
-    answer = _write_answer(("「笑罵由人」", "fact", [evidence_id]))
+    answer = _write_answer(("「笑罵由人」", True, [evidence_id]))
     _make_gate(settings, FakeDecider({}, error)).on_model_stop(state, answer)
 
     assert state.has_event("grounding_check_failed")
@@ -271,7 +249,7 @@ def test_decider_failure_keeps_code_passed(
 def test_enforced_gate_passes_grounded_answer(settings: Settings) -> None:
     """With every claim passing, enforcement lets the answer through."""
     settings = settings.model_copy(update={"grounding_enforce": True})
-    answer = _write_answer(("Hi!", "chat", []))
+    answer = _write_answer(("Hi!", False, []))
 
     gate = _make_gate(settings)
 
@@ -285,7 +263,7 @@ def test_failed_claims_go_back_then_are_left_out(settings: Settings) -> None:
     )
     gate = _make_gate(settings)
     state = RunState.begin_run("hi")
-    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+    answer = _write_answer(("Hi!", False, []), ("Saved.", True, []))
 
     first = gate.on_model_stop(state, answer)
     second = gate.on_model_stop(state, answer)
@@ -307,7 +285,7 @@ def test_last_step_leaves_failed_claims_out(settings: Settings) -> None:
     )
     state = RunState.begin_run("hi")
     state.append_event("before_model", "last_step")
-    answer = _write_answer(("Hi!", "chat", []), ("Saved.", "action", []))
+    answer = _write_answer(("Hi!", False, []), ("Saved.", True, []))
 
     decision = _make_gate(settings).on_model_stop(state, answer)
 

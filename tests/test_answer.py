@@ -6,9 +6,9 @@ from agent.answer import parse_answer
 def test_claims_are_read_and_joined() -> None:
     """Valid claims keep their sources and join into one reply."""
     answer = parse_answer(
-        '{"claims": [{"text": "It came out in 2026.", "type": "fact",'
+        '{"claims": [{"text": "It came out in 2026.", "fact_included": true,'
         ' "sources": ["E1", "E3"]},'
-        ' {"text": "Want more?", "type": "chat", "sources": []}]}'
+        ' {"text": "Want more?", "fact_included": false, "sources": []}]}'
     )
 
     assert answer is not None
@@ -19,7 +19,7 @@ def test_claims_are_read_and_joined() -> None:
 def test_greeting_with_empty_sources() -> None:
     """A claim with no sources is still a valid answer."""
     answer = parse_answer(
-        '{"claims": [{"text": "Hi!", "type": "chat", "sources": []}]}'
+        '{"claims": [{"text": "Hi!", "fact_included": false, "sources": []}]}'
     )
 
     assert answer is not None

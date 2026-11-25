@@ -1,10 +1,6 @@
 """The chat agent's final answer: claims, each with the evidence behind it."""
 
-from typing import Literal
-
 from pydantic import BaseModel, ValidationError
-
-ClaimType = Literal["chat", "opinion", "fact", "action"]
 
 
 class Claim(BaseModel):
@@ -12,12 +8,13 @@ class Claim(BaseModel):
 
     Attributes:
         text: The statement, as the user reads it.
-        type: What kind of statement it is. Only facts and actions need sources.
+        fact_included: True if it states anything a tool result could show,
+            or something the agent did. Only these need sources.
         sources: Evidence IDs of the tool results behind it, such as "E3".
     """
 
     text: str
-    type: ClaimType
+    fact_included: bool
     sources: list[str]
 
 

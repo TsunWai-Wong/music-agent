@@ -185,28 +185,27 @@ It can't save memory, but nothing tells it that.
 `GroundingGate` in `agent/guardrails/output_guardrail.py` checks each claim in a chat answer.
 It runs on `on_model_stop`. By default it only logs. See "Enforcement" below.
 
-Each claim has a type: `chat`, `opinion`, `fact` or `action`.
+Each claim has `fact_included`, true or false. The model sets it.
+True means the claim states something a tool result could show, or something the agent did.
 The steps run in order. The first one that fails decides the verdict.
 
-1. `chat` and `opinion` pass as `no_grounding_needed`.
-   A `fact` or `action` with no sources is `no_source`.
+1. A claim with `fact_included` false passes as `no_grounding_needed`.
+   One with true and no sources is `no_source`.
 2. A source that is not an evidence ID in this session is `bad_source`.
-3. An `action` must cite a tool result from this run that does not start with `Error:` or `Refused:`.
-   Otherwise it is `action_not_done`.
-4. The decider rates each claim that passed steps 1 to 3 against its cited results.
+3. The decider rates each claim that passed steps 1 and 2 against its cited results.
    All claims go in one request. The question is in `prompts/grounding.md`.
    The levels are `contradicted`, `not supported` and `supported`.
    A score at or above `grounding_pass_threshold` is `supported`.
    A lower score gets the nearer level: `contradicted` or `not_supported`.
 
-A claim that passes steps 1 to 3 is `code_passed`.
+A claim that passes steps 1 and 2 is `code_passed`.
 It stays `code_passed` if `DECIDER_URL` is not set or the decider fails.
 A failure is logged as a `grounding_check_failed` event and a warning.
 If the answer is not claims, the gate logs `grounding_skipped`.
 
 Each verdict is a `grounding_checked` event, keyed by the verdict.
 It is also an event on the `run_loop` span.
-Both carry the claim type, the step that decided it, the decider's score and the round.
+Both carry `fact_included`, the step that decided it, the decider's score and the round.
 The score is empty when the decider did not rate the claim.
 
 ## Enforcement
@@ -215,7 +214,7 @@ Set `grounding_enforce = true` in `config.toml` to turn it on.
 
 - A claim passes if it is `no_grounding_needed`, `code_passed` or `supported`. Every other verdict fails.
 - If a claim fails, the gate sends the failed claims back to the model with their verdicts.
-  The feedback is in `prompts/grounding_feedback.md`. It never mentions claim types.
+  The feedback is in `prompts/grounding_feedback.md`. It never mentions `fact_included`.
   Each send-back is a `grounding_sent_back` event.
 - The model gets `grounding_max_rounds` tries to fix them.
 - After the last round, the gate stops the run. The reply keeps only the passed claims
@@ -228,13 +227,13 @@ The feedback is stored as an `injected_message`, not a `user_message`.
 The model still reads it. The memory writer does not count or extract it.
 
 To find a relabel, compare a run's `grounding_checked` events by `round`.
-The same claim text with a new type in a later round is a relabel.
+The same claim text with `fact_included` flipped in a later round is a relabel.
 
 Limits:
 
-- The model labels its own claims. It can call a fact `chat` or `opinion`.
-- Without the decider, nothing checks that the cited tool did the claimed action.
-- A tool error that does not start with `Error:` counts as a success.
+- The model sets `fact_included` itself. It can set false on a fact.
+- No code step checks actions. Only the decider checks that a cited result shows the action was done.
+  Without the decider, a claimed action passes if it cites any result in the session.
 - The decider reads only the first `grounding_result_max_chars` of each result.
   A quote later on a long page reads as `not_supported`.
 - The decider call runs before the answer is returned, so it adds latency.

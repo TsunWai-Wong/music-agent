@@ -124,9 +124,9 @@ def test_last_step_offers_no_tools() -> None:
 
 
 _CLAIMS = (
-    '{"claims": [{"text": "It came out in 2026.", "type": "fact",'
+    '{"claims": [{"text": "It came out in 2026.", "fact_included": true,'
     ' "sources": ["E1"]},'
-    ' {"text": "Want more?", "type": "chat", "sources": []}]}'
+    ' {"text": "Want more?", "fact_included": false, "sources": []}]}'
 )
 
 
@@ -186,9 +186,9 @@ def test_unfixed_save_claim_is_left_out() -> None:
     )
     prompts = PromptRegistry(settings.prompts_dir)
     llm = FakeLLM(
-        '{"claims": [{"text": "Great pick!", "type": "chat", "sources": []},'
+        '{"claims": [{"text": "Great pick!", "fact_included": false, "sources": []},'
         ' {"text": "I\'ve saved Avril Lavigne as your favorite.",'
-        ' "type": "action", "sources": []}]}'
+        ' "fact_included": true, "sources": []}]}'
     )
     middleware = MiddlewareRegistry().register_middleware(
         GroundingGate(settings, prompts, None)

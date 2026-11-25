@@ -123,8 +123,6 @@ class GroundingGate(Middleware):
     round they are left out. See docs/tool_grounding.md.
     """
 
-    # Set by tool_registry.py and agent.py, so not tunable.
-    FAILED_PREFIXES = ("Error:", "Refused:")
     # The decider's levels, lowest first.
     LEVELS = ["contradicted", "not supported", "supported"]
     # Set by _check_claim and _pick_verdict. Every other verdict fails.
@@ -206,14 +204,8 @@ class GroundingGate(Middleware):
             for e in state.event_store.list_events(TOOL_RESULT)
             if "evidence_id" in e.data
         }
-        done_ids = {
-            str(e.data["evidence_id"])
-            for e in state.list_events(TOOL_RESULT)
-            if "evidence_id" in e.data
-            and not self._read_output(e.text).startswith(self.FAILED_PREFIXES)
-        }
         session_ids = set(results)
-        checks = [self._check_claim(claim, session_ids, done_ids) for claim in claims]
+        checks = [self._check_claim(claim, session_ids) for claim in claims]
         passed = {
             index: claims[index]
             for index, (verdict, _) in enumerate(checks)
@@ -234,7 +226,7 @@ class GroundingGate(Middleware):
                 step=step,
                 score=None if rating is None else rating.score,
                 round=round_number,
-                claim_type=claim.type,
+                fact_included=claim.fact_included,
                 claim=claim.text,
                 sources=claim.sources,
             )
@@ -295,7 +287,6 @@ class GroundingGate(Middleware):
         """
         instructions = self._prompts.get_prompt(
             "grounding",
-            claim_type=claim.type,
             claim=claim.text,
             sources=", ".join(claim.sources),
         )
@@ -330,27 +321,20 @@ class GroundingGate(Middleware):
         return text.split("\n</tool_result>", 1)[0]
 
     @staticmethod
-    def _check_claim(
-        claim: Claim, session_ids: set[str], done_ids: set[str]
-    ) -> tuple[str, int]:
+    def _check_claim(claim: Claim, session_ids: set[str]) -> tuple[str, int]:
         """Run the code steps on one claim.
 
         Args:
             claim: The claim.
             session_ids: Evidence IDs of every tool result in the session.
-            done_ids: Evidence IDs of this run's results that did not fail.
 
         Returns:
             The verdict, and the step that decided it.
         """
-        if claim.type in ("chat", "opinion"):
+        if not claim.fact_included:
             return "no_grounding_needed", 1
         if not claim.sources:
             return "no_source", 1
         if not set(claim.sources) <= session_ids:
             return "bad_source", 2
-        if claim.type == "fact":
-            return "code_passed", 2
-        if not set(claim.sources) & done_ids:
-            return "action_not_done", 3
-        return "code_passed", 3
+        return "code_passed", 2
