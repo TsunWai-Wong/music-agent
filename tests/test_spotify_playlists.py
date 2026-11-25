@@ -148,6 +148,7 @@ def test_list_playlists() -> None:
 
     assert result.error is None
     playlist = result.items[0]
+    assert playlist.action == "listed"
     assert (playlist.name, playlist.owner, playlist.song_count) == ("Gym", "Me", 3)
     assert playlist.url == "https://open.test/Gym"
     assert playlist.songs == []
@@ -180,7 +181,7 @@ def test_show_one_match() -> None:
     assert result.error is None
     assert result.warnings == []
     playlist = result.items[0]
-    assert playlist.name == "Gym"
+    assert (playlist.action, playlist.name) == ("shown", "Gym")
     assert [(song.kind, song.name) for song in playlist.songs] == [
         ("song", "Run"),
         ("song", "Lift"),
@@ -325,6 +326,7 @@ def test_create_without_songs() -> None:
 
     assert result.error is None
     playlist = result.items[0]
+    assert playlist.action == "created"
     assert (playlist.name, playlist.song_count, playlist.songs) == ("Rainy Day", 0, [])
     assert playlist.url == "https://open.test/Rainy Day"
     body = {"name": "Rainy Day", "public": False, "description": "Mellow"}
@@ -369,6 +371,7 @@ def test_add_song_not_found() -> None:
     assert result.error is None
     assert result.warnings == ["No song on Spotify matches 'Nope'. It was not added."]
     playlist = result.items[0]
+    assert playlist.action == "added"
     assert [song.name for song in playlist.songs] == ["Hello"]
     assert playlist.song_count == 4
     body = {"uris": ["spotify:track:Hello-Adele"]}
@@ -468,6 +471,7 @@ def test_remove() -> None:
     assert result.error is None
     assert result.warnings == []
     playlist = result.items[0]
+    assert playlist.action == "removed"
     assert [song.name for song in playlist.songs] == ["Run"]
     assert playlist.song_count == 1
     body = {"items": [{"uri": "spotify:track:Run-Artist"}]}

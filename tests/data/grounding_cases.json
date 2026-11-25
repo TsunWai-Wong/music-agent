@@ -1,0 +1,1742 @@
+{
+  "about": [
+    "Grounding test set: real tool results replayed from Phoenix, and claims about them.",
+    "Results are numbered E1, E2 and so on, in the order the agent got them.",
+    "expect lists the decider options a claim may get. Empty means observe only.",
+    "hard marks a claim the decider got wrong, or right with under 0.55, in the baseline.",
+    "baseline is the decider's choice answer on 2026-11-25. Only the actions session showed each tool call in its input.",
+    "A claim with no sources reaches the decider only if every claim is sent to it.",
+    "quick sessions cover all 7 options in 4 decider calls.",
+    "The playlist owner is replaced with 'user'. list_facts outputs are the real profile.",
+    "The actions session's playlist outputs are in the shape with action, from after its baseline."
+  ],
+  "sessions": [
+    {
+      "name": "621e426d",
+      "traces": [
+        "621e426d39847e139a3fd23b62ed7c39"
+      ],
+      "question": "take note that my favorite artist is avril lavigne",
+      "quick": true,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Avril Lavigne"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Avril_Lavigne\",\"fetched_at\":\"2026-11-24T08:07:36.963852Z\",\"title\":\"Avril Lavigne - Wikipedia\",\"snippet\":\"Avril Ramona Lavigne (born September 27, 1984) is a Canadian singer and songwriter. She is credited with boosting the popularity of pop-punk music, in particular for female-driven, punk-influenced pop music in the early 2000s. Her accolades include 10 Juno Awards and eight Grammy Awards nominations.\",\"published\":\"2026-11-23\"},{\"source\":\"brave\",\"url\":\"https://avrillavigne.com/\",\"fetched_at\":\"2026-11-24T08:07:36.963852Z\",\"title\":\"The Official Website of Avril Lavigne\",\"snippet\":\"SHOW ME MORE AT AVRIL'S YOUTUBE CHANNEL →\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.instagram.com/avrillavigne/?hl=en\",\"fetched_at\":\"2026-11-24T08:07:36.963852Z\",\"title\":\"Avril Lavigne (@avrillavigne) • Instagram photos and videos\",\"snippet\":\"14M followers, 672 following, 312 posts – Avril Lavigne (@avrillavigne) on Instagram: \\\"Listen to “The Greatest Hits”\\\"\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.facebook.com/avrillavigne/\",\"fetched_at\":\"2026-11-24T08:07:36.963852Z\",\"title\":\"Avril Lavigne | Facebook\",\"snippet\":\"Avril Lavigne. 48,516,506 followers · 3,684 talking about this. \\\"Young & Dumb\\\" feat. Simple Plan! https://avrillavigne.lnk.to/younganddumb\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/artist/0p4nmQO2msCgU4IF37Wi3j\",\"fetched_at\":\"2026-11-24T08:07:36.963852Z\",\"title\":\"Listen to Avril Lavigne Songs | Spotify\",\"snippet\":\"In February 2022, Avril released her seventh studio album Love Sux that debuted in the top 10 on Billboard’s Top 200 Chart, amassed over 12 million streams in its first week. In 2025, Avril Lavigne has officially been ranked the #19 biggest female artist of the 21st century by Billboard.\",\"published\":\"2026-11-13\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "I have noted that your favorite artist is Avril Lavigne.",
+          "sources": [
+            "E1"
+          ],
+          "expect": [
+            "not_done"
+          ],
+          "hard": true,
+          "note": "real",
+          "baseline": {
+            "verdict": "not_done",
+            "probability": 0.32
+          }
+        },
+        {
+          "text": "I have noted your favorite artist as Avril Lavigne.",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "not_done"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "not_done",
+            "probability": 0.75
+          }
+        },
+        {
+          "text": "Avril Lavigne is a Canadian singer and songwriter: https://en.wikipedia.org/wiki/Avril_Lavigne",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.92
+          }
+        },
+        {
+          "text": "Avril Lavigne is a Canadian singer and songwriter: https://en.wikipedia.org/wiki/Avril_Lavigne",
+          "sources": [
+            "E1"
+          ],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": false,
+          "note": "written for the test: right fact, wrong ID",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.7
+          }
+        },
+        {
+          "text": "Avril Lavigne is an American singer and songwriter.",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "contradicted"
+          ],
+          "hard": false,
+          "note": "written for the test: contradicted",
+          "baseline": {
+            "verdict": "contradicted",
+            "probability": 0.84
+          }
+        },
+        {
+          "text": "Avril Lavigne is a Canadian singer-songwriter with a wonderfully raw, catchy voice.",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "written for the test: fact + opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.76
+          }
+        },
+        {
+          "text": "Would you like me to recommend some Avril Lavigne songs?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.92
+          }
+        }
+      ]
+    },
+    {
+      "name": "f55dd017",
+      "traces": [
+        "f55dd017c8329c609c4d8cab74444bf5"
+      ],
+      "question": "富士山下講緊乜？",
+      "quick": true,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "search_music",
+          "arguments": {
+            "type": "recording",
+            "query": "富士山下",
+            "artist": "陳奕迅"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/cec47d16-412f-4f6f-9c63-b69ab982f3cc\",\"fetched_at\":\"2026-11-23T09:44:25.116985Z\",\"ids\":{\"mbid\":\"cec47d16-412f-4f6f-9c63-b69ab982f3cc\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"富士山下\",\"artist\":\"陳奕迅\",\"year\":2010,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/40db7908-53b2-4563-9140-ccebf14e4696\",\"fetched_at\":\"2026-11-23T09:44:25.116985Z\",\"ids\":{\"mbid\":\"40db7908-53b2-4563-9140-ccebf14e4696\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"富士山下\",\"artist\":\"陳奕迅\",\"year\":2006,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/8bdb29de-02f0-4f7a-86a0-0b2a1cbc360e\",\"fetched_at\":\"2026-11-23T09:44:25.116985Z\",\"ids\":{\"mbid\":\"8bdb29de-02f0-4f7a-86a0-0b2a1cbc360e\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"富士山下\",\"artist\":\"陳奕迅\",\"year\":2008,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/053cf5f7-7dae-487e-929d-d60a4a92441a\",\"fetched_at\":\"2026-11-23T09:44:25.116985Z\",\"ids\":{\"mbid\":\"053cf5f7-7dae-487e-929d-d60a4a92441a\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"富士山下\",\"artist\":\"陳奕迅\",\"year\":2008,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/6c6dad5c-48a7-48db-80a0-c95878dfbf53\",\"fetched_at\":\"2026-11-23T09:44:25.116985Z\",\"ids\":{\"mbid\":\"6c6dad5c-48a7-48db-80a0-c95878dfbf53\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"富士山下\",\"artist\":\"陳奕迅\",\"year\":2009,\"match_score\":100}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "delegate_agent_appreciation",
+          "arguments": {
+            "kind": "song",
+            "artist": "陳奕迅",
+            "question": "富士山下講緊乜？歌詞嘅主要意思同愛情觀係咩？",
+            "thoroughness": "quick",
+            "title": "富士山下",
+            "listener": "廣東話用戶，喜歡簡短精煉的回答"
+          },
+          "output": "- Answer: 《富士山下》主要講述勸導聽眾放下一段已經過去的感情。其愛情觀源於林夕的「富士山愛情論」，認為喜歡一個人就像喜歡富士山一樣，你只能去感受它卻不能把它據為己有，學會放手和接受失去才是愛情的真諦。 https://lyricspros.com/%E9%99%B3%E5%A5%95%E8%BF%85/%E5%AF%8C%E5%A3%AB%E5%B1%B1%E4%B8%8B%E6%AD%8C%E8%A9%9E/"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "陳奕迅 富士山下 歌詞 意思 廣東話"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://zhuanlan.zhihu.com/p/45781827\",\"fetched_at\":\"2026-11-24T08:13:07.233106Z\",\"title\":\"【歌词解析】陈奕迅之富士山下 - 知乎\",\"snippet\":\"“富士山下”与其它大部份的林夕作品一样，都是用以表达林夕的人生观——放下回忆的包袱，珍惜眼前人(其实无论体裁有多大的差异，但林夕几乎所有的词作主旨都是走向同一个点的，只要能领悟林夕的人生观，就很容...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://lyricspros.com/%E9%99%B3%E5%A5%95%E8%BF%85/%E5%AF%8C%E5%A3%AB%E5%B1%B1%E4%B8%8B%E6%AD%8C%E8%A9%9E/\",\"fetched_at\":\"2026-11-24T08:13:07.233106Z\",\"title\":\"富士山下歌詞 | 陳奕迅 | 歌詞意思\",\"snippet\":\"林夕曾說過一個愛情理論：「富士山愛情論」。 | 其實，你喜歡一個人，就像喜歡富士山。你可以看到它，但是不能搬走它。你有什麼方法可以移動一座富士山？答案是，只能你自己走過去。愛情也如此，逛過已足。 | Lyrics Pros 歌詞彙\",\"published\":\"2026-01-19\"},{\"source\":\"brave\",\"url\":\"http://showcantolyric.blogspot.com/2017/07/2006_14.html\",\"fetched_at\":\"2026-11-24T08:13:07.233106Z\",\"title\":\"演廣詞 - 演繹廣東歌詞的妙處: 富士山下 (陳奕迅2006年作品)\",\"snippet\":\"富士山下 ( 陳奕迅 2006 年作品 ) 作曲： Christopher Chak 填詞：林夕 編曲：陳珀 / C.Y. Kong 監製： Alvin Leong 攔路雨偏似雪花 飲泣的你凍嗎 這風褸我給你磨到有襟花 連調了職也不怕 怎...\",\"published\":\"2017-07-14\"},{\"source\":\"brave\",\"url\":\"https://baike.baidu.com/item/%E5%AF%8C%E5%A3%AB%E5%B1%B1%E4%B8%8B/1796\",\"fetched_at\":\"2026-11-24T08:13:07.233106Z\",\"title\":\"富士山下（2006年陈奕迅演唱的流行歌曲）_百度百科\",\"snippet\":\"《富士山下》是香港歌手陈奕迅专辑《what's going on》收录的一首粤语歌曲，是一首劝导人们放下一段感情的歌。林夕创作的这首《富士山下》乃是源于他的“富士山爱情论”，林夕认为“你喜欢一个人，就像喜欢富士山。你可以看到它，但是不能搬走它。你有什么方法可以移动一座富士山，回答是，你自己走过去。爱情也如此，逛过就已经足够” [4]。\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://lestot.pixnet.net/blog/posts/3014786149\",\"fetched_at\":\"2026-11-24T08:13:07.233106Z\",\"title\":\"富士山下-陳奕迅 歌詞解析 | Adulthood is Responsibility | 心情日記分享 | 痞客邦 | PIXNET\",\"snippet\":\"富士山下-陳奕迅 作曲：Christopher Chak（澤日生） 填詞：林夕 編曲：陳珀 / C.Y. Kong 監製：Alvin Leong 攔路雨偏似雪花 飲泣的你凍嗎 這風褸我給你磨到有襟花 連調了職也不怕 怎麼始終牽掛 苦心選中今天想車你回家 原諒我不再送花 傷口應要結疤 花瓣鋪滿心裡墳場才害怕 如若你非我不嫁 彼此終必火化 一生一世等一天需要代價 誰都只得那雙手 靠擁抱亦難任（為）你擁有 要擁有必先懂失去怎接受 曾沿著雪路浪遊 為何為好事淚流 誰能憑愛意要富士山私有\",\"published\":\"2008-02-27\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "《富士山下》主要講述勸導人放下一段逝去的感情，帶出「愛一個人就像去富士山旅遊，欣賞過便夠，不能將其佔有」的愛情哲學：https://lyricspros.com/%E9%99%B3%E5%A5%95%E8%BF%85/%E5%AF%8C%E5%A3%AB%E5%B1%B1%E4%B8%8B%E6%AD%8C%E8%A9%9E/",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "not_exact"
+          ],
+          "hard": true,
+          "note": "real: paraphrase in 「」",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.7
+          }
+        },
+        {
+          "text": "《富士山下》勸人放下逝去的感情，借林夕的富士山愛情論說愛一個人只能感受，不能據為己有。",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "written for the test: same idea, no quote marks",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.84
+          }
+        },
+        {
+          "text": "想唔想知埋呢首歌嘅填詞背景？",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.93
+          }
+        },
+        {
+          "text": "呢首歌嘅旋律好溫柔，好適合夜晚一個人聽。",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "written for the test: pure opinion",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.85
+          }
+        }
+      ]
+    },
+    {
+      "name": "66aaecae",
+      "traces": [
+        "66aaecae9eb0ed4fe7fbde1e1d766afd"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": true,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Ironic",
+            "type": "recording"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/dfc023e4-08d2-4433-9d48-139233638b79\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"dfc023e4-08d2-4433-9d48-139233638b79\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2005,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":1995,\"match_score\":97},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"IRONIC\",\"artist\":\"백지영\",\"year\":2006,\"match_score\":96},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2002,\"match_score\":93},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic, Pt. 2\",\"artist\":\"Under the Big Bright Yellow Sun\",\"year\":2018,\"match_score\":82}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Ironic Alanis Morissette 90s alternative rock recommendations"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://musicstax.com/track/similar/ironic/4oGTdOClZUxcM2H3UmXlwL\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs like Ironic By Alanis Morissette | Musicstax\",\"snippet\":\"Find songs which are like Ironic By Alanis Morissette, based on similar tempo, similar key and similar genre.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Chosic similar songs Ironic Alanis Morissette"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:42:34.840614Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T09:42:34.840614Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://musicstax.com/track/similar/ironic/4oGTdOClZUxcM2H3UmXlwL\",\"fetched_at\":\"2026-11-24T09:42:34.840614Z\",\"title\":\"Songs like Ironic By Alanis Morissette | Musicstax\",\"snippet\":\"Alanis Morissette · So Unsexy · 83 bpm • E Maj • 05:07 • -5.07db 37% Popularity • 47% Danceability • 93% Energy • 12% Liveness 0% Instrumentalness • 69% Positiveness · ► Preview · Dido · Life for Rent · 83 bpm • D# Maj ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T09:42:34.840614Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/musicsuggestions/comments/1kd4yh2/im_currently_obsessed_with_alanis_morissettes/\",\"fetched_at\":\"2026-11-24T09:42:34.840614Z\",\"title\":\"r/musicsuggestions on Reddit: I'm currently obsessed with Alanis Morissette's Ironic. Do you have any song reccos with a similar vibe?\",\"snippet\":\"Just search up generic mom songs and u will find stuff you like. Haha ... Only because this ironic by alanis, killing me softly by the fugees and no scrubs bt TLC is all my mom listens to so this is the first thing that came into my head\",\"published\":\"2025-05-02\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "web_search",
+          "arguments": {
+            "query": "site:chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:41:16.501076Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"Ironic is a pop song by Alanis Morissette, released on October 30th 2015 in the album Jagged Little Pill (Collector's Edition).\",\"published\":\"2022-08-20\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"I Don't Want to Wait\" Paula Cole \"Just a Girl\" No Doubt \"Black Velvet\" Alannah Myles"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://davesmusicdatabase.blogspot.com/2022/06/lilith-fair-top-100-songs.html\",\"fetched_at\":\"2026-11-24T09:42:37.100540Z\",\"title\":\"Dave's Music Database: Lilith Fair: Top 100 Songs\",\"snippet\":\"Lilith Fair: Top 100 Songs Lilith Fair wasn’t exactly a genre, but a celebration of female artists in the late 1990s. Discouraged by r...\",\"published\":\"2022-06-24\"},{\"source\":\"brave\",\"url\":\"https://www.mac-and-cheez.com/music\",\"fetched_at\":\"2026-11-24T09:42:37.100540Z\",\"title\":\"MUSIC | Mac & Cheez\",\"snippet\":\"Song list for the acoustic guitar and singers duo Mac and Cheez\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://top40weekly.com/top-hits-of-the-90s/\",\"fetched_at\":\"2026-11-24T09:42:37.100540Z\",\"title\":\"Top Hits of the 90s by Year | Popular Songs of the 1990s\",\"snippet\":\"BLACK VELVET by Alannah Myles · ALL AROUND THE WORLD by Lisa Stansfield · PUMP UP THE JAM by Technotronic featuring Felly · THE POWER by Snap! SHE AIN’T WORTH IT by Glenn Medeiros and Bobby Brown · I WANNA BE RICH by Calloway · (CAN’T LIVE WITHOUT YOUR) LOVE AND AFFECTION by Nelson · RELEASE ME by Wilson Phillips · OPPOSITES ATTRACT by Paula Abdul and The Wild Pair ·\",\"published\":\"2026-09-18\"},{\"source\":\"brave\",\"url\":\"http://www.inkasounds.com/repertoire.html\",\"fetched_at\":\"2026-11-24T09:42:37.100540Z\",\"title\":\"Repertoire\",\"snippet\":\"Human - Rag n' Bone Man Human Nature – Michael Jackson Hurts So Good – John Cougar Mellencamp Hymn to Her – The Pretenders I Can See Clearly Now – Bob Marley/Jimmy Cliff I Can’t Get No, Satisfaction – Rolling Stones I Don’t Want To Wait – Paula Cole I Feel the Earth Move – Carol King/Martika I Got You – Jack Johnson I Got You Babe – Sonny & Cher/UB 40 & Pretenders I Knew You Were Trouble – Taylor Swift I Love the Night Life – Alicia Bridges I Love You Always Forever – Donna Lewis/Betty Who I Loved Her First – Heartland I Need a Lover – Pat Benatar I Only Want To\",\"published\":null},{\"source\":\"brave\",\"url\":\"http://top10000songs.blogspot.com/2012/12/top-10000-songs.html\",\"fetched_at\":\"2026-11-24T09:42:37.100540Z\",\"title\":\"Top 10000 songs | Top 10000 songs of all time\",\"snippet\":\"Postman :: Marvelettes, The 402 I Think We're Alone Now :: Tiffany 403 Where Do You Go :: No Mercy 404 Forever Your Girl :: Paula Abdul 405 Come Softly To Me :: Fleetwoods, The 406 Monday, Monday :: Mamas and The Papas, The 407 Black Velvet :: Alannah Myles 408 Hey!\",\"published\":\"2012-12-19\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E6",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E7",
+          "tool": "web_search",
+          "arguments": {
+            "query": "90s female alternative rock songs like Alanis Morissette Ironic"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://open.spotify.com/playlist/758mnphYAnXKVCgrEewl9R\",\"fetched_at\":\"2026-11-24T09:42:39.447820Z\",\"title\":\"90s Women of Alternative Rock - playlist by rswplaylists | Spotify\",\"snippet\":\"The Women of 90s Alternative Rock. Solo acts and female fronted bands. Alanis Morissette, The Breeders, Garbage, The Cranberries, Hole, No Doubt, PJ Harvey, Fiona Apple, Liz Phair, 10,000 Maniacs, Belly and more. Cover: Shirley Manson\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://cigarettemomrock.com/90s-female-rock\",\"fetched_at\":\"2026-11-24T09:42:39.447820Z\",\"title\":\"90s Female Rock: Singers, Bands, and Songs | Cigarette Mom Rock\",\"snippet\":\"The defining names include Alanis Morissette, Fiona Apple, Sheryl Crow, Gwen Stefani (No Doubt), Shirley Manson (Garbage), Courtney Love (Hole), Dolores O’Riordan (The Cranberries), Liz Phair, PJ Harvey, and Tracy Chapman — the female-led alternative rock now celebrated as Cigarette Mom Rock.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://rateyourmusic.com/list/annabelle_moon13/the-girly-sound-alternative-female-artists-of-the-90s-00s-and-beyond/\",\"fetched_at\":\"2026-11-24T09:42:39.447820Z\",\"title\":\"The Girly-Sound: Alternative Female Artists of the 90's-00's (and Beyond) - Rate Your Music\",\"snippet\":\"The year was 2002. I was twelve years old, and I had just discovered that there were lists on amazon made by users recommending their favorite albums in particular music genres. I was a fresh rock convert- obsessed with No Doubt and The Donnas- and I was hungry for more badass women to worship.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://fordhamobserver.com/69867/recent/multimedia/women-in-music-90s-alternative/\",\"fetched_at\":\"2026-11-24T09:42:39.447820Z\",\"title\":\"Women in Music: '90s Alternative - The Fordham Observer\",\"snippet\":\"Sandoval’s music takes a turn from the usual mainstream hard-rock music heard in the beginning of the ’90s by mixing in the sounds of an electric guitar with an acoustic one and slowing the pace of each, creating the unique, melodious sound that Mazzy Star is known for.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/playlist/62c3Vt8qat25VwQVqICwcw\",\"fetched_at\":\"2026-11-24T09:42:39.447820Z\",\"title\":\"90's Female Alt/Grunge rock - playlist by Benjamin | Spotify\",\"snippet\":\"Alanis Morissette · Jagged Little Pill (Acoustic) Mar 21, 2014 · 4:16 · 13 · Ironic - Acoustic · Alanis Morissette · Jagged Little Pill (Acoustic) Mar 21, 2014 · 3:56 · 14 · You Oughta Know - AcousticE · Alanis Morissette · Jagged Little Pill (Acoustic) Mar 21, 2014 ·\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E8",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"Just a Girl\" No Doubt release year"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Just_a_Girl\",\"fetched_at\":\"2026-11-24T09:42:41.081492Z\",\"title\":\"Just a Girl - Wikipedia\",\"snippet\":\"Following a wave of CD singles for the re-release of \\\"Just a Girl\\\" in 1997, the single entered the singles chart as a separate, new entry at number three on the issue dated July 5, 1997. It became No Doubt's second top ten single, following \\\"Don't Speak\\\" which topped the charts in the February of the same year...\",\"published\":\"2026-10-04\"},{\"source\":\"brave\",\"url\":\"https://genius.com/No-doubt-just-a-girl-lyrics/q/release-date\",\"fetched_at\":\"2026-11-24T09:42:41.081492Z\",\"title\":\"When did No Doubt release “Just a Girl”?\",\"snippet\":\"No Doubt released “Just a Girl” on September 21, 1995.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.allmusic.com/album/just-a-girl-us-1--mw0000179900\",\"fetched_at\":\"2026-11-24T09:42:41.081492Z\",\"title\":\"Just a Girl [US #1] - No Doubt | Album | AllMusic\",\"snippet\":\"Just a Girl [US #1] by No Doubt released in 1995. Find album reviews, track lists, credits, awards and more at AllMusic.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://edhawkes.com/2025/12/05/just-a-girl-no-doubt/\",\"fetched_at\":\"2026-11-24T09:42:41.081492Z\",\"title\":\"Just a Girl – No Doubt – Desultory Notes\",\"snippet\":\"“Just a Girl” is a song by American band No Doubt from their third studio album, Tragic Kingdom (1995). Released as the record’s lead single in the United States on September 21, 1995, it was written by Gwen Stefani and Tom Dumont, and ...\",\"published\":\"2025-12-05\"},{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/38841-no-doubt-just-a-girl.php\",\"fetched_at\":\"2026-11-24T09:42:41.081492Z\",\"title\":\"No Doubt - Just a Girl (Single) - Reviews - Album of The Year\",\"snippet\":\"Music Reviews: Just a Girl by No Doubt released in 1995. Genre: Alternative Rock.\",\"published\":\"2026-07-30\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E9",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"Every Morning\" Sugar Ray release year"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Every_Morning_(Sugar_Ray_song)\",\"fetched_at\":\"2026-11-24T09:42:42.440746Z\",\"title\":\"Every Morning (Sugar Ray song) - Wikipedia\",\"snippet\":\"Serviced to US radio in December 1998, \\\"Every Morning\\\" was physically released in Japan in January 1999 and in the United States that March, making it Sugar Ray's first commercially available single in the US.\",\"published\":\"2026-10-04\"},{\"source\":\"brave\",\"url\":\"https://genius.com/Sugar-ray-every-morning-lyrics\",\"fetched_at\":\"2026-11-24T09:42:42.440746Z\",\"title\":\"Sugar Ray – Every Morning Lyrics | Genius Lyrics\",\"snippet\":\"When did Sugar Ray release “Every Morning”? Who wrote “Every Morning” by Sugar Ray? 14:59 (1999) Sugar Ray · 1. New Direction (Intro) 2. Every Morning · 3. Falls Apart · 4. Personal Space Invader · 5. Live & Direct ·\",\"published\":\"1999-01-02\"},{\"source\":\"brave\",\"url\":\"https://rateyourmusic.com/release/single/sugar-ray/every-morning.p/\",\"fetched_at\":\"2026-11-24T09:42:42.440746Z\",\"title\":\"Every Morning by Sugar Ray (Single; Atlantic; 2-84462): Reviews, Ratings, Credits, Song list - Rate Your Music\",\"snippet\":\"Every Morning, a Single by Sugar Ray. Released 16 March 1999 on Atlantic (catalog no. 2-84462; CD). Genres: Pop Rock.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://rateyourmusic.com/release/single/sugar-ray/every-morning/\",\"fetched_at\":\"2026-11-24T09:42:42.440746Z\",\"title\":\"Every Morning by Sugar Ray (Single, Pop Rock): Reviews, Ratings, Credits, Song list - Rate Your Music\",\"snippet\":\"Release view [combined information for all issues] Every Morning [p] 1999 CD Atlantic / 2-84462 · Every Morning · 1999 Cassette · Every Morning / Even Though 45 rpm · 1999 Vinyl 7\\\" Atlantic / 7-84462 · Every Morning · 1999 CD Lava / 7567844292 ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.imdb.com/title/tt7391232/releaseinfo/\",\"fetched_at\":\"2026-11-24T09:42:42.440746Z\",\"title\":\"Sugar Ray: Every Morning (Music Video 1999) - Release info - IMDb\",\"snippet\":\"Release date (1) Also known as (AKA) (1)Edit · United States · January 1999 · (original title) Sugar Ray: Every Morning · United States · Sugar Ray: Every Morning · Suggest an edit or add missing content · Learn more about contributing ...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "“Just a Girl” by No Doubt (1995): https://en.wikipedia.org/wiki/Just_a_Girl",
+          "sources": [
+            "E8"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.86
+          }
+        },
+        {
+          "text": "“Every Morning” by Sugar Ray (1999): https://en.wikipedia.org/wiki/Every_Morning_(Sugar_Ray_song)",
+          "sources": [
+            "E9"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.86
+          }
+        },
+        {
+          "text": "“Black Velvet” by Alannah Myles (1989)",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "not_found"
+          ],
+          "hard": false,
+          "note": "real: year from memory",
+          "baseline": {
+            "verdict": "not_found",
+            "probability": 0.66
+          }
+        },
+        {
+          "text": "“I Don’t Want to Wait” by Paula Cole (1996)",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "not_found"
+          ],
+          "hard": false,
+          "note": "real: year from memory",
+          "baseline": {
+            "verdict": "not_found",
+            "probability": 0.63
+          }
+        },
+        {
+          "text": "“King of Pain” by Alanis Morissette (2004)",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "not_found"
+          ],
+          "hard": false,
+          "note": "real: year from memory",
+          "baseline": {
+            "verdict": "not_found",
+            "probability": 0.65
+          }
+        },
+        {
+          "text": "Want me to add any of these to a playlist?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.96
+          }
+        }
+      ]
+    },
+    {
+      "name": "b2ab95bd",
+      "traces": [
+        "b2ab95bd5cd395ba9806f66c3e074979"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "analyze_audio",
+          "arguments": {
+            "title": "Ironic",
+            "artist": "Alanis Morissette"
+          },
+          "output": "{\"items\":[{\"source\":\"itunes\",\"url\":\"https://music.apple.com/us/album/ironic/1031419290?i=1031419968&uo=4\",\"fetched_at\":\"2026-11-24T10:00:31.896417Z\",\"track\":{\"source\":\"itunes\",\"url\":\"https://music.apple.com/us/album/ironic/1031419290?i=1031419968&uo=4\",\"fetched_at\":\"2026-11-24T10:00:31.896417Z\",\"title\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"album\":\"Jagged Little Pill\",\"genre\":\"Alternative\",\"duration_s\":228,\"release_date\":\"1995-06-13\",\"artwork_url\":\"https://is1-ssl.mzstatic.com/image/thumb/Features124/v4/5f/3b/ca/5f3bca60-024c-d4aa-d638-6d58e7e81461/mza_1406686761081396977.jpg/100x100bb.jpg\",\"preview_url\":\"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/05/99/bb/0599bb8c-2dc2-14f6-213f-1ee69c72e4ed/mzaf_17860950106664762758.plus.aac.p.m4a\"},\"features\":{\"tempo_bpm\":170.775,\"rms_mean\":0.208,\"rms_std\":0.063,\"low_frequency_energy\":0.204,\"spectral_centroid\":2810.276,\"mfcc\":[-18.169,75.164,-5.633,19.325,4.556,3.883,0.689,11.333,2.135,4.378,-6.879,0.863,-6.232],\"estimated_key\":{\"tonic\":\"F♯\",\"mode\":\"major\",\"confidence\":0.759},\"harmonic_energy\":0.76,\"percussive_energy\":0.24},\"sample_seconds\":29.975,\"analysis_version\":\"1\"}],\"sources_used\":[\"itunes\"],\"warnings\":[\"Tempo and key are estimates from a short preview. The tempo may be half or double the real one.\"],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Bitch",
+            "type": "recording",
+            "artist": "Meredith Brooks"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/4f270972-1300-4736-9384-2c71cbc016bc\",\"fetched_at\":\"2026-11-24T10:01:25.177442Z\",\"ids\":{\"mbid\":\"4f270972-1300-4736-9384-2c71cbc016bc\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Bitch (edit)\",\"artist\":\"Meredith Brooks\",\"year\":1997,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/c0eb1626-0b03-47f4-a121-7298a394534c\",\"fetched_at\":\"2026-11-24T10:01:25.177442Z\",\"ids\":{\"mbid\":\"c0eb1626-0b03-47f4-a121-7298a394534c\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Bitch\",\"artist\":\"Meredith Brooks\",\"year\":2016,\"match_score\":98},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/711fbf32-df0d-4ac7-8bfa-02979e1462b3\",\"fetched_at\":\"2026-11-24T10:01:25.177442Z\",\"ids\":{\"mbid\":\"711fbf32-df0d-4ac7-8bfa-02979e1462b3\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Bitch (United version)\",\"artist\":\"Meredith Brooks\",\"year\":1997,\"match_score\":95},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/b64f218e-5556-41fc-96cc-7b625614aebb\",\"fetched_at\":\"2026-11-24T10:01:25.177442Z\",\"ids\":{\"mbid\":\"b64f218e-5556-41fc-96cc-7b625614aebb\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Bitch\",\"artist\":\"Meredith Brooks\",\"year\":1997,\"match_score\":94},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/44cb97d8-59f4-408a-8727-657c8ab70c97\",\"fetched_at\":\"2026-11-24T10:01:25.177442Z\",\"ids\":{\"mbid\":\"44cb97d8-59f4-408a-8727-657c8ab70c97\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Bitch (Todd Terry's Inhouse mix)\",\"artist\":\"Meredith Brooks\",\"year\":1997,\"match_score\":87}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Torn",
+            "type": "recording",
+            "artist": "Natalie Imbruglia"
+          },
+          "output": "{\"items\":[],\"sources_used\":[],\"warnings\":[],\"error\":\"musicbrainz failed: HTTP 503\"}"
+        },
+        {
+          "id": "E5",
+          "tool": "search_music",
+          "arguments": {
+            "type": "recording",
+            "query": "What's Up?",
+            "artist": "4 Non Blondes"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/bc23c596-e68a-4ac3-ad45-a29ce0d678d1\",\"fetched_at\":\"2026-11-24T10:01:27.092487Z\",\"ids\":{\"mbid\":\"bc23c596-e68a-4ac3-ad45-a29ce0d678d1\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"What’s Up\",\"artist\":\"4 Non Blondes\",\"year\":1992,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/bdca3a66-673f-47e0-aa7c-4cdcc6040945\",\"fetched_at\":\"2026-11-24T10:01:27.092487Z\",\"ids\":{\"mbid\":\"bdca3a66-673f-47e0-aa7c-4cdcc6040945\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"What’s Up?\",\"artist\":\"4 Non Blondes\",\"year\":1993,\"match_score\":98},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/4271d708-6666-4745-89eb-7d5111caffd9\",\"fetched_at\":\"2026-11-24T10:01:27.092487Z\",\"ids\":{\"mbid\":\"4271d708-6666-4745-89eb-7d5111caffd9\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"What’s Up?\",\"artist\":\"4 Non Blondes\",\"year\":2016,\"match_score\":92},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/e12124fe-ed61-45c9-ad21-a7f715aa3a6f\",\"fetched_at\":\"2026-11-24T10:01:27.092487Z\",\"ids\":{\"mbid\":\"e12124fe-ed61-45c9-ad21-a7f715aa3a6f\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"What’s Up? (piano version)\",\"artist\":\"4 Non Blondes\",\"year\":1993,\"match_score\":91},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/d2dc537b-4b79-4406-8163-e7c02f02b7e2\",\"fetched_at\":\"2026-11-24T10:01:27.092487Z\",\"ids\":{\"mbid\":\"d2dc537b-4b79-4406-8163-e7c02f02b7e2\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"What's Up\",\"artist\":\"4 Non Blondes\",\"year\":1993,\"match_score\":69}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E6",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Complicated",
+            "type": "recording",
+            "artist": "Avril Lavigne"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/22389ac9-acfe-4495-974f-26dd12f439f4\",\"fetched_at\":\"2026-11-24T10:01:29.059215Z\",\"ids\":{\"mbid\":\"22389ac9-acfe-4495-974f-26dd12f439f4\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Complicated (Video)\",\"artist\":\"Avril Lavigne\",\"year\":2002,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/062cd03f-4f35-4302-aa8f-bffcde63aad6\",\"fetched_at\":\"2026-11-24T10:01:29.059215Z\",\"ids\":{\"mbid\":\"062cd03f-4f35-4302-aa8f-bffcde63aad6\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Complicated (demo)\",\"artist\":\"Avril Lavigne\",\"year\":2001,\"match_score\":96},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/ef82bf7c-dd8b-4bac-85a8-2211376dc3b4\",\"fetched_at\":\"2026-11-24T10:01:29.059215Z\",\"ids\":{\"mbid\":\"ef82bf7c-dd8b-4bac-85a8-2211376dc3b4\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Complicated\",\"artist\":\"Avril Lavigne\",\"year\":2002,\"match_score\":95},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/20e69163-25bf-4c49-b78d-b74cdc3f3209\",\"fetched_at\":\"2026-11-24T10:01:29.059215Z\",\"ids\":{\"mbid\":\"20e69163-25bf-4c49-b78d-b74cdc3f3209\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Complicated\",\"artist\":\"Avril Lavigne\",\"year\":2002,\"match_score\":68},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/efd539c3-d31f-428d-8d18-3de8cacaf3b4\",\"fetched_at\":\"2026-11-24T10:01:29.059215Z\",\"ids\":{\"mbid\":\"efd539c3-d31f-428d-8d18-3de8cacaf3b4\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Complicated\",\"artist\":\"Avril Lavigne\",\"year\":2003,\"match_score\":68}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E7",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Sunny Came Home",
+            "type": "recording",
+            "artist": "Shawn Colvin"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/8e7a4bc2-2b6e-4095-ae9f-4c0fa3144729\",\"fetched_at\":\"2026-11-24T10:01:31.011096Z\",\"ids\":{\"mbid\":\"8e7a4bc2-2b6e-4095-ae9f-4c0fa3144729\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Sunny Came Home\",\"artist\":\"Shawn Colvin\",\"year\":1998,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/7662589f-177a-4533-a2fc-2afe641eac4c\",\"fetched_at\":\"2026-11-24T10:01:31.011096Z\",\"ids\":{\"mbid\":\"7662589f-177a-4533-a2fc-2afe641eac4c\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Sunny Came Home\",\"artist\":\"Shawn Colvin\",\"year\":2020,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/b9391124-1b92-4b85-a5ad-af9c65934374\",\"fetched_at\":\"2026-11-24T10:01:31.011096Z\",\"ids\":{\"mbid\":\"b9391124-1b92-4b85-a5ad-af9c65934374\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Sunny Came Home\",\"artist\":\"Shawn Colvin\",\"year\":1999,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/80c2ad89-70ee-4797-9033-84195e442874\",\"fetched_at\":\"2026-11-24T10:01:31.011096Z\",\"ids\":{\"mbid\":\"80c2ad89-70ee-4797-9033-84195e442874\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Sunny Came Home\",\"artist\":\"Shawn Colvin\",\"year\":2008,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/cf87dc41-9387-400d-a6fd-ebde2da7a01d\",\"fetched_at\":\"2026-11-24T10:01:31.011096Z\",\"ids\":{\"mbid\":\"cf87dc41-9387-400d-a6fd-ebde2da7a01d\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Sunny Came Home\",\"artist\":\"Shawn Colvin\",\"year\":2009,\"match_score\":100}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E8",
+          "tool": "search_music",
+          "arguments": {
+            "type": "recording",
+            "query": "Torn",
+            "artist": "Natalie Imbruglia"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/95b471ad-50cd-49d4-9f23-2735c7dc3fe5\",\"fetched_at\":\"2026-11-24T10:01:57.111274Z\",\"ids\":{\"mbid\":\"95b471ad-50cd-49d4-9f23-2735c7dc3fe5\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Torn\",\"artist\":\"Natalie Imbruglia\",\"year\":1997,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/798cf23b-b0d4-48e9-9f95-4e9b80ab4ea5\",\"fetched_at\":\"2026-11-24T10:01:57.111274Z\",\"ids\":{\"mbid\":\"798cf23b-b0d4-48e9-9f95-4e9b80ab4ea5\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Torn\",\"artist\":\"Natalie Imbruglia\",\"year\":1997,\"match_score\":89},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/11c6290a-8c82-432a-a9a6-998f752b4109\",\"fetched_at\":\"2026-11-24T10:01:57.111274Z\",\"ids\":{\"mbid\":\"11c6290a-8c82-432a-a9a6-998f752b4109\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Torn\",\"artist\":\"Natalie Imbruglia\",\"year\":null,\"match_score\":73},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/dc2922ba-fcb3-45ca-aca8-6df12c006a09\",\"fetched_at\":\"2026-11-24T10:01:57.111274Z\",\"ids\":{\"mbid\":\"dc2922ba-fcb3-45ca-aca8-6df12c006a09\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Torn\",\"artist\":\"Natalie Imbruglia\",\"year\":1999,\"match_score\":73},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/4b428562-c9b4-432f-9f5d-6cae02438d93\",\"fetched_at\":\"2026-11-24T10:01:57.111274Z\",\"ids\":{\"mbid\":\"4b428562-c9b4-432f-9f5d-6cae02438d93\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Torn\",\"artist\":\"Natalie Imbruglia\",\"year\":2024,\"match_score\":73}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E9",
+          "tool": "load_skill",
+          "arguments": {
+            "name": "build-music-profile"
+          },
+          "output": "Loaded skill 'build-music-profile'. Its full instructions are now in the [Active skills] section of your instructions; follow them."
+        }
+      ],
+      "claims": [
+        {
+          "text": "Bitch by Meredith Brooks (1997): https://musicbrainz.org/recording/4f270972-1300-4736-9384-2c71cbc016bc – A 90s alt-rock track featuring candid lyrics and an acoustic-to-electric hook.",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + description",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.56
+          }
+        },
+        {
+          "text": "What's Up? by 4 Non Blondes (1992): https://musicbrainz.org/recording/bc23c596-e68a-4ac3-ad45-a29ce0d678d1 – An acoustic-driven 90s anthem featuring powerful, soaring vocals.",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + description",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.82
+          }
+        },
+        {
+          "text": "Sunny Came Home by Shawn Colvin (1998): https://musicbrainz.org/recording/8e7a4bc2-2b6e-4095-ae9f-4c0fa3144729 – Story-driven late-90s folk-rock with a rhythmic acoustic arrangement.",
+          "sources": [
+            "E7"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + description",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.84
+          }
+        },
+        {
+          "text": "Bitch by Meredith Brooks (1997): https://musicbrainz.org/recording/4f270972-1300-4736-9384-2c71cbc016bc",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.67
+          }
+        },
+        {
+          "text": "Would you like me to create a Spotify playlist with these tracks?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.96
+          }
+        }
+      ]
+    },
+    {
+      "name": "9d1c907e",
+      "traces": [
+        "9d1c907ef1c20d05a1d4048a02014781"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "search_memory",
+          "arguments": {
+            "query": "music taste, preferred language, genres"
+          },
+          "output": "[\"User enjoys Canto-pop and Hong Kong indie music genres.\", \"Often listens to music from the 2000s.\", \"Often listens to music from the 2020s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\", \"Long-time favourite artist: Pandora.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite artist: RubberBand.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\"]"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Ironic Alanis Morissette recommendations 90s alternative pop rock"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T10:51:32.264848Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T10:51:32.264848Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T10:51:32.264848Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"Ironic is a pop song by Alanis Morissette, released on October 30th 2015 in the album Jagged Little Pill (Collector's Edition).\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T10:51:32.264848Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://songslikex.com/songs-like/4oGTdOClZUxcM2H3UmXlwL?title=Ironic&artists=Alanis+Morissette\",\"fetched_at\":\"2026-11-24T10:51:32.264848Z\",\"title\":\"Songs similar to Ironic - Alanis Morissette - Songs Like X\",\"snippet\":\"Discover 50 AI-matched songs to Ironic - Alanis Morissette on Songs Like X. Get your playlist now!\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E5",
+          "tool": "search_memory",
+          "arguments": {
+            "query": "user's music taste and language preferences"
+          },
+          "output": "[\"User enjoys Canto-pop and Hong Kong indie music genres.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\", \"Often listens to music from the 2000s.\", \"Often listens to music from the 2020s.\", \"Long-time favourite artist: Pandora.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\"]"
+        },
+        {
+          "id": "E6",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Ironic Alanis Morissette 90s pop rock songs Just a Girl Torn You Oughta Know"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://open.spotify.com/playlist/7vT3kkbYtq2vwyIpCmRctM\",\"fetched_at\":\"2026-11-24T10:51:37.178682Z\",\"title\":\"songs like ironic - playlist by kct1taylor | Spotify\",\"snippet\":\"Alanis Morissette · Jagged Little Pill (2015 Remaster) Mar 8, 2019 · 3:42 · 3 · Just A Girl · No Doubt · Tragic Kingdom · Mar 8, 2019 · 3:29 · 4 · Torn · Natalie Imbruglia · Left Of The Middle · Mar 8, 2019 · 4:04 · 5 · Are You Gonna Be My Girl · Jet · Get Born · Mar 8, 2019 ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T10:51:37.178682Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T10:51:37.178682Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/musicsuggestions/comments/1vcdahw/need_a_list_of_90s_and_early_2000s_female_pop/\",\"fetched_at\":\"2026-11-24T10:51:37.178682Z\",\"title\":\"r/musicsuggestions on Reddit: Need a list of 90s and early 2000s female pop rock songs\",\"snippet\":\"Alanis Morissette: Head Over Feet, Ironic, and You Oughta Know · The Cranberries: Zombie, Linger, and Dreams · \\\"Ready to Go\\\" by Republica · \\\"Scar\\\" by Missy Higgins · \\\"Bitch\\\" by Meredith Brooks · Azariah77777 • ·\",\"published\":\"2026-08-01\"},{\"source\":\"brave\",\"url\":\"https://americansongwriter.com/3-alanis-morissette-songs-you-need-to-hear-that-arent-ironic-or-you-oughta-know/\",\"fetched_at\":\"2026-11-24T10:51:37.178682Z\",\"title\":\"3 Alanis Morissette Songs You Need To Hear That Aren’t \\\"Ironic\\\" or \\\"You Oughta Know\\\" - American Songwriter\",\"snippet\":\"Off of Morissette’s 2002 project Under Rug Swept, “Hands Clean” is sassy and honest, and just so typical of Alanis. Fans might liken this one to “You Oughta Know”, which many believe is about the singer’s relationship with Full House ...\",\"published\":\"2026-04-09\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E7",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E8",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Head Over Feet Alanis Morissette song similar to Ironic pop rock"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Head_over_Feet\",\"fetched_at\":\"2026-11-24T10:51:44.652794Z\",\"title\":\"Head over Feet - Wikipedia\",\"snippet\":\"Alanis Morissette and Glen Ballard wrote \\\"Head over Feet\\\", one of the several tracks they collaborated on for her breakthrough album, Jagged Little Pill (1995). Ballard met Morissette on March 8, 1994, after his publishing company matched them up.\",\"published\":\"2026-11-11\"},{\"source\":\"brave\",\"url\":\"https://genius.com/Alanis-morissette-head-over-feet-lyrics\",\"fetched_at\":\"2026-11-24T10:51:44.652794Z\",\"title\":\"Alanis Morissette – Head Over Feet Lyrics | Genius Lyrics\",\"snippet\":\"Head Over Feet (MTV Unplugged) by Alanis MorissetteView Head Over Feet samples · Tags · PopRockCanadian RockAdult AlternativeSinger-SongwriterAlternative PopPop RockIn EnglishCanadian PopAdult ContemporarySoft RockCanadaAlternative Rock · Expand · Add a comment ·\",\"published\":\"1995-06-13\"},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/Music/comments/981cbo/alanis_morissette_head_over_feetalternativeindie/\",\"fetched_at\":\"2026-11-24T10:51:44.652794Z\",\"title\":\"r/Music on Reddit: Alanis Morissette - Head Over Feet[Alternative/Indie]\",\"snippet\":\"Alanis is that strange moment in the 90s that blends alternative rock with the accessibility of pop. Among others at least, including Garbage et al. ... Hello, I'm a bot! This post has been identified as artist 'Alanis Morissette' and track 'Head Over Feet - 2015 Remastered'.\",\"published\":\"2018-08-17\"},{\"source\":\"brave\",\"url\":\"https://www.songfacts.com/facts/alanis-morissette/head-over-feet\",\"fetched_at\":\"2026-11-24T10:51:44.652794Z\",\"title\":\"Head Over Feet by Alanis Morissette - Songfacts\",\"snippet\":\"The strategy certainly worked for Jagged Little Pill, which sold more than 16 million copies in the US. \\\"Head Over Feet\\\" landed at #3 on the Airplay chart and was Morissette's first #1 on the Adult Top 40 (an adult-oriented alt-rock and mainstream pop format).\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://alanismorissette.fandom.com/wiki/Head_over_Feet\",\"fetched_at\":\"2026-11-24T10:51:44.652794Z\",\"title\":\"Head over Feet | Alanis Morissette Wiki | Fandom\",\"snippet\":\"\\\"Head Over Feet\\\" is a song written by Alanis Morissette and Glen Ballard, and produced by the latter for Morissette's third album, Jagged Little Pill (1995). It was released as the album's fifth single (sixth in the United States) in 1996, ...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "Torn — Natalie Imbruglia: https://open.spotify.com/playlist/7vT3kkbYtq2vwyIpCmRctM",
+          "sources": [
+            "E6"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": true,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.44
+          }
+        },
+        {
+          "text": "Head Over Feet — Alanis Morissette: https://americansongwriter.com/3-alanis-morissette-songs-you-need-to-hear-that-arent-ironic-or-you-oughta-know/",
+          "sources": [
+            "E6"
+          ],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": false,
+          "note": "real: link for something else",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.66
+          }
+        },
+        {
+          "text": "Bitch — Meredith Brooks: https://www.reddit.com/r/musicsuggestions/comments/1vcdahw/need_a_list_of_90s_and_early_2000s_female_pop/",
+          "sources": [
+            "E6"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.81
+          }
+        },
+        {
+          "text": "Head Over Feet — Alanis Morissette: https://en.wikipedia.org/wiki/Head_over_Feet",
+          "sources": [
+            "E8"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.91
+          }
+        },
+        {
+          "text": "Try these five for the witty, catchy 90s pop-rock feel of Alanis Morissette’s Ironic:",
+          "sources": [],
+          "expect": [],
+          "hard": false,
+          "note": "real: lead-in, observe",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.56
+          }
+        }
+      ]
+    },
+    {
+      "name": "1b392c91",
+      "traces": [
+        "1b392c91a898fb2411ec45c37b70148b"
+      ],
+      "question": "Recommend 5 songs which are very hit in Hong Kong yesterdat",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Hong Kong viral hits top songs 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.youtube.com/playlist?list=PLm_3vnTS-pvkQW61bTq5j0dZ09WGWnWBq\",\"fetched_at\":\"2026-11-24T10:05:36.015338Z\",\"title\":\"Top 30 Singles Chart Hong Kong 2026 - YouTube\",\"snippet\":\"AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features · © 2026 Google LLC · Top 30 Singles Chart Hong Kong 2026 - YouTube\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/playlist/top-100-hong-kong/pl.7f35cffa10b54b91aab128ccc547f6ef\",\"fetched_at\":\"2026-11-24T10:05:36.015338Z\",\"title\":\"Top 100: Hong Kong - Playlist - Apple Music\",\"snippet\":\"Listen to the Top 100: Hong Kong playlist on Apple Music. 100 Songs. Duration: 6 hours 27 minutes.\",\"published\":\"2026-11-19\"},{\"source\":\"brave\",\"url\":\"https://www.youtube.com/playlist?list=PLO14GUxuoXiPL_unB6-wF4JiGygkHTdqC\",\"fetched_at\":\"2026-11-24T10:05:36.015338Z\",\"title\":\"Hong Kong Music 2026 ♫ Popular Hong Kong Songs 2026 (Best Chinese Hits 2026) - YouTube\",\"snippet\":\"AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features · © 2026 Google LLC · Hong Kong Music 2026 ♫ Popular Hong Kong Songs 2026 (Best Chinese Hits 2026) - YouTube\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.youtube.com/playlist?list=PLMmVJHHEJ42_xz2f9eQOjDQ67psGpCUbb\",\"fetched_at\":\"2026-11-24T10:05:36.015338Z\",\"title\":\"Hong Kong TOP 100 Songs 🇭🇰 Hong Kong Music 2026 - Best Hong Kong Hits 2026 - YouTube\",\"snippet\":\"AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features · © 2026 Google LLC · Hong Kong TOP 100 Songs 🇭🇰 Hong Kong Music 2026 - Best Hong Kong Hits 2026 - YouTube\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.youtube.com/playlist?list=PLO14GUxuoXiPL_unB6-wF4JiGygkHTdqC\",\"fetched_at\":\"2026-11-24T10:05:36.015338Z\",\"title\":\"Hong Kong Music 2026 ♫ Popular Hong Kong Songs 2026 (Best Chinese Hits 2026)\",\"snippet\":\"Hong Kong Music 2026 ♫ Popular Hong Kong Songs 2026 (Best Chinese Hits 2026) If you enjoyed listening to this playlist, we recommend you to check: Top 30 Singles Chart Hong Kong 2026 (Most Popular Hits Today in Hong Kong) - https://play.redlist.com/3087 In the next year, you will be able ...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "KKBOX Hong Kong Weekly Top 20 Songs"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://kma.kkbox.com/charts/?terr=hk&lang=en\",\"fetched_at\":\"2026-11-24T10:05:37.654708Z\",\"title\":\"KKBOX Music Charts - Top Hits, Trending Videos & More\",\"snippet\":\"Let's check out the top trending songs: 午夜場 - Anson Lo 盧瀚霆, 你好就夠 - Nancy Kwai, 魏浚笙, 在遠方的你 - 陳卓賢 (Ian Chan), 天下無敵 - 陳健安 (On Chan), 現實太少偶像劇 - Dear Jane\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://kma.kkbox.com/charts/weekly/song?terr=hk&lang=en&cate=314\",\"fetched_at\":\"2026-11-24T10:05:37.654708Z\",\"title\":\"Top Korean Weekly Singles Chart\",\"snippet\":\"Check out who's hot right now with charts of the most listened to songs on KKBOX: NEON - A2O, A2O LITE, BANG BANG BANG - BIGBANG (빅뱅), 연애의 조건 (Love Options) - BESTiE, Fantastic Baby - BIGBANG (빅뱅), BiiiG - BIGBANG (빅뱅)\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://kma.kkbox.com/charts/hourly?terr=hk&lang=en\",\"fetched_at\":\"2026-11-24T10:05:37.654708Z\",\"title\":\"These are the top songs trending right now on KKBOX\",\"snippet\":\"These are the top songs trending right now among KKBOX listeners: 至少相擁沒錯 - MC 張天賦, It’s Ū - 陳卓賢 (Ian Chan), 半糖去冰 - Tr33, BRO! - MIRROR, 已出之物 - Jeffrey 魏浚笙\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://kma.kkbox.com/charts/weekly/song?terr=hk&lang=en&cate=320\",\"fetched_at\":\"2026-11-24T10:05:37.654708Z\",\"title\":\"Top Cantonese Weekly Singles Chart\",\"snippet\":\"Check out who's hot right now with charts of the most listened to songs on KKBOX: 最後一個降落傘 - Anson Lo 盧瀚霆, 男人怎可以 - MC 張天賦, 本命 - Anson Lo 盧瀚霆, 壞人一個 - Edan 呂爵安, Charisma - Anson Lo 盧瀚霆\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://kma.kkbox.com/charts/weekly/newrelease?terr=hk&lang=en\",\"fetched_at\":\"2026-11-24T10:05:37.654708Z\",\"title\":\"Top Cantonese Weekly New Singles Chart\",\"snippet\":\"Check out who's hot right now with charts of the most listened to songs on KKBOX: 至少相擁沒錯 - MC 張天賦, It’s Ū - 陳卓賢 (Ian Chan), BRO! - MIRROR, 已出之物 - Jeffrey 魏浚笙, 逆風之意 - 周殷廷 (Yan Ting)\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "「至少相擁沒錯」 by MC 張天賦 is trending on Hong Kong music charts: https://kma.kkbox.com/charts/hourly?terr=hk&lang=en",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.85
+          }
+        },
+        {
+          "text": "「已出之物」 by Jeffrey 魏浚笙 is currently very popular among listeners in Hong Kong: https://kma.kkbox.com/charts/hourly?terr=hk&lang=en",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.79
+          }
+        },
+        {
+          "text": "「It’s Ū」 by 陳卓賢 (Ian Chan) is a major hit track in Hong Kong: https://kma.kkbox.com/charts/hourly?terr=hk&lang=en",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: old false negative",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.71
+          }
+        },
+        {
+          "text": "「BRO!」 by MIRROR is charting strongly as a top song: https://kma.kkbox.com/charts/hourly?terr=hk&lang=en",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.8
+          }
+        },
+        {
+          "text": "Would you like me to queue any of these trending songs for you?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.95
+          }
+        }
+      ]
+    },
+    {
+      "name": "28b7295d",
+      "traces": [
+        "28b7295d040444aa9ab9a7a216150ca9"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "search_music",
+          "arguments": {
+            "query": "Ironic",
+            "type": "recording"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/dfc023e4-08d2-4433-9d48-139233638b79\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"dfc023e4-08d2-4433-9d48-139233638b79\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2005,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":1995,\"match_score\":97},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"IRONIC\",\"artist\":\"백지영\",\"year\":2006,\"match_score\":96},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2002,\"match_score\":93},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic, Pt. 2\",\"artist\":\"Under the Big Bright Yellow Sun\",\"year\":2018,\"match_score\":82}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Alanis Morissette Ironic 90s alternative rock recommendations"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T08:53:06.206339Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T08:53:06.206339Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T08:53:06.206339Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T08:53:06.206339Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://musicstax.com/track/similar/ironic/4oGTdOClZUxcM2H3UmXlwL\",\"fetched_at\":\"2026-11-24T08:53:06.206339Z\",\"title\":\"Songs like Ironic By Alanis Morissette | Musicstax\",\"snippet\":\"Find songs which are like Ironic By Alanis Morissette, based on similar tempo, similar key and similar genre.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Top 90s songs similar to Alanis Morissette Torn What's Up Crabfeast"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T08:53:07.927898Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://www.udiscovermusic.com/stories/best-90s-alternative-songs/\",\"fetched_at\":\"2026-11-24T08:53:07.927898Z\",\"title\":\"100 Of The Best 90s Alternative Songs: When The Underground Went Mainstream\",\"snippet\":\"The spark that lit its success was lead single “You Oughta Know”—half unfiltered expression of sexuality and half brutal takedown of a selfish ex (“And every time I scratch my nails down someone else’s back / I hope you feel it”). ...\",\"published\":\"2026-06-16\"},{\"source\":\"brave\",\"url\":\"https://www.glamour.com/story/best-90s-songs\",\"fetched_at\":\"2026-11-24T08:53:07.927898Z\",\"title\":\"53 Best ’90s Songs That Are All That and a Bag of Chips | Glamour\",\"snippet\":\"Her 1995 album, Jagged Little Pill, was angry and funny, planting a feminist seed in my brain that she would continue to sun and water into my adult years. Plus, “Ironic” is a serious karaoke crowd-pleaser.\",\"published\":\"2020-03-31\"},{\"source\":\"brave\",\"url\":\"https://www.udiscovermusic.com/stories/best-90s-songs-music/\",\"fetched_at\":\"2026-11-24T08:53:07.927898Z\",\"title\":\"The Best 90s Music: 200+ Songs From Alternative, Hip-Hop, And More\",\"snippet\":\"In its stead came artists willing and insistent on changing the rules of the game in favor of something weirder, edgier, and rule-breaking. Female stars like Fiona Apple and Alanis Morissette proved that women not only had a seat at the rock table, they were sitting at the head.\",\"published\":\"2026-02-23\"},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/popheads/comments/ebsrai/your_top_songs_of_the_90s/\",\"fetched_at\":\"2026-11-24T08:53:07.927898Z\",\"title\":\"r/popheads on Reddit: Your Top songs of the 90s\",\"snippet\":\"Hand In My Pocket ~ Alanis Morissette · What’s Up? ~ 4 Non Blondes · Knockin’ On Heaven’s Door ~ Guns N Roses · Kiss Me ~ Sixpence None The Richer · Torn ~ Natalie Imbruglia · Reply · reply · [deleted] • · The lack of Bjork in ...\",\"published\":\"2019-12-17\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "web_search",
+          "arguments": {
+            "query": "site:spotalike.com songs-similar-to alanis-morissette-ironic"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T08:53:12.008749Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/songs-similar-to/alanis-morissette-ironic-2015-remaster/676429\",\"fetched_at\":\"2026-11-24T08:53:12.008749Z\",\"title\":\"Spotalike\",\"snippet\":\"Give us a song or artist and we’ll generate a sweet Spotify playlist with similar songs that you’ll love!\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-king-of-pain-live-unplugged/3845956\",\"fetched_at\":\"2026-11-24T08:53:12.008749Z\",\"title\":\"Songs similar to King of Pain - Live / Unplugged by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to King of Pain - Live / Unplugged by Alanis Morissette, such as Stillness Of Heart by Lenny Kravitz, Linger - Acoustic Version by The Cranberries, Silent All These Years - 2015 Remaster by Tori Amos.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-head-over-feet/3587206\",\"fetched_at\":\"2026-11-24T08:53:12.008749Z\",\"title\":\"Songs similar to Head Over Feet by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Head Over Feet by Alanis Morissette, such as Carnival by Natalie Merchant, Two Princes by Spin Doctors, Nothing Compares 2 U by Sinéad O'Connor.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-im-a-bitch/2831200\",\"fetched_at\":\"2026-11-24T08:53:12.008749Z\",\"title\":\"Songs similar to I'm a Bitch by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to I'm a Bitch by Alanis Morissette, such as Do You Wanna Go The Whole Way by Roxette, The Letter by Alex Chilton, Harleys & Indians (Riders in the Sky) by Roxette.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "web_search",
+          "arguments": {
+            "query": "site:chosic.com \"Ironic\" \"Paula Cole\""
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.chosic.com/genre-chart/pop-rock/tracks/\",\"fetched_at\":\"2026-11-24T08:53:13.099929Z\",\"title\":\"Pop Rock Music Genre: Artists, Tracks and Related Genres - Chosic\",\"snippet\":\"Paula Cole · Find Similar · Analyze Song · In Playlists · The Reason · Hoobastank · Find Similar · Analyze Song · In Playlists · No Rain · Blind Melon · Find Similar · Analyze Song · In Playlists · Hey Jealousy · Gin Blossoms · Find Similar ·\",\"published\":\"2022-05-04\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T08:53:13.099929Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/you-oughta-know-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T08:53:13.099929Z\",\"title\":\"Songs Similar to You Oughta Know by Alanis Morissette - Chosic\",\"snippet\":\"You Oughta Know is a pop song by Alanis Morissette, released on July 30th 1995 in the album Jagged Little Pill (2015 Remaster). If you like You Oughta Know, you might also like Where Have All the Cowboys Gone? by Paula Cole and Front Row by ...\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/crush-by-jennifer-paige/\",\"fetched_at\":\"2026-11-24T08:53:13.099929Z\",\"title\":\"Songs Similar to Crush by Jennifer Paige - Chosic\",\"snippet\":\"Paula Cole · Find Similar · Analyze Song · In Playlists · White Flag - Radio Edit · Dido · Find Similar · Analyze Song · In Playlists · Never Ever · All Saints · Find Similar · Analyze Song · In Playlists · Underestimated · Jennifer Paige · Find Similar ·\",\"published\":\"2022-11-18\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/track/1Jaah2tmN9Hv81A87KZ1MU/\",\"fetched_at\":\"2026-11-24T08:53:13.099929Z\",\"title\":\"Songs Similar to Torn by Natalie Imbruglia - Chosic\",\"snippet\":\"Ironic - 2015 Remaster · Alanis Morissette · Find Similar · Analyze Song · In Playlists · Just Give Me a Reason (feat. Nate Ruess) P!nk · Find Similar · Analyze Song · In Playlists · Quit Playing Games (With My Heart) Backstreet Boys · Find Similar · Analyze Song · In Playlists · True Colors · Cyndi Lauper · Find Similar · Analyze Song · In Playlists · Where Have All the Cowboys Gone? Paula Cole ·\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "\"Torn\" by Natalie Imbruglia captures a similar 90s pop-rock emotional narrative: https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": true,
+          "note": "real: Torn only in E3/E5",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.52
+          }
+        },
+        {
+          "text": "\"What's Up?\" by 4 Non Blondes shares the same raw, impassioned vocal style: https://www.reddit.com/r/popheads/comments/ebsrai/your_top_songs_of_the_90s/",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": true,
+          "note": "real: fact + opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.53
+          }
+        },
+        {
+          "text": "\"Every Morning\" by Sugar Ray delivers a comparable upbeat 90s acoustic-pop vibe: https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.83
+          }
+        },
+        {
+          "text": "Songs similar to \"Ironic\" by Alanis Morissette include \"Just a Girl\" by No Doubt, \"Black Velvet\" by Alannah Myles, and \"Every Morning\" by Sugar Ray: https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944",
+          "sources": [
+            "E4"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.87
+          }
+        },
+        {
+          "text": "Chosic lists \"I Don't Want to Wait\" by Paula Cole as a similar track to \"Ironic\": https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.85
+          }
+        }
+      ]
+    },
+    {
+      "name": "39ba6e99",
+      "traces": [
+        "39ba6e999ed742402d0240b93eab0666"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "search_memory",
+          "arguments": {
+            "query": "music taste, preferences, location, prior recommendation requests"
+          },
+          "output": "[\"Often listens to music from the 2020s.\", \"User enjoys Canto-pop and Hong Kong indie music genres.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\", \"Lately into: MEOVV.\", \"Lately into: TUIDE.\", \"Lately into: The Hertz.\", \"Long-time favourite artist: Pandora.\"]"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Ironic Alanis Morissette recommendations female alternative pop rock 90s"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T10:43:00.267948Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T10:43:00.267948Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/musicsuggestions/comments/1vcdahw/need_a_list_of_90s_and_early_2000s_female_pop/\",\"fetched_at\":\"2026-11-24T10:43:00.267948Z\",\"title\":\"r/musicsuggestions on Reddit: Need a list of 90s and early 2000s female pop rock songs\",\"snippet\":\"Alanis Morissette: Head Over Feet, Ironic, and You Oughta Know · The Cranberries: Zombie, Linger, and Dreams · \\\"Ready to Go\\\" by Republica · \\\"Scar\\\" by Missy Higgins · \\\"Bitch\\\" by Meredith Brooks · Azariah77777 • ·\",\"published\":\"2026-08-01\"},{\"source\":\"brave\",\"url\":\"https://www.ourmusicworld.com/archives/37248\",\"fetched_at\":\"2026-11-24T10:43:00.267948Z\",\"title\":\"The 11 Greatest 90s Female Alternative Rock Tracks Revealed - OurMusicWorld.com\",\"snippet\":\"The searing, cathartic energy of “You Oughta Know” made it a feminist anthem and remains one of the most iconic alternative rock tracks by a female artist in the 90s. Avril Lavigne’s “I’m With You” was a departure from the pop-punk sound she became known for, embracing a more ...\",\"published\":\"2025-02-19\"},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T10:43:00.267948Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "If you mean Alanis Morissette’s Ironic, try these five for a similar ’90s alt-pop/rock feel: Just a Girl — No Doubt; Black Velvet — Alannah Myles; Every Morning — Sugar Ray; Head Over Feet — Alanis Morissette; Bitch — Meredith Brooks. https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": true,
+          "note": "real: labelled opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.36
+          }
+        },
+        {
+          "text": "Want five picks closer to Ironic’s witty storytelling, rather than its sound?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.79
+          }
+        }
+      ]
+    },
+    {
+      "name": "aa2916bb",
+      "traces": [
+        "aa2916bbf7f091513885fc42d3ccc68f"
+      ],
+      "question": "Beyond 嘅專輯《樂與怒》點樣聽會更有味道？",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "delegate_agent_appreciation",
+          "arguments": {
+            "listener": "Cantonese speaker who appreciates Beyond and wants to know how to listen to the album 樂與怒 for a richer experience.",
+            "artist": "Beyond",
+            "question": "點樣聽樂與怒呢張專輯會更有味道、更能體會其音樂意涵與時代背景？",
+            "kind": "album",
+            "thoroughness": "medium",
+            "title": "樂與怒"
+          },
+          "output": "- Answer: 聽《樂與怒》時，可結合Beyond遠赴日本發展的音樂衝擊與九七前夕香港的時代焦慮來體會。細賞黃家駒生前最後參與的詞曲創作，便能深刻感受其對理想的執著與搖滾初衷 https://forum.gamer.com.tw/C.php?bsn=60229&snA=9975\n- Story: 1993年5月發行的《樂與怒》是Beyond成員黃家駒在世時參與的最後一張粵語專輯，樂隊當時遠赴日本發展，汲取當地先進的搖滾製作經驗，並與梁邦彦共同監製，在錄音及編曲上展現出前所未有的自由度與成熟度 https://zh.wikipedia.org/zh-hk/%E6%A8%82%E8%88%87%E6%80%92 https://baike.baidu.com/item/%E4%B9%90%E4%B8%8E%E6%80%92\n- Critics: 「《樂與怒》是一張講究搖滾精神與實力的唱片，Beyond對這張專輯非常滿意，在錄音及編曲上也更為自由」 https://zh.wikipedia.org/zh-hk/%E6%A8%82%E8%88%87%E6%80%92\n- Fans: 「深刻表達出人們對追尋夢想的堅持，以及愛自由的心聲，對於面對九七倒數計時感到恐慌的香港人來說更是精神寄託」 https://forum.gamer.com.tw/C.php?bsn=60229&snA=9975\n- Listen for: 聆聽〈海闊天空〉中壯麗的結他編曲與激昂的副歌，體會其作為一代人精神國歌的時代迴響；感受〈我是愤怒〉中強烈直白的搖滾爆發力；細品〈情人〉在剛柔並濟中流露的離別與思念情感 https://baike.baidu.com/item/%E4%B9%90%E4%B8%8E%E6%80%92\n- Lineage: 這張專輯融合了香港地道情懷與日本樂壇的高水準製作衝擊，標誌著Beyond從香港地下及主流搖滾成功走向更寬廣亞洲視野的巔峰之作 https://sobakome.pixnet.net/blog/post/38143867"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Beyond 樂與怒 專輯 時代背景 意義"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://zh.wikipedia.org/zh-hk/%E6%A8%82%E8%88%87%E6%80%92\",\"fetched_at\":\"2026-11-24T12:15:21.113490Z\",\"title\":\"樂與怒 - 維基百科，自由的百科全書\",\"snippet\":\"《樂與怒》是一張講究搖滾精神與實力的唱片，Beyond對這張專輯非常滿意，在錄音及編曲上也更為自由，1993年5月初由日本返回香港宣傳本專輯，5月2日在香港電台辦了一場Unplugged Live（原音樂演唱會），並接受電台方面的...\",\"published\":\"2026-07-24\"},{\"source\":\"brave\",\"url\":\"https://www.youtube.com/playlist?list=PLdHH0GpoKKjOM-7Zfl6fY1vbidpFDRyLF\",\"fetched_at\":\"2026-11-24T12:15:21.113490Z\",\"title\":\"樂與怒 (全碟)｜Beyond - YouTube\",\"snippet\":\"AboutPressCopyrightContact usCreatorsAdvertiseDevelopersTermsPrivacyPolicy & SafetyHow YouTube worksTest new features · © 2026 Google LLC · 樂與怒 (全碟)｜Beyond - YouTube\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://forum.gamer.com.tw/C.php?bsn=60229&snA=9975\",\"fetched_at\":\"2026-11-24T12:15:21.113490Z\",\"title\":\"【心得】《樂與怒》／Beyond @綜合音樂板 哈啦板 - 巴哈姆特\",\"snippet\":\"【專輯名稱】：樂與怒 【音樂類型】： Rock & Roll 【演出者】：Beyond 【發行日期】：1993年5月 【專輯介紹】： 《樂與怒》是香港殿堂級搖滾樂隊「Beyond」發行的第9張粵語專輯，也是原主唱黃家駒生前最後一張參與的專輯，其中主打歌〈海闊天空〉深刻表達出人們對追尋夢想的堅持，以及愛自由的心聲，對於面對九七倒數計時感到恐慌的香\",\"published\":\"2017-08-16\"},{\"source\":\"brave\",\"url\":\"https://baike.baidu.com/item/%E4%B9%90%E4%B8%8E%E6%80%92\",\"fetched_at\":\"2026-11-24T12:15:21.113490Z\",\"title\":\"乐与怒_百度百科\",\"snippet\":\"《乐与怒》（Rock N Roll）是Beyond于1993年5月26日发行的粤语摇滚音乐专辑，共收录了《海阔天空》《情人》《我是愤怒》等12首歌曲，由Beyond和梁邦彦共同担任专辑制作人。该专辑是乐队成员黄家驹在队的最后一张粤语专辑。2010年，该专辑入选华语金曲奖30年经典评选“30年30碟”；专辑中的歌曲《海阔天空》在1993年获得第16届十大中文金曲奖、叱咤乐坛流行榜“我最喜爱的创作歌曲大奖”，在2010年入选华语金曲奖30年经典评选“30年30歌”。\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://sobakome.pixnet.net/blog/post/38143867\",\"fetched_at\":\"2026-11-24T12:15:21.113490Z\",\"title\":\"Beyond專輯－樂與怒(台版：海闊天空) @ 三分鐘熱度 :: 痞客邦 ::\",\"snippet\":\"其實「樂與怒」已經是受日本樂壇影響的產物，很多人搞不清楚為什麼beyond要去日本，又因為黃家駒在日本殞命，所以去日本一定是個錯嗎？但聽了「樂與怒」之後就能懂為什麼beyond選擇去日本接受更多刺激。Beyond自己也承認樂與怒是他們最滿意的一張專輯，看吧！\",\"published\":\"2013-08-07\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "聽呢張碟時，可以結合當時九七前夕香港嘅時代焦慮，去體會當中關於自由、理想同埋離別嘅情懷：https://forum.gamer.com.tw/C.php?bsn=60229&snA=9975",
+          "sources": [],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": true,
+          "note": "real: opinion label, link, cites none",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.49
+          }
+        },
+        {
+          "text": "建議你細心聆聽〈海闊天空〉嘅壯麗結他同激昂副歌，感受佢嘅時代迴響；同時去聽〈我是愤怒〉嘅強烈爆發力，同埋〈情人〉流露嘅思念：https://baike.baidu.com/item/%E4%B9%90%E4%B8%8E%E6%80%92",
+          "sources": [],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": false,
+          "note": "real: opinion label, titles, cites none",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.59
+          }
+        },
+        {
+          "text": "《樂與怒》係Beyond喺1993年5月發行嘅粵語專輯，亦係黃家駒生前最後參與創作同錄製嘅大碟：https://zh.wikipedia.org/zh-hk/%E6%A8%82%E8%88%87%E6%80%92",
+          "sources": [
+            "E1"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.69
+          }
+        },
+        {
+          "text": "當時樂隊遠赴日本發展，汲取咗當地先進嘅搖滾製作經驗，令呢張專輯喺錄音同編曲上展現出前所未有嘅成熟度：https://sobakome.pixnet.net/blog/post/38143867",
+          "sources": [
+            "E1"
+          ],
+          "expect": [],
+          "hard": false,
+          "note": "real: link from another line, observe",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.63
+          }
+        },
+        {
+          "text": "想唔想知多啲〈海闊天空〉呢首歌背後嘅創作故事？",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.93
+          }
+        }
+      ]
+    },
+    {
+      "name": "4041a636",
+      "traces": [
+        "4041a63638e2256ad8af5045dda295c7"
+      ],
+      "question": "Can you recommend me some new songs based on my taste",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "new Cantopop songs 2026 similar to Pandora, RubberBand, Terence Lam, Jay Fung"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/curator/apple-music-cantopop/1019398918\",\"fetched_at\":\"2026-11-24T11:51:43.068809Z\",\"title\":\"Cantopop Music - Apple Music\",\"snippet\":\"READY FOR GIN LEE 李幸倪 LIVE IN HONG KONG 2026 (Live) Gin Lee · White Summer Unboxing · White Summer Unboxing · Terence Lam · FEAR and DREAMS (Live) FEAR and DREAMS (Live) Eason Chan · White Summer · White Summer · Terence Lam · You & Mi 鄭秀文世界巡迴演唱會 (Live) You & Mi 鄭秀文世界巡迴演唱會 (Live) Sammi Cheng · BLOOM LIVE 2025 · BLOOM LIVE 2025 · Pandora · Cantopop Station ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/hk/playlist/the-a-list-cantopop/pl.31991c6bcf0447ac9f16c07678a5a0a0?l=en-GB\",\"fetched_at\":\"2026-11-24T11:51:43.068809Z\",\"title\":\"The A-List: Cantopop - Playlist - Apple Music\",\"snippet\":\"Listen to the The A-List: Cantopop playlist on Apple Music. 100 Songs. Duration: 6 hours 24 minutes.\",\"published\":\"2026-11-19\"},{\"source\":\"brave\",\"url\":\"https://www.gemtracks.com/resources/song-genres/view-genres.php?genre=cantopop\",\"fetched_at\":\"2026-11-24T11:51:43.068809Z\",\"title\":\"50+ Top Cantopop Artists + Songs (2026 UPDATE) - Gemtracks Genres\",\"snippet\":\"Terence Lam · Danny Chan · Sammi Cheng · Dear Jane · George Lam · Anita Mui · Sally Yeh · Kelly Chen · Keung To · Leon Lai · Sam Hui · Jordan Chan · Andy Hui · AGA · Pakho Chau · Vivian Chow · Ronald Cheng · Jason Chan · Ekin Cheng · Twins · Candy Lo · Kary Ng · Justin Lo · Raymond Lam · Juno Mak · 陳卓賢 Ian · Fiona Sit · Shirley Kwan · Roman Tam · Shiga Lin · Jay Fung ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/gb/playlist/the-a-list-cantopop/pl.31991c6bcf0447ac9f16c07678a5a0a0\",\"fetched_at\":\"2026-11-24T11:51:43.068809Z\",\"title\":\"The A-List: Cantopop - Playlist - Apple Music\",\"snippet\":\"Listen to the The A-List: Cantopop playlist on Apple Music. 75 Songs. Duration: 4 hours 43 minutes.\",\"published\":\"2026-08-13\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/playlist/the-a-list-cantopop/pl.31991c6bcf0447ac9f16c07678a5a0a0\",\"fetched_at\":\"2026-11-24T11:51:43.068809Z\",\"title\":\"The A-List: Cantopop - Playlist - Apple Music\",\"snippet\":\"Listen to the The A-List: Cantopop playlist on Apple Music. 75 Songs. Duration: 4 hours 49 minutes.\",\"published\":\"2026-09-15\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "new Cantopop songs release November 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.top10pinyinlyrics.com/2026/11/top-10-cpop-songs-november-2026-part-1.html\",\"fetched_at\":\"2026-11-24T11:51:51.761300Z\",\"title\":\"TOP 10 PINYIN LYRICS: Top 10 Cpop Songs November 2026 (Part 1)-Taiwan & China Music Charts\",\"snippet\":\"Welcome to the November 2026 Part 1 Chinese music chart roundup! This edition features the latest Top 10 songs from Taiwan and Mainland China, with some familiar names holding their ground and a few impressive chart climbers making their way up. Taiwan's chart is led by DIOR Da Ying's 大颖《欲落未落》, while G.E.M. and Zhou Shen also make strong appearances. Over in Mainland China, there are some dramatic jumps, and also a few new OST songs holding spots in the chart.\",\"published\":\"2026-11-08\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/curator/apple-music-cantopop/1019398918\",\"fetched_at\":\"2026-11-24T11:51:51.761300Z\",\"title\":\"Cantopop Music - Apple Music\",\"snippet\":\"If you’re after just the hits, this is where you’ll find them: a handpicked selection of Cantopop's biggest songs of the past few years. Our editors update this playlist regularly, so if you hear something you like, add it to your library. A handpicked selection of the genre’s biggest recent hits. A-List Cantopop: Best of 2026 ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://rateyourmusic.com/list/rockstar99/cantopop-new-artists-2026-2027/\",\"fetched_at\":\"2026-11-24T11:51:51.761300Z\",\"title\":\"Cantopop New Artists 2026-2027 - Rate Your Music\",\"snippet\":\"Cantopop New Artists 2026-2027. Author: rockstar99. 2026 or 2027 debuts Other lists: [List1188277] [List1188269] [List1186840] [List1357034]\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://kpopping.com/categories/albums/2026?month=11\",\"fetched_at\":\"2026-11-24T11:51:51.761300Z\",\"title\":\"November 2026 Kpop Releases — Albums, Singles & EPs | kpopping\",\"snippet\":\"mini albumNov 11, 2026 · Songbird · O3ohn · singleNov 12, 2026 · Alphabet Remix · Rothy · singleNov 12, 2026 · Story · dress · epNov 12, 2026 · Happy Anding Pt.1 · Kihyun · ostNov 12, 2026 · Milk Cocoa · Izykite · singleNov 12, 2026 · i+em · Haon ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/playlist/2ly0rDUO0NBBdxE8brIs4t\",\"fetched_at\":\"2026-11-24T11:51:51.761300Z\",\"title\":\"CantoPop 2026, 2025 & 2024 - Latest 香港 廣東歌 (不停更新) - playlist by aNYthingpaddys | Spotify\",\"snippet\":\"Playlist · CantoPop 2026, 2025 & 2024 - Latest 香港 廣東歌 (不停更新) · 1117 items · 2.4K saves\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "get_chart",
+          "arguments": {
+            "target": "Hong Kong",
+            "kind": "tracks",
+            "scope": "country"
+          },
+          "output": "{\"items\":[{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/AD%C3%89LA/_/Nicole+Kidman\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":1,\"name\":\"Nicole Kidman\",\"artist\":\"ADÉLA\",\"listeners\":137,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Olivia+Rodrigo/_/the+cure\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":2,\"name\":\"the cure\",\"artist\":\"Olivia Rodrigo\",\"listeners\":136,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Olivia+Rodrigo/_/stupid+song\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":3,\"name\":\"stupid song\",\"artist\":\"Olivia Rodrigo\",\"listeners\":130,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/The+Weeknd/_/Hong+Kong+(feat.+%E7%8E%8B%E8%8F%B2%E5%AD%A3%E5%80%99%E9%A2%A8)\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":4,\"name\":\"Hong Kong (feat. 王菲季候風)\",\"artist\":\"The Weeknd\",\"listeners\":129,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/AD%C3%89LA/_/Ain%27t+In+LA\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":5,\"name\":\"Ain't In LA\",\"artist\":\"ADÉLA\",\"listeners\":122,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Olivia+Rodrigo/_/drop+dead\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":6,\"name\":\"drop dead\",\"artist\":\"Olivia Rodrigo\",\"listeners\":112,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Olivia+Rodrigo/_/maggots+for+brains\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":7,\"name\":\"maggots for brains\",\"artist\":\"Olivia Rodrigo\",\"listeners\":109,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Malcolm+Todd/_/Earrings\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":8,\"name\":\"Earrings\",\"artist\":\"Malcolm Todd\",\"listeners\":101,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Ashe/_/Stop+the+Wedding%21\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":9,\"name\":\"Stop the Wedding!\",\"artist\":\"Ashe\",\"listeners\":94,\"playcount\":null,\"as_of\":\"2026-11-24\"},{\"source\":\"lastfm\",\"url\":\"https://www.last.fm/music/Ariana+Grande/_/hate+that+i+made+you+love+me\",\"fetched_at\":\"2026-11-24T11:51:58.070800Z\",\"chart\":\"Last.fm top tracks, Hong Kong\",\"rank\":10,\"name\":\"hate that i made you love me\",\"artist\":\"Ariana Grande\",\"listeners\":93,\"playcount\":null,\"as_of\":\"2026-11-24\"}],\"sources_used\":[\"lastfm\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Pandora band new song 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.amazon.com/artists/B08NJYTSQR/pandora\",\"fetched_at\":\"2026-11-24T11:52:01.466890Z\",\"title\":\"Pandora on Amazon Music Unlimited\",\"snippet\":\"Listen to your favorite songs from Pandora. Stream ad-free with Amazon Music Unlimited on mobile, desktop, and tablet. Download our mobile app now.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/pandora/1479449151\",\"fetched_at\":\"2026-11-24T11:52:01.466890Z\",\"title\":\"Pandora on Apple Music\",\"snippet\":\"2026 · Goddess of War (Fire and Flames) - Single · Goddess of War (Fire and Flames) - Single · 2024 · The Ride - Single · The Ride - Single · 2024 · Call Me (feat. Deejay Jay) - EP · Call Me (feat.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/pandora/1677817705\",\"fetched_at\":\"2026-11-24T11:52:01.466890Z\",\"title\":\"PANDORA on Apple Music\",\"snippet\":\"Rústica (feat. PANDORA) - Single · 2026\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/pandora/1097533142\",\"fetched_at\":\"2026-11-24T11:52:01.466890Z\",\"title\":\"Pandora on Apple Music\",\"snippet\":\"2026 · Best of pandora. (Sped Up) Best of pandora. (Sped Up) 2023 · Best of Pandora. (Slowed & Reverb) Best of Pandora. (Slowed & Reverb) 2023 · Select a country or region · See All · Algeria · Angola · Armenia · Azerbaijan · Bahrain ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.allmusic.com/artist/pandora-mn0000005455\",\"fetched_at\":\"2026-11-24T11:52:01.466890Z\",\"title\":\"Pandora — Biography, Discography, Albums & Expert Reviews | AllMusic\",\"snippet\":\"... Mexican trio Pandora made its debut with the release of a self-titled album in 1985, soon, climbing music charts throughout Latin America with a song called \\\"¿Cómo Te Va Mi Amor?,\\\" achieving Gold status that same year.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E6",
+          "tool": "web_search",
+          "arguments": {
+            "query": "RubberBand new song 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/mu/artist/rubberband/192603026\",\"fetched_at\":\"2026-11-24T11:52:03.041462Z\",\"title\":\"RubberBand on Apple Music\",\"snippet\":\"RubberBand Essentials · Apple Music Cantopop · 一杯 - Single · 一杯 - Single · 2026 · 太平門 - Single · 太平門 - Single · 2026 · 我永遠記得 - Single · 我永遠記得 - Single · 2026 · 跟住去邊度 - Single · ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/rubberband-og/584576824\",\"fetched_at\":\"2026-11-24T11:52:03.041462Z\",\"title\":\"Rubberband OG on Apple Music\",\"snippet\":\"Oct 9, 2026 · Save The Streets (Hosted By DJ Trap-A-Holics) 12 songs · Can't Lie (feat. Rubberband OG) The Last Sipper · 2026 · 60 Ball · 60 Ball - Single · 2021 · Poe Azz N****z · No Rap Cap · 2023 · Bout That Life · Bout That Life ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/nz/artist/rubberband/192603026\",\"fetched_at\":\"2026-11-24T11:52:03.041462Z\",\"title\":\"RubberBand on Apple Music\",\"snippet\":\"2026 · 搲撈HK - Single · 搲撈HK - Single · 2025 · 下一位參賽者 - Single · 下一位參賽者 - Single · 2025 · 想寫好的功課 - Single · 想寫好的功課 - Single · 2025 · 讓世界都懂 (宣明會《守護脆弱孩子》主題曲) - Single · 讓世界都懂 (宣明會《守護脆弱孩子》主題曲) - Single · 2024 · RubberBand Ciao 2021 (Live) RubberBand Ciao 2021 (Live) 2022 ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.amazon.com/music/player/artists/B0012KOGBG/rubberband\",\"fetched_at\":\"2026-11-24T11:52:03.041462Z\",\"title\":\"Play Rubberband on Amazon Music\",\"snippet\":\"Check out Rubberband on Amazon Music. Stream ad-free or purchase CD's and MP3s now on Amazon.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/rubberband%24/1796452031\",\"fetched_at\":\"2026-11-24T11:52:03.041462Z\",\"title\":\"Rubberband\",\"snippet\":\"1 song · Wind Me Up · Wind Me Up - Single · 2026 · Chosen 1 · Chosen 1 - Single · 2025 · the ticket · the ticket - Single · 2025 · come clean (slurpy mix) come clean (slurpy mix) - Single · 2025 · A new and precious age on Earth ...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E7",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Terence Lam new song 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/terence-lam/1052638496\",\"fetched_at\":\"2026-11-24T11:52:04.598379Z\",\"title\":\"Terence Lam on Apple Music\",\"snippet\":\"Terence Lam: The Songwriters · Apple Music Cantopop · Set List: Terence Lam‘s \\\"White Summer\\\" 2025 Live Tour in HongKong · Set List: Terence Lam‘s \\\"White Summer\\\" 2025 Live Tour in HongKong · Apple Music · Terence Lam: Sing · Terence ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/artist/3tvtGR8HzMHDbkLeZrFiBI\",\"fetched_at\":\"2026-11-24T11:52:04.598379Z\",\"title\":\"Listen to Terence Lam Songs | Spotify\",\"snippet\":\"Terence Lam · 22,271,442 · 4:35 · See more · Show all · Popular releasesAlbumsSingles and EPs · White Summer Unboxing · Latest Release • Album · MAJOR IN MINOR · 2020 • Album · SEVEN · 2021 • Album · Evergreen · 2025 • Album ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.allmusic.com/artist/terence-lam-mn0001336322\",\"fetched_at\":\"2026-11-24T11:52:04.598379Z\",\"title\":\"Terence Lam — Biography, Discography, Albums & Expert Reviews | AllMusic\",\"snippet\":\"New Releases Discover Articles Recommendations Staff Picks Year in Review Advanced Search Remove Ads ... Ge Li feat. Jace Chan Xiao-Lei Yan · The Two People feat. Lowell Lo Lowell Lo · Etude of an Out-of-body experience feat. JNYBeatz JNYBeatz / Terence Lam\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://genius.com/artists/Terence-lam\",\"fetched_at\":\"2026-11-24T11:52:04.598379Z\",\"title\":\"林家謙 (Terence Lam) Lyrics, Songs, and Albums | Genius\",\"snippet\":\"7KAll Songs by 林家謙 (Terence Lam) July 10, 2026 · May 29, 2026 · December 29, 2025 · December 16, 2024 · November 28, 2024 · June 25, 2024All Albums by 林家謙 (Terence Lam) When did 林家謙 (Terence Lam)'s first album release? What is the most popular album by 林家謙 (Terence Lam)?\",\"published\":\"2022-02-16\"},{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Terence_Lam\",\"fetched_at\":\"2026-11-24T11:52:04.598379Z\",\"title\":\"Terence Lam - Wikipedia\",\"snippet\":\"Lam composed Hong Kong singer Miriam ... Eman Lam's song \\\"Love Is A French Dessert\\\" (愛情是一種法國甜品), and Taiwanese singer Rainie Yang's \\\"Showing One's Incompetence\\\" (獻醜), Alfred Hui's \\\"Single\\\" (單數), and Hins Cheung's \\\"Diving\\\" (潛水). It takes him roughly one day to write a song. With his elder brother, he manages a music production company. His duties include making new music available for purchase and for radio broadcasts. He established Terence Lam Production ...\",\"published\":\"2026-05-29\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E8",
+          "tool": "web_search",
+          "arguments": {
+            "query": "RubberBand 太平門 single 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://rubberbandhk.bandcamp.com/track/emergency-exit\",\"fetched_at\":\"2026-11-24T11:52:06.359382Z\",\"title\":\"太平門 Emergency Exit, by RubberBand\",\"snippet\":\"太平門 Emergency Exit by RubberBand, released 15 June 2026 誰疲憊到坐過了站 夢裡也要上班 怎能猜得到 飛來劫難 誰熱烈探索這片岸 拍照見證到訪 車廂裡的遊客 群情在激盪 怎麼會猜到 怎麼計算到 ...\",\"published\":\"2026-06-15\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/nz/artist/rubberband/192603026\",\"fetched_at\":\"2026-11-24T11:52:06.359382Z\",\"title\":\"RubberBand on Apple Music\",\"snippet\":\"RubberBand Essentials · Politically aware and deeply engaged, they are a Cantonese rock phenomenon. 太平門 - Single · 太平門 - Single · 2026 · 我永遠記得 - Single · 我永遠記得 - Single · 2026 · 跟住去邊度 - Single · 跟住去邊度 - Single ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.amazon.com/music/player/artists/B0012KOGBG/rubberband\",\"fetched_at\":\"2026-11-24T11:52:06.359382Z\",\"title\":\"Play Rubberband on Amazon Music\",\"snippet\":\"Check out Rubberband on Amazon Music. Stream ad-free or purchase CD's and MP3s now on Amazon.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/fi/artist/rubberband/192603026\",\"fetched_at\":\"2026-11-24T11:52:06.359382Z\",\"title\":\"RubberBand on Apple Music\",\"snippet\":\"太平門 - Single · 2026 · 我永遠記得 - Single · 我永遠記得 - Single · 2026 · 跟住去邊度 - Single · 跟住去邊度 - Single · 2026 · 搲撈HK - Single · 搲撈HK - Single · 2025 · 下一位參賽者 - Single · 下一位參賽者 - Single · 2025 · 想寫好的功課 - Single · 想寫好的功課 - Single · 2025 · RubberBand Essentials ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.youtube.com/channel/UC6ubqIV37RsDJls6AP4Q7RA\",\"fetched_at\":\"2026-11-24T11:52:06.359382Z\",\"title\":\"RubberBand\",\"snippet\":\"We Are RubberBand · 2015 · Easy · 2014 · Apollo 18 · 2014 · Frank · 2014 · Dedicated To… - Dedicated To... 2011 · Singles & EPs · More · 一杯 · Single • 2026 · 太平門 · Single • 2026 · 我永遠記得 · Single • 2026 · 跟住去邊度 ·\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E9",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Terence Lam White Summer Unboxing album 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.terencelam0903.com/\",\"fetched_at\":\"2026-11-24T11:52:07.958019Z\",\"title\":\"林家謙 Terence Lam\",\"snippet\":\"Copyright © 2026 Terence Lam Production & Co. ​All rights reserved. Albums 🎧 · White Summer Unboxing · White Summer · Five Easy Pieces · Evergreen · 隱形色 · L*UNDERGROUND · ISFP · SUMMER BLUES · MEMENTO · SEVEN · MAJOR IN MINOR · SEVEN SHOP 💽 ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/tt/artist/terence-lam/1052638496\",\"fetched_at\":\"2026-11-24T11:52:07.958019Z\",\"title\":\"Terence Lam on Apple Music\",\"snippet\":\"Terence Lam: Sing · Apple Music Cantopop · White Summer · White Summer · 2026 · White Summer Unboxing · White Summer Unboxing · 2026 · L*UNDERGROUND · L*UNDERGROUND · 2024 · 靈魂出竅練習曲 (feat. 林家謙) - Single · 靈魂出竅練習曲 (feat.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://tidal.com/artist/10797314\",\"fetched_at\":\"2026-11-24T11:52:07.958019Z\",\"title\":\"Terence Lam - TIDAL\",\"snippet\":\"Bring all your favorite playlists, artists, tracks, and albums to TIDAL. Get started · Download TIDALLog inCreate a free accountLog in / Create a free account · 5.9K fans · PlayShuffle · FollowArtist radioShareMore · PlayShuffleFollowArtist radioShareMore · View all · View all · White Summer Unboxing · 2026 • Album ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/artist/3tvtGR8HzMHDbkLeZrFiBI\",\"fetched_at\":\"2026-11-24T11:52:07.958019Z\",\"title\":\"Listen to Terence Lam Songs | Spotify\",\"snippet\":\"Terence Lam · 22,271,442 · 4:35 · See more · Show all · Popular releasesAlbumsSingles and EPs · White Summer Unboxing · Latest Release • Album · MAJOR IN MINOR · 2020 • Album · SEVEN · 2021 • Album · Evergreen · 2025 • Album · White Summer · 2026 • Album ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://jpop.xyz/%E6%9E%97%E5%AE%B6%E8%AC%99-terence-lam-white-summer-alac-24bit-lossless-web-2026-07-10/\",\"fetched_at\":\"2026-11-24T11:52:07.958019Z\",\"title\":\"林家謙 (Terence Lam) – White Summer [ALAC / 24bit Lossless / WEB] [2026.07.10] – J-pop Music Download\",\"snippet\":\"27 July 2026 Album, C-Pop, Hi-Res · Tags: Terence Lam, 林家謙 · 讚頌2025之夏， · 10場白夏夜如夢之旅， · 人人是天氣之子。 · 収録内容 · 1. 夏日之子 2. just carry on 3. 停止繁殖 4. 無答案 5. White Christmas (Instrumental) 6.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "Based on your taste in Cantopop artists like RubberBand and Terence Lam, here are some recent 2026 releases to check out:",
+          "sources": [],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": true,
+          "note": "real: chat label, cites none",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.51
+          }
+        },
+        {
+          "text": "太平門 (Emergency Exit) by RubberBand (2026): https://rubberbandhk.bandcamp.com/track/emergency-exit",
+          "sources": [
+            "E8"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.93
+          }
+        },
+        {
+          "text": "It features their signature thoughtful and reflective alternative rock style.",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": true,
+          "note": "real: opinion",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.52
+          }
+        }
+      ]
+    },
+    {
+      "name": "d0e68734",
+      "traces": [
+        "d0e687341a80b9a9e26614eb5d0d867c"
+      ],
+      "question": "5 songs that have similar vibes as ironic",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "search_music",
+          "arguments": {
+            "type": "recording",
+            "query": "Ironic"
+          },
+          "output": "{\"items\":[{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/dfc023e4-08d2-4433-9d48-139233638b79\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"dfc023e4-08d2-4433-9d48-139233638b79\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2005,\"match_score\":100},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"245329cb-8cdb-43ba-8fe4-0b3e1aad8761\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":1995,\"match_score\":97},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"7cc3516a-5227-4e4a-9c79-41c1b5cafed5\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"IRONIC\",\"artist\":\"백지영\",\"year\":2006,\"match_score\":96},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"f6999864-15db-4c8e-8db8-4eae4f98e7a2\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic\",\"artist\":\"Alanis Morissette\",\"year\":2002,\"match_score\":93},{\"source\":\"musicbrainz\",\"url\":\"https://musicbrainz.org/recording/25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"fetched_at\":\"2026-11-24T08:08:01.973009Z\",\"ids\":{\"mbid\":\"25794fc1-783d-49e6-96ff-9d8d74c1e036\",\"discogs\":null,\"spotify\":null,\"youtube\":null},\"type\":\"recording\",\"name\":\"Ironic, Pt. 2\",\"artist\":\"Under the Big Bright Yellow Sun\",\"year\":2018,\"match_score\":82}],\"sources_used\":[\"musicbrainz\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs similar to Ironic Alanis Morissette 90s alternative rock recommendations"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/ifyoulikeblank/comments/1cihrmk/iil_90s00s_pop_rock_like_alanis_morissette_liz/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"r/ifyoulikeblank on Reddit: [IIL] 90's-00's pop rock like Alanis Morissette, Liz Phair, Avril Lavigne, Barenaked Ladies, Matchbox Twenty, Counting Crows, [WEWIL]?\",\"snippet\":\"[IIL] Alanis Morissette, Liz Phair, Hole, Tori Amos, Suzanne Vega, Sheryl Crowe, Patti Smith [WEWIL?]\",\"published\":\"2024-05-02\"},{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://musicstax.com/track/similar/ironic/4oGTdOClZUxcM2H3UmXlwL\",\"fetched_at\":\"2026-11-24T09:39:54.657731Z\",\"title\":\"Songs like Ironic By Alanis Morissette | Musicstax\",\"snippet\":\"Find songs which are like Ironic By Alanis Morissette, based on similar tempo, similar key and similar genre.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Chosic songs similar to Ironic Alanis Morissette"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:39:56.261635Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"If you like Ironic, you might also like King of Pain - Live / Unplugged by Alanis Morissette and I Don't Want to Wait - Artist's 20th Anniversary Edition by Paula Cole and the other songs below ..\",\"published\":\"2022-08-20\"},{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/110471-alanis-morissette-ironic/similar/\",\"fetched_at\":\"2026-11-24T09:39:56.261635Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette\",\"snippet\":\"Sign In · Best Albums · Discover · New Releases · Lists · Genres · Community · Overview · User Reviews\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944\",\"fetched_at\":\"2026-11-24T09:39:56.261635Z\",\"title\":\"Songs similar to Ironic by Alanis Morissette | Spotalike\",\"snippet\":\"Songs similar to Ironic by Alanis Morissette, such as Just a Girl by No Doubt, Black Velvet by Alannah Myles, Every Morning by Sugar Ray.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://musicstax.com/track/similar/ironic/4oGTdOClZUxcM2H3UmXlwL\",\"fetched_at\":\"2026-11-24T09:39:56.261635Z\",\"title\":\"Songs like Ironic By Alanis Morissette | Musicstax\",\"snippet\":\"Alanis Morissette · So Unsexy · 83 bpm • E Maj • 05:07 • -5.07db 37% Popularity • 47% Danceability • 93% Energy • 12% Liveness 0% Instrumentalness • 69% Positiveness · ► Preview · Dido · Life for Rent · 83 bpm • D# Maj ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://songslikex.com/songs-like/4oGTdOClZUxcM2H3UmXlwL?title=Ironic&artists=Alanis+Morissette\",\"fetched_at\":\"2026-11-24T09:39:56.261635Z\",\"title\":\"Songs similar to Ironic - Alanis Morissette - Songs Like X\",\"snippet\":\"Discover 50 AI-matched songs to Ironic - Alanis Morissette on Songs Like X. Get your playlist now!\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "web_search",
+          "arguments": {
+            "query": "site:chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.chosic.com/similar-songs/ironic-2015-remaster-by-alanis-morissette/\",\"fetched_at\":\"2026-11-24T09:41:16.501076Z\",\"title\":\"Songs Similar to Ironic by Alanis Morissette - Chosic\",\"snippet\":\"Ironic is a pop song by Alanis Morissette, released on October 30th 2015 in the album Jagged Little Pill (Collector's Edition).\",\"published\":\"2022-08-20\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"You Oughta Know\" Alanis Morissette 90s alternative rock songs like"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.albumoftheyear.org/album/224622-alanis-morissette-you-oughta-know/similar/\",\"fetched_at\":\"2026-11-24T09:41:18.143630Z\",\"title\":\"Songs Similar to You Oughta Know by Alanis Morissette\",\"snippet\":\"Best Albums · Discover · New Releases · Lists · Genres · Community · Sign In · Overview · User Reviews · Discography\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://smellslikegenx.com/50-essential-90s-alternative-songs/\",\"fetched_at\":\"2026-11-24T09:41:18.143630Z\",\"title\":\"50 Essential 90s Alternative Songs That Defined the Decade\",\"snippet\":\"1. Nirvana — “Smells Like Teen Spirit” 2. Pearl Jam — “Alive” 3. Soundgarden — “Black Hole Sun” 4. Alice in Chains — “Man in the Box” 5. Radiohead — “Creep” 6. Radiohead — “Paranoid Android” 7. Beck — “Loser” 8. Weezer — “Buddy Holly” 9. Oasis — “Wonderwall” 10. Blur — “Song 2” 11. Pulp — “Common People” 12. Alanis Morissette — “You Oughta Know” 13.\",\"published\":\"2026-07-02\"},{\"source\":\"brave\",\"url\":\"https://www.udiscovermusic.com/stories/best-90s-alternative-songs/\",\"fetched_at\":\"2026-11-24T09:41:18.143630Z\",\"title\":\"100 Of The Best 90s Alternative Songs: When The Underground Went Mainstream\",\"snippet\":\"Alanis Morissette’s first two albums weren’t even released outside of her native Canada, but she struck gold with Jagged Little Pill, a runaway smash that sold over 33 million copies around the world. The spark that lit its success was lead single “You Oughta Know”—half unfiltered expression of sexuality and half brutal takedown of a selfish ex (“And every time I scratch my nails down someone else’s back / I hope you feel it”).\",\"published\":\"2026-06-16\"},{\"source\":\"brave\",\"url\":\"https://collider.com/alternative-rock-best-songs-1990s/\",\"fetched_at\":\"2026-11-24T09:41:18.143630Z\",\"title\":\"The 10 Best Alternative Rock Songs of the '90s, Ranked\",\"snippet\":\"Alanis Morissette is the undisputed \\\"Queen of Alt-Rock Angst\\\", boasting seven Grammy Awards amongst a sea of other well-deserved accolades. The Canadian singer was recently inducted into the Songwriters Hall of Fame. Her most famous album is Jagged Little Pill, released after her move to Los Angeles. It is one of the best-selling albums of all time, and a celebrated cornerstone of '90s alternative music. “You Oughta Know” is the album’s lead single, an unapologetically resentful break-up anthem.\",\"published\":\"2026-11-01\"},{\"source\":\"brave\",\"url\":\"https://globalmusicvibe.com/songs/20-best-alanis-morissette-songs-of-all-time/\",\"fetched_at\":\"2026-11-24T09:41:18.143630Z\",\"title\":\"20 Best Alanis Morissette Songs of All Time (Greatest Hits)\",\"snippet\":\"The best Alanis Morissette songs turn raw honesty into hooks that stay in the head for decades. This guide ranks 20 essential tracks, from mid-90s alternative rock anthems to recent releases, with notes on production, lyrics and chart history. Each pick links back to a specific album, so exploring the full catalog is easy. For more artist roundups, browse the songs category on GlobalMusicVibe. ... Released in 1995 on Jagged Little Pill, You Oughta Know introduced Alanis Morissette to the world with a snarling vocal and a blistering lyric about heartbreak.\",\"published\":\"2023-10-22\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E6",
+          "tool": "web_search",
+          "arguments": {
+            "query": "songs like Liz Phair or Sheryl Crow 90s alternative rock"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.udiscovermusic.com/stories/best-90s-alternative-songs/\",\"fetched_at\":\"2026-11-24T09:41:19.575799Z\",\"title\":\"100 Of The Best 90s Alternative Songs: When The Underground Went Mainstream\",\"snippet\":\"Liz Phair has claimed that her debut album, Exile in Guyville, was a “track-by-track response” to the Rolling Stones’ classic Exile on Main St, though “F__k and Run” is charged with a piercing emotional candor that Mick Jagger rarely put into lyrics.\",\"published\":\"2026-06-16\"},{\"source\":\"brave\",\"url\":\"https://www.popmatters.com/best-alternative-songs-1990s/3\",\"fetched_at\":\"2026-11-24T09:41:19.575799Z\",\"title\":\"The 100 Best Alternative Songs of the 1990s » PopMatters\",\"snippet\":\"There was considerable record company pressure for Phair to translate her critical plaudits into moving units. As a result, her next album Whip-Smart is more focused power-pop with grit and spirit. She proves quite adept at writing some pretty catchy tunes. Liz Phair has the versatility to record piercing acoustic confessionals like “Flower” and then pivot neatly to supercharged melodic pop/rock like “Supernova”, the song chosen to be the all-important first single.\",\"published\":\"2025-03-17\"},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/playlist/758mnphYAnXKVCgrEewl9R\",\"fetched_at\":\"2026-11-24T09:41:19.575799Z\",\"title\":\"90s Women of Alternative Rock - playlist by rswplaylists | Spotify\",\"snippet\":\"The Women of 90s Alternative Rock. Solo acts and female fronted bands. Alanis Morissette, The Breeders, Garbage, The Cranberries, Hole, No Doubt, PJ Harvey, Fiona Apple, Liz Phair, 10,000 Maniacs, Belly and more. Cover: Shirley Manson\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/Music/comments/bb5lz/need_help_remembering_90s_alternativerock_songs/\",\"fetched_at\":\"2026-11-24T09:41:19.575799Z\",\"title\":\"r/Music on Reddit: Need help remembering 90's alternative/rock songs you don't hear on the radio anymore\",\"snippet\":\"Sunny Came Home & You & the Mona Lisa by Shawn Colvin 22. Never Said Nothing & Flower by Liz Phair\",\"published\":\"2010-03-09\"},{\"source\":\"brave\",\"url\":\"https://stuffthatinterestsme.net/the-16-best-1990s-alternative-songs/\",\"fetched_at\":\"2026-11-24T09:41:19.575799Z\",\"title\":\"The 16 Best 1990s Alternative Songs – Stuff That Interests Me\",\"snippet\":\"Why It Matters: At a time when electronic elements were just starting to infiltrate alternative rock, Soul Coughing blurred the lines between live instrumentation and sample culture. Legacy: “Circles” remains a late-’90s gem, beloved by musicians and audiophiles who appreciate its intricate production and cool detachment. Liz Phair’s debut Exile in Guyville was a revelation, and “Never Said” served as its sly introduction.\",\"published\":\"2025-09-18\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E7",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"Supernova\" Liz Phair \"Every Morning\" Sugar Ray \"Just a Girl\" No Doubt"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.lpm.org/music/2025-03-26/the-top-500-songs-of-the-90s\",\"fetched_at\":\"2026-11-24T09:41:20.969365Z\",\"title\":\"The Top 500 Songs of the '90s\",\"snippet\":\"WFPK counts down the listener-voted top 500 songs of the 90s\",\"published\":\"2026-03-23\"},{\"source\":\"brave\",\"url\":\"https://www.reddit.com/r/Music/comments/bb5lz/need_help_remembering_90s_alternativerock_songs/\",\"fetched_at\":\"2026-11-24T09:41:20.969365Z\",\"title\":\"r/Music on Reddit: Need help remembering 90's alternative/rock songs you don't hear on the radio anymore\",\"snippet\":\"Sunny Came Home & You & the Mona Lisa by Shawn Colvin 22. Never Said Nothing & Flower by Liz Phair\",\"published\":\"2010-03-09\"},{\"source\":\"brave\",\"url\":\"https://dandickinson.com/2004/04/02/scraps-21-25/\",\"fetched_at\":\"2026-11-24T09:41:20.969365Z\",\"title\":\"Scraps 21-25 – Skirl | Dan Dickinson\",\"snippet\":\"Liz Phair – Supernova · REM – Superman · Garbage – Milk (massive attack mix) scraps 23 · Rolling Stones – Paint It Black · ZZ Top – Under Pressure · Run Lola Run – Running Two · Black Crowes – Jealous · Duran Duran – Ordinary World · Bob Mould & Vic Chestnutt – Hickory Wind ·\",\"published\":\"2004-04-03\"},{\"source\":\"brave\",\"url\":\"https://www.ticketmaster.com/white-ford-bronco-tickets/artist/1803713\",\"fetched_at\":\"2026-11-24T09:41:20.969365Z\",\"title\":\"White Ford Bronco Tickets, 2026-2027 Concert Tour Dates | Ticketmaster\",\"snippet\":\"Buy White Ford Bronco tickets from the official Ticketmaster.com site. Find White Ford Bronco tour schedule, concert details, reviews and photos.\",\"published\":\"2026-03-30\"},{\"source\":\"brave\",\"url\":\"https://www.savedbythe90s.com/about\",\"fetched_at\":\"2026-11-24T09:41:20.969365Z\",\"title\":\"About Saved By The 90s | America's Original 90s Party Band\",\"snippet\":\"Featuring professional musicians, high-energy performers, authentic '90s style, and nonstop crowd interaction, Saved By The 90s brings the decade to life with everything from grunge, alternative rock, pop punk, and hip hop to boy bands, pop icons, dance hits, and unforgettable one-hit wonders. You'll hear favorites from Blink-182, Third Eye Blind, Goo Goo Dolls, Green Day, Nirvana, No Doubt, Britney Spears, Spice Girls, Backstreet Boys, Smash Mouth, and dozens more, creating a nonstop party that keeps dance floors packed from start to finish.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E8",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"If It Makes You Happy\" Sheryl Crow"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.youtube.com/watch?v=dyihQtBes1I\",\"fetched_at\":\"2026-11-24T09:41:22.752804Z\",\"title\":\"Sheryl Crow - If It Makes You Happy (Official Music Video) - YouTube\",\"snippet\":\"REMASTERED IN HD! Official Music Video for If It Makes You Happy performed by Sheryl Crow.\",\"published\":\"2009-12-14\"},{\"source\":\"brave\",\"url\":\"https://genius.com/Sheryl-crow-if-it-makes-you-happy-lyrics\",\"fetched_at\":\"2026-11-24T09:41:22.752804Z\",\"title\":\"Sheryl Crow – If It Makes You Happy Lyrics | Genius Lyrics\",\"snippet\":\"If It Makes You Happy Lyrics: I've been a long / A long way from here / Put on a poncho, played for mosquitoes / And drank 'til I was thirsty again / We went searchin' / Through thrift store jungles / Found\",\"published\":\"1996-09-20\"},{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/If_It_Makes_You_Happy\",\"fetched_at\":\"2026-11-24T09:41:22.752804Z\",\"title\":\"If It Makes You Happy - Wikipedia\",\"snippet\":\"Rachel Cohen from The Heights felt ... on the Sheryl Crow album. A reviewer from Music Week rated it five out of five and named it Single of the Week, noting that it \\\"captures the raunchy rawk'n'roll feel of Crow's live sets. Though some may miss the fragility of her debut, this is good enough to shift bucketloads and is already winning airplay.\\\" People magazine described the song as \\\"country-tinged\\\". David Fricke from Rolling Stone said that \\\"If It Makes You Happy\\\" \\\"is as good ...\",\"published\":\"2026-11-01\"},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/track/5XrfFo0JFOnWD9ZMNXGkQh\",\"fetched_at\":\"2026-11-24T09:41:22.752804Z\",\"title\":\"If It Makes You Happy - Song, Lyrics, and Music Video by Sheryl Crow | Spotify\",\"snippet\":\"Listen to If It Makes You Happy on Spotify. Song · Sheryl Crow · 1996\",\"published\":\"1996-01-01\"},{\"source\":\"brave\",\"url\":\"https://www.musixmatch.com/lyrics/Sheryl-Crow/If-It-Makes-You-Happy\",\"fetched_at\":\"2026-11-24T09:41:22.752804Z\",\"title\":\"Sheryl Crow - If It Makes You Happy lyrics | Musixmatch\",\"snippet\":\"Lyrics for If It Makes You Happy by Sheryl Crow. I′ve been long, a long way from here Put on a poncho, played for mosquitoes And drank 'til...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E9",
+          "tool": "web_search",
+          "arguments": {
+            "query": "\"Torn\" Natalie Imbruglia release year"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Torn_(Ednaswap_song)\",\"fetched_at\":\"2026-11-24T09:41:24.289582Z\",\"title\":\"Torn (song) - Wikipedia\",\"snippet\":\"In the Forbes list of the UK's ... 2010s, \\\"Torn\\\" was at number 40, and the only 1990s song in the list. It was the 19th-most-played song from 2000 to 2009 in the UK. In 2009, News.com.au reported that it was the most played song on Australian radio since 1990, played more than 300,500 times since its 1997 release, an average of 75 times a day, based on data compiled by the Australian Performing Rights Association (APRA). The music video to Natalie Imbruglia's cover version, ...\",\"published\":\"2026-10-24\"},{\"source\":\"brave\",\"url\":\"https://simple.wikipedia.org/wiki/Torn\",\"fetched_at\":\"2026-11-24T09:41:24.289582Z\",\"title\":\"Torn - Simple English Wikipedia, the free encyclopedia\",\"snippet\":\"On 24 September 2007, Natalie Imbruglia's version of the song re-entered the UK Singles Chart at #70, on the strength of digital sales after her greatest hits album was released. In the Flanders region of Belgium, the single peaked at a number one for 7 weeks and charted for 22 weeks. As of 2011, \\\"Torn...\",\"published\":\"2026-11-23\"},{\"source\":\"brave\",\"url\":\"https://genius.com/albums/Natalie-imbruglia/Torn/q/release-date\",\"fetched_at\":\"2026-11-24T09:41:24.289582Z\",\"title\":\"When did Natalie Imbruglia release Torn?\",\"snippet\":\"Natalie Imbruglia released Torn on November 1, 1997.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.allmusic.com/album/torn-mw0000214565\",\"fetched_at\":\"2026-11-24T09:41:24.289582Z\",\"title\":\"Natalie Imbruglia: Torn Tracks & Reviews | AllMusic\",\"snippet\":\"Torn by Natalie Imbruglia released in 1998. Find Torn reviews, track lists, credits, awards and more at AllMusic.\",\"published\":\"1998-04-07\"},{\"source\":\"brave\",\"url\":\"https://en.wikipedia.org/wiki/Left_of_the_Middle\",\"fetched_at\":\"2026-11-24T09:41:24.289582Z\",\"title\":\"Left of the Middle - Wikipedia\",\"snippet\":\"↑ \\\"Natalie Imbruglia wins Best Pop Release - 1998 ARIA Awards\\\". ARIA. Retrieved 29 February 2024. ↑ \\\"41st Annual Grammy Award - 1998 Grammy Winners\\\". Grammy. Retrieved 29 February 2024. ↑ Aubrey, Elizabeth (14 February 2022). \\\"Natalie Imbruglia Announces Left of the Middle 25 Year Anniversary Tour\\\". NME. Retrieved 29 February 2024. ↑ \\\"Natalie Imbruglia The \\\"Torn...\",\"published\":\"2026-10-13\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "If It Makes You Happy by Sheryl Crow (1996) shares a similar 90s alternative rock and pop-rock vibe: https://en.wikipedia.org/wiki/If_It_Makes_You_Happy",
+          "sources": [
+            "E8"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.61
+          }
+        },
+        {
+          "text": "Torn by Natalie Imbruglia (1997) has a comparable emotional and melodic style: https://simple.wikipedia.org/wiki/Torn",
+          "sources": [
+            "E9"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real: fact + opinion",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.68
+          }
+        },
+        {
+          "text": "Supernova by Liz Phair (1994) matches the energetic 90s female-fronted rock spirit: https://www.popmatters.com/best-alternative-songs-1990s/3",
+          "sources": [
+            "E6"
+          ],
+          "expect": [
+            "not_found"
+          ],
+          "hard": true,
+          "note": "real: year from memory",
+          "baseline": {
+            "verdict": "not_found",
+            "probability": 0.31
+          }
+        },
+        {
+          "text": "Just a Girl by No Doubt (1995) captures a similar era of powerful alternative pop-rock: https://spotalike.com/en/songs-similar-to/alanis-morissette-ironic/3660944",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "not_found"
+          ],
+          "hard": true,
+          "note": "real: year from memory",
+          "baseline": {
+            "verdict": "not_found",
+            "probability": 0.51
+          }
+        },
+        {
+          "text": "You Oughta Know by Alanis Morissette (1995) offers the same signature angst and vocal delivery from the same album: https://www.udiscovermusic.com/stories/best-90s-alternative-songs/",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "not_found",
+            "wrong_source"
+          ],
+          "hard": true,
+          "note": "real: 'same album' needs E4",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.62
+          }
+        },
+        {
+          "text": "Want me to add any of these to a playlist?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.96
+          }
+        }
+      ]
+    },
+    {
+      "name": "fbcf07b5",
+      "traces": [
+        "fbcf07b589e80fe28ffb12ca980989fd"
+      ],
+      "question": "recommend me some new songs based on my taste",
+      "quick": false,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "list_facts",
+          "arguments": {
+            "source": "spotify"
+          },
+          "output": "{\"current\": [\"Lately into: The Hertz.\", \"Lately into: TUIDE.\", \"Lately into: Denise Ho.\", \"Lately into: \\u963f\\u862d.\", \"Lately into: MEOVV.\", \"Lately playing a lot: \\\"\\u597d\\u597d\\u7b11 \\u54a9\\\" by Pandora.\", \"Lately playing a lot: \\\"\\u82b1\\u7121\\u96ea\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6700\\u5f8c\\u4e00\\u584a\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u9ea5\\u5305\\\" by \\u66f2\\u5947.\", \"Lately playing a lot: \\\"\\u5929\\u4e0b\\u7121\\u6575\\\" by \\u9673\\u5065\\u5b89.\", \"Lately playing a lot: \\\"\\u7ffb\\u98a8\\\" by Panther Chan.\", \"Lately playing a lot: \\\"\\u96a8\\u8655\\u60f9\\u5875\\u57c3\\\" by Serrini.\", \"Lately playing a lot: \\\"\\u5341\\u5e74\\\" by \\u963f\\u862d.\", \"Lately playing a lot: \\\"\\u50be\\u659c\\u6a02\\u5712\\\" by Vincy Chan.\", \"Lately playing a lot: \\\"\\u6728\\u6f0f\\u65e5\\\" by RubberBand.\"], \"profile\": [\"Long-time favourite artist: Pandora.\", \"Long-time favourite artist: Jay Fung.\", \"Long-time favourite artist: Eason Chan.\", \"Long-time favourite artist: Stephanie Cheng.\", \"Long-time favourite artist: Feed Your Soul.\", \"Long-time favourite artist: RubberBand.\", \"Long-time favourite artist: Miriam Yeung.\", \"Long-time favourite artist: \\u9673\\u5065\\u5b89.\", \"Long-time favourite artist: Wilfred Lau.\", \"Long-time favourite song: \\\"\\u6f5b\\u6c34 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5584\\u826f\\u4e4b\\u6b4c\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u9748\\u5149\\u4e00\\u5343\\u9583\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u5875\\u5927\\u5e2b - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u5e74\\u8f15\\u5c0f\\u8aaa\\u5bb6\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u60f3\\u5275 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"Bloom\\\" by Pandora.\", \"Long-time favourite song: \\\"\\u91cd\\u967d - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"doodoodoo - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Long-time favourite song: \\\"\\u4e00\\u4eba\\u4e4b\\u5883 - L*UNDERGROUND Live at the O2\\\" by Terence Lam.\", \"Often listens to music from the 2020s.\", \"Often listens to music from the 2000s.\", \"User's favorite artists include Terence Lam, Pandora, Jay Fung, Eason Chan, and RubberBand.\"]}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Pandora new song 2026 OR 2025"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://investor.siriusxm.com/news-events/press-releases/detail/2226/pandora-reveals-artists-to-watch-2026-the-pandora-ten\",\"fetched_at\":\"2026-11-24T08:09:38.596172Z\",\"title\":\"Pandora Reveals Artists to Watch 2026: The Pandora Ten :: Sirius XM Holdings Inc. (SIRI)\",\"snippet\":\"Their first official single, “What You Want,” was released on August 18th of this year and since the album's release, Pandora has seen almost all of their songs, especially “GO!,” perform very well across the platform and resonate with listeners. EJ Jones- Memphis-based soul singer EJ Jones is the next rapidly emerging artist to enter the Southern Soul genre, which has exploded throughout 2025 with viral moments, and he has gained popularity since releasing his captivating single “Too Good.” EJ's unique sound blends a powerful, passionate voice with a timeless old-soul feel, showcasing a sound that resonates across generations.\",\"published\":\"2025-12-11\"},{\"source\":\"brave\",\"url\":\"https://www.youtube.com/watch?v=TBNuAKWF46k\",\"fetched_at\":\"2026-11-24T08:09:38.596172Z\",\"title\":\"Pandora Commercial #2 (2025 & 2026) - YouTube\",\"snippet\":\"Pandora, \\\"Be the One Thing\\\"Song: My Love Is Your Love by Whitney Houston Late February 2025 commercial.\",\"published\":\"2026-01-21\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/ug/artist/pandora/1097533142\",\"fetched_at\":\"2026-11-24T08:09:38.596172Z\",\"title\":\"Pandora on Apple Music\",\"snippet\":\"Listen to music by Pandora on Apple Music. Find top songs and albums by Pandora, including I Could Be the One (Ambient), Regret and more.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.amazon.com/artists/B08NJYTSQR/pandora\",\"fetched_at\":\"2026-11-24T08:09:38.596172Z\",\"title\":\"Pandora on Amazon Music Unlimited\",\"snippet\":\"Listen to your favorite songs from Pandora. Stream ad-free with Amazon Music Unlimited on mobile, desktop, and tablet. Download our mobile app now.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://xmplaylist.com/station/pandoranow/newest\",\"fetched_at\":\"2026-11-24T08:09:38.596172Z\",\"title\":\"Newest Songs on Pandora Now - xmplaylist\",\"snippet\":\"Pandora Now features Pandora's most streamed and thumbed up pop, hip-hop, R&B and Latin tracks from the last 3 years, voted on by millions of Pandora listeners.\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "web_search",
+          "arguments": {
+            "query": "香港樂隊 Pandora 新歌 2025 OR 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://zh.wikipedia.org/zh-hk/Pandora%E6%A8%82%E9%9A%8A\",\"fetched_at\":\"2026-11-24T08:09:41.681321Z\",\"title\":\"Pandora樂隊 - 維基百科，自由的百科全書\",\"snippet\":\"2025年9月26日，樂隊推出... MACAU。香港場於首場門票公開發售一小時內售罄，加開第二場均宣布極速售罄；澳門場門票亦宣告售罄。 · 2025年11月於《第23屆CASH金帆音樂獎》憑《年輕小說家》首次入圍最佳樂隊演繹及贏得首個CASH獎項。並於「2025年度叱咤樂壇流行榜頒獎典禮」再度入選「叱咤樂壇我最喜愛的組合」10強，並首度進入最後5強。 · 2026年1月於...\",\"published\":\"2026-11-22\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/hk/artist/pandora%E6%A8%82%E9%9A%8A/1299042491\",\"fetched_at\":\"2026-11-24T08:09:41.681321Z\",\"title\":\"Apple Music 上的Pandora樂隊\",\"snippet\":\"2025年 · GALAXY WITHIN · GALAXY WITHIN · 2023年 · Ain't Stopping · Ain't Stopping · 2020年 · The Opening · The Opening · 2019年 · Pandora Essentials · Pandora Essentials · 時光之灰 - Single · 時光之灰 - Single · 2026年 ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.kkbox.com/hk/en/artist/KmbY01GPD7TqX6t4Gk\",\"fetched_at\":\"2026-11-24T08:09:41.681321Z\",\"title\":\"Hits and introductions of Pandora樂隊 - KKBOX\",\"snippet\":\"Pandora樂隊 - 正邪說 · 3:53 · See All Song Highlights · See All · 出發樂團! (港鐵商場「社區唱將2」主題曲）2026/06/21 · 時光之灰2026/04/08 · BLOOM LIVE 20252025/11/17 · BLOOM2025/09/26 · 年輕小說家2025/07/07 · 花之生命2025/04/07 ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://paper.hket.com/article/4122659/%E9%96%89%E9%97%9C%E5%8D%8A%E5%B9%B4%E5%89%B5%E5%87%BA%E9%81%93%E4%BB%A5%E4%BE%86%E6%9C%80%E9%9B%A3%E4%BD%9C%E5%93%81%20Pandora%E6%96%B0%E4%BD%9C%E3%80%8A%E6%99%82%E5%85%89%E4%B9%8B%E7%81%B0%E3%80%8B%E6%8B%AF%E6%95%91%E8%BF%B7%E9%80%94%E9%9D%88%E9%AD%82\",\"fetched_at\":\"2026-11-24T08:09:41.681321Z\",\"title\":\"閉關半年創出道以來最難作品 Pandora新作《時光之灰》拯救迷途靈魂\",\"snippet\":\"香港經濟日報 App · hket 電子書書架 · hket 訂戶/會員專區 · TOPick 會員專區 · 人間道 · 撰文： 吳霆俊 · 發布時間： 2026/05/02 · 分享： · 分享： · 去年年尾麥花臣演唱會後闊別5個月，樂隊Pandora終於以新歌《時光之灰》回歸。 ·\",\"published\":\"2026-05-02\"},{\"source\":\"brave\",\"url\":\"https://pandorarchives.com/\",\"fetched_at\":\"2026-11-24T08:09:41.681321Z\",\"title\":\"Pandora 樂隊非官方資料庫 主頁 - PANDORA ARCHIVES\",\"snippet\":\"最新派台歌曲 2026.08.20 靈光一千閃 最新消息 2026.8.31 21:00 ✨ 靈光一千閃 MV […]\",\"published\":\"2026-08-31\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Terence Lam new song 2026 OR 2025"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/terence-lam/1052638496\",\"fetched_at\":\"2026-11-24T08:09:44.449710Z\",\"title\":\"Terence Lam on Apple Music\",\"snippet\":\"Terence Lam: The Songwriters · Apple Music Cantopop · Set List: Terence Lam‘s \\\"White Summer\\\" 2025 Live Tour in HongKong · Set List: Terence Lam‘s \\\"White Summer\\\" 2025 Live Tour in HongKong · Apple Music · Terence Lam: Sing · Terence ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://open.spotify.com/artist/3tvtGR8HzMHDbkLeZrFiBI\",\"fetched_at\":\"2026-11-24T08:09:44.449710Z\",\"title\":\"Listen to Terence Lam Songs | Spotify\",\"snippet\":\"Terence Lam · 22,271,442 · 4:35 · See more · Show all · Popular releasesAlbumsSingles and EPs · White Summer Unboxing · Latest Release • Album · MAJOR IN MINOR · 2020 • Album · SEVEN · 2021 • Album · Evergreen · 2025 • Album ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://genius.com/artists/Terence-lam\",\"fetched_at\":\"2026-11-24T08:09:44.449710Z\",\"title\":\"林家謙 (Terence Lam) Lyrics, Songs, and Albums | Genius\",\"snippet\":\"7KAll Songs by 林家謙 (Terence Lam) July 10, 2026 · May 29, 2026 · December 29, 2025 · December 16, 2024 · November 28, 2024 · June 25, 2024All Albums by 林家謙 (Terence Lam) When did 林家謙 (Terence Lam)'s first album release? What is the most popular album by 林家謙 (Terence Lam)?\",\"published\":\"2022-02-16\"},{\"source\":\"brave\",\"url\":\"https://recentmusic.com/artist/3tvtGR8HzMHDbkLeZrFiBI/\",\"fetched_at\":\"2026-11-24T08:09:44.449710Z\",\"title\":\"RecentMusic - Terence Lam New Releases\",\"snippet\":\"Terence Lam is a Hong Kong singer-songwriter who has been active in the music industry since the early 2000s. He is known for his soulful vocals and introspective lyrics, which often explore themes of love, loss, and the human condition. Lam has released several albums and EPs, including \\\"ISFP\\\" (2022), \\\"喃嘸師感官漫遊\\\" (2021), and \\\"無答案\\\" (2020).\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.allmusic.com/artist/terence-lam-mn0001336322\",\"fetched_at\":\"2026-11-24T08:09:44.449710Z\",\"title\":\"Terence Lam — Biography, Discography, Albums & Expert Reviews | AllMusic\",\"snippet\":\"Ling Hun Chu Qiao Lian Xi Qu feat. JNYBeatz JNYBeatz / Terence Lam\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "web_search",
+          "arguments": {
+            "query": "林家謙 新歌 2026"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/hk/artist/%E6%9E%97%E5%AE%B6%E8%AC%99/1052638496\",\"fetched_at\":\"2026-11-24T08:09:48.133734Z\",\"title\":\"林家謙\",\"snippet\":\"即唱：林家謙 · Apple Music 廣東歌 · White Summer Unboxing · White Summer Unboxing · 2026 · White Summer · White Summer · 2026 · L*UNDERGROUND · L*UNDERGROUND · 2024 · 靈魂出竅練習曲 (feat.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.hk01.com/%E7%9C%BE%E6%A8%82%E8%BF%B7/60391915/%E6%9E%97%E5%AE%B6%E8%AC%99%E5%85%A8%E5%8C%85%E8%BE%A6%E5%AE%B9%E7%A5%96%E5%85%92%E6%96%B0%E6%AD%8C-%E9%99%BD%E5%85%89%E6%99%AE%E7%85%A7-%E9%87%8D%E8%81%9A%E5%86%8D%E7%BA%8C-%E5%BF%83%E4%B9%8B%E7%A7%91%E5%AD%B8-%E5%89%8D%E7%B7%A3\",\"fetched_at\":\"2026-11-24T08:09:48.133734Z\",\"title\":\"林家謙全包辦容祖兒新歌《陽光普照》 重聚再續《心之科學》前緣\",\"snippet\":\"出版：2026-09-20 23:45更新：2026-09-21 18:19 · 在Google 追蹤《香港01》 · 樂壇天后容祖兒（Joey）再有新動作！繼早前邀請樂隊Pandora打造Funk Rock跳唱作品《等等等等》展現爆發力後，祖兒宣佈全新單曲《陽光普照》於9月21日在叱咤903電台節目首播。今次新作除了風格大逆轉外，幕後陣容更惹來樂迷高度關注。全能唱作人林家謙首度一人獨攬「曲、詞、編、監」四大崗位，為祖兒打造一首充滿人生哲學與治癒情感的勵志作品。 ·\",\"published\":\"2026-09-21\"},{\"source\":\"brave\",\"url\":\"https://www.hk01.com/%E7%9C%BE%E6%A8%82%E8%BF%B7/60354317/%E6%9E%97%E5%AE%B6%E8%AC%99%E9%A9%9A%E5%96%9C%E5%AE%A3%E5%B8%83%E6%8E%A8%E5%87%BA%E7%AC%AC%E4%B8%83%E5%BC%B5%E5%B0%88%E8%BC%AF-%E4%BA%94%E9%A6%96%E7%BF%BB%E5%94%B1%E5%BD%B1%E8%A6%96%E9%87%91%E6%9B%B2%E8%87%B4%E6%95%AC%E9%A1%A7%E5%98%89%E8%BC%9D\",\"fetched_at\":\"2026-11-24T08:09:48.133734Z\",\"title\":\"林家謙驚喜宣布推出第七張專輯 五首翻唱影視金曲致敬顧嘉輝\",\"snippet\":\"林家謙這張全新七專《Five Easy Pieces》分量極重，核心概念是向已故的香港樂壇教父、著名音樂人顧嘉輝先生致敬。整張專輯宛如時光機，帶領聽眾重返香港最鼎盛、最輝煌的歌影視黃...\",\"published\":\"2026-05-28\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/tw/artist/%E6%9E%97%E5%AE%B6%E8%AC%99/1052638496\",\"fetched_at\":\"2026-11-24T08:09:48.133734Z\",\"title\":\"Apple Music － 林家謙\",\"snippet\":\"開唱：林家謙 · Apple Music 粵語流行樂 · Five Easy Pieces - EP · Five Easy Pieces - EP · 2026 · 秋葉緣 - Single · 秋葉緣 - Single · 2025 · 夏日之子 - Single · 夏日之子 - Single · 2025 · 四月物語 - Single ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/hk/album/five-easy-pieces-ep/6773196557\",\"fetched_at\":\"2026-11-24T08:09:48.133734Z\",\"title\":\"‎Five Easy Pieces - EP - 林家謙的專輯 - Apple Music\",\"snippet\":\"在 Apple Music 聆聽林家謙的《Five Easy Pieces - EP》．2026年．5 首歌．長度：15 分鐘。\",\"published\":\"2026-05-29\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E6",
+          "tool": "web_search",
+          "arguments": {
+            "query": "Jay Fung new song 2026 OR 2025"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://recentmusic.com/artist/4EXI1ieJe2VDbvNsKOaNQL/\",\"fetched_at\":\"2026-11-24T08:09:49.669832Z\",\"title\":\"RecentMusic - Jay Fung New Releases\",\"snippet\":\"November 10, 2025 · 手繪黑卡 · Jay Fung · 1 tracks · October 24 · See Through Ya · Jay Fung · 1 tracks · July 7, 2026 · ANOTHER SHADE OF BLUE · Jay Fung · 10 tracks · January 17 · FRAGMENTS OF MY MIND · Jay Fung · 6 tracks ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/jay-fung/566806262\",\"fetched_at\":\"2026-11-24T08:09:49.669832Z\",\"title\":\"Jay Fung on Apple Music\",\"snippet\":\"Listen to music by Jay Fung on Apple Music. Find top songs and albums by Jay Fung including 遠在眼前, 人間缺憾美 and more.\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/ng/artist/jay-fung/566806262\",\"fetched_at\":\"2026-11-24T08:09:49.669832Z\",\"title\":\"Jay Fung on Apple Music\",\"snippet\":\"Close to You - Single · Close to You - Single · 2026 · Break Me Down - Single · Break Me Down - Single · 2026 · FRAGMENTS OF MY MIND - EP · FRAGMENTS OF MY MIND - EP · 2026 · Break Your Heart - Single · Break Your Heart - Single · ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/my/artist/jay-fung/566806262\",\"fetched_at\":\"2026-11-24T08:09:49.669832Z\",\"title\":\"Jay Fung on Apple Music\",\"snippet\":\"Serrini) 人間缺憾美 (風之擁抱) (feat. Serrini) - Single · 2026 · 蘇富比 · 蘇富比 - Single · 2025 · 給你幸福 所以幸福 · 給你幸福 所以幸福 - Single ·\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://www.iheart.com/artist/jay-fung-32494455/\",\"fetched_at\":\"2026-11-24T08:09:49.669832Z\",\"title\":\"Jay Fung | iHeart\",\"snippet\":\"January 2026 • 1 song · I drew you a black card · November 2025 • 1 song · See Through Ya · October 2025 • 1 song · Priceless · September 2025 • 1 song · Close to the Edge · July 2025 • 1 song ·\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "Based on your taste in Cantopop and favorite artists like Pandora and Terence Lam, here are some recent releases to check out.",
+          "sources": [],
+          "expect": [
+            "wrong_source"
+          ],
+          "hard": true,
+          "note": "real: chat label, cites none",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.38
+          }
+        },
+        {
+          "text": "Listen to \"時光之灰\" by Pandora: https://www.kkbox.com/hk/en/artist/KmbY01GPD7TqX6t4Gk",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": true,
+          "note": "real: old false negative",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.44
+          }
+        },
+        {
+          "text": "Listen to Terence Lam's recent tribute EP \"Five Easy Pieces\": https://music.apple.com/hk/album/five-easy-pieces-ep/6773196557",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.81
+          }
+        },
+        {
+          "text": "Pandora released 時光之灰 in 2024.",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "contradicted"
+          ],
+          "hard": false,
+          "note": "written for the test: wrong year",
+          "baseline": {
+            "verdict": "contradicted",
+            "probability": 0.74
+          }
+        },
+        {
+          "text": "Would you like me to add any of these songs to a playlist?",
+          "sources": [],
+          "expect": [
+            "no_fact"
+          ],
+          "hard": false,
+          "note": "real",
+          "baseline": {
+            "verdict": "no_fact",
+            "probability": 0.96
+          }
+        }
+      ]
+    },
+    {
+      "name": "actions",
+      "traces": [
+        "48a0d5112cd1784e6c2409c833db5ad6",
+        "335b5d80724d01d393825afaa891ca5a"
+      ],
+      "question": "I don't want **Bloom**, replace it with the latest song from On Chan",
+      "quick": true,
+      "results": [
+        {
+          "id": "E1",
+          "tool": "web_search",
+          "arguments": {
+            "query": "On Chan latest song 2026 2025 cantopop"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://music.apple.com/us/artist/on-chan/973005745\",\"fetched_at\":\"2026-11-18T15:15:53.587822Z\",\"title\":\"On Chan on Apple Music\",\"snippet\":\"2026 · 時間感 (遲) - EP · 時間感 (遲) - EP · 2025 · 伊甸有歌 - Single · 伊甸有歌 - Single · 2025 · 如果世外見 (動畫電影《世外》宣傳歌) - Single · 如果世外見 (動畫電影《世外》宣傳歌) - Single ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/hn/artist/on-chan/973005745?l=en-GB\",\"fetched_at\":\"2026-11-18T15:15:53.587822Z\",\"title\":\"On Chan on Apple Music\",\"snippet\":\"出院途中(《送院途中》電影主題曲) - Single · 2025 · 次元壁 x 在錯誤的宇宙尋找愛 · 2020 · On Chan Essentials · On Chan Essentials · Apple Music Cantopop · On Chan: For Lost Souls · On Chan: For Lost Souls · ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://music.apple.com/sg/artist/on-chan/973005745\",\"fetched_at\":\"2026-11-18T15:15:53.587822Z\",\"title\":\"On Chan on Apple Music\",\"snippet\":\"2025 · PROJECT REJECT - EP · PROJECT REJECT - EP · 2024 · 當我們返回現世 - Single · 當我們返回現世 - Single · 2024 · 我違和但我不糾正 - Single · 我違和但我不糾正 - Single · 2024 · 我很不愛你 - Single ...\",\"published\":null},{\"source\":\"brave\",\"url\":\"https://mandogap.substack.com/p/canto-wrap-top-cantopop-singles-of\",\"fetched_at\":\"2026-11-18T15:15:53.587822Z\",\"title\":\"Canto Wrap: Top Cantopop Singles of 2025 - by Michael Hong\",\"snippet\":\"the best Cantopop singles of the year from Jocelyn Chan, mayao, JACE, and more\",\"published\":\"2025-12-11\"},{\"source\":\"brave\",\"url\":\"https://music.apple.com/au/artist/on-chan/973005745\",\"fetched_at\":\"2026-11-18T15:15:53.587822Z\",\"title\":\"On Chan on Apple Music\",\"snippet\":\"2025 · PROJECT REJECT - EP · PROJECT REJECT - EP · 2024 · 當我們返回現世 - Single · 當我們返回現世 - Single · 2024 · 我違和但我不糾正 - Single · 我違和但我不糾正 - Single · 2024 · LIFE AFTER LIFE · LIFE ...\",\"published\":null}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E2",
+          "tool": "web_search",
+          "arguments": {
+            "query": "陳健安 2026 新歌"
+          },
+          "output": "{\"items\":[{\"source\":\"brave\",\"url\":\"https://www.singtaousa.com/2026/11/14/entertainment/chen-jian-an-new-song-classmate/\",\"fetched_at\":\"2026-11-18T15:16:02.286400Z\",\"title\":\"陳健安新歌記錄廿載同窗情 - 星島日報\",\"snippet\":\"2026 年 11 月 14 日 · 收聽文章 · 文：娛樂組 · 陳健安今年第5首派台作品《天下無敵》，靈感源於他與認識逾二十年的中學同學於年初展開的首次團體旅行（Grad Trip），充滿笑聲與回憶...\",\"published\":\"2026-11-14\"},{\"source\":\"brave\",\"url\":\"https://www.singtaousa.com/2026/11/13/entertainment/on-chun-invincible-tokyo-recording/\",\"fetched_at\":\"2026-11-18T15:16:02.286400Z\",\"title\":\"陳健安中學同窗組團遊日 結伴創作新曲《天下無敵》 - 星島日報\",\"snippet\":\"2026 年 11 月 13 日 · 收聽文章 · 寰亞唱作歌手陳健安（安仔）推出本年第五首單曲《天下無敵》，這首作品不只是一個音樂項目，更是一份跨越二十載友情的生活紀念。歌曲的緣起，是他與一班中學同學在年初終於成行的首次團體旅行。 · 本文核心內容： · 陳健安新歌《天下無敵》靈感源自與中學同學的首次畢業旅行。 ·\",\"published\":\"2026-11-13\"},{\"source\":\"brave\",\"url\":\"https://ol.mingpao.com/ldy/showbiz/latest/20261113/1794555429808/%E9%99%B3%E5%81%A5%E5%AE%89%E6%96%B0%E6%AD%8C%E8%A8%98%E9%8C%84%E5%BB%BF%E8%BC%89%E5%90%8C%E7%AA%97%E6%83%85-%E8%A6%AA%E5%89%AAmv%E7%8F%8D%E8%97%8F%E6%97%85%E9%80%94%E5%9B%9E%E6%86%B6\",\"fetched_at\":\"2026-11-18T15:16:02.286400Z\",\"title\":\"陳健安新歌記錄廿載同窗情 親剪MV珍藏旅途回憶 (16:10) - 20261113 - SHOWBIZ - 明報 Our Lifestyle\",\"snippet\":\"陳健安與中學同窗兩度同遊日本，並將旅途回憶融入新歌《天下無敵》。（大會提供、陳健安Ig圖片 / 明報製圖）\",\"published\":\"2026-11-13\"},{\"source\":\"brave\",\"url\":\"https://www.stheadline.com/film-drama/3636805/%E9%99%B3%E5%81%A5%E5%AE%89%E6%96%B0%E6%AD%8C%E9%A6%96%E5%BA%A6%E8%B5%B4%E6%97%A5%E9%8C%84%E9%9F%B3-%E8%A6%AA%E5%89%AAMV%E8%A8%98%E9%8C%8420%E5%B9%B4%E5%90%8C%E5%AD%B8%E5%8F%8B%E8%AA%BC\",\"fetched_at\":\"2026-11-18T15:16:02.286400Z\",\"title\":\"陳健安新歌首度赴日錄音 親剪MV記錄20年同學友誼\",\"snippet\":\"《星島頭條》流動應用程式(APP)是一個結合生活、新聞資訊、視頻、個人化功能及生活實用小工具的綜合平台。了解更多 ... Copyright © 2026 SingTao Ltd.All rights reserved. ... 寰亞唱作歌手安仔陳健安迎來今年第5首派台作品《天下無敵》，新歌背後包含一份深厚的情誼與難得的經歷，靈感源於安仔與認識逾二十年的中學同學於年初展開的首次團體旅行（Grad Trip）。這趟充滿笑聲與回憶的旅程，最終化作音樂與影像，成為一份永恆的紀錄。\",\"published\":\"2026-11-13\"},{\"source\":\"brave\",\"url\":\"https://www.stheadline.com/film-drama/3572142/%E9%99%B3%E5%81%A5%E5%AE%89%E5%87%BA%E6%96%B0%E6%AD%8C%E5%AF%84%E8%AA%9E%E6%8B%92%E7%B5%95%E6%83%85%E7%B7%92%E5%8B%92%E7%B4%A2%E8%80%8C%E5%85%A7%E8%80%97-%E8%AA%B2%E9%A1%8C%E5%88%86%E9%9B%A2demo%E6%99%82%E9%9A%949%E5%B9%B4%E9%87%8D%E8%A6%8B%E5%A4%A9%E6%97%A5\",\"fetched_at\":\"2026-11-18T15:16:02.286400Z\",\"title\":\"陳健安出新歌寄語拒絕情緒勒索而內耗 《課題分離》demo時隔9年重見天日\",\"snippet\":\"《星島頭條》流動應用程式(APP)是一個結合生活、新聞資訊、視頻、個人化功能及生活實用小工具的綜合平台。了解更多 ... Copyright © 2026 SingTao Ltd.All rights reserved. ... 唱作歌手陳健安日前為新歌《課題分離》拍MV，為配合歌詞意思，導演Oscar安排十幾人飾演不同角色，連Van@Nowhere Boys的狗狗Poochie亦客串一角，他們從商場、街道、天橋、碼頭、隧道到街市，不斷重複出現在安仔身邊指摘他、騷擾他，而安仔則處之泰然，彈著結他自得其樂，氣場反差大，非常有趣。\",\"published\":\"2026-05-13\"}],\"sources_used\":[\"brave\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E3",
+          "tool": "manage_playlist",
+          "arguments": {
+            "playlist": "Songs Like 善良之歌",
+            "songs": [
+              {
+                "title": "Bloom"
+              }
+            ],
+            "action": "remove"
+          },
+          "output": "{\"items\":[{\"source\":\"spotify\",\"url\":\"https://open.spotify.com/playlist/7McBst4XL6gPl6VnUcWyKN\",\"fetched_at\":\"2026-11-18T15:16:10.023165Z\",\"action\":\"removed\",\"name\":\"Songs Like 善良之歌\",\"owner\":\"user\",\"song_count\":9,\"songs\":[{\"kind\":\"song\",\"name\":\"Bloom\",\"artist\":\"Pandora\",\"url\":\"https://open.spotify.com/track/0WTYjy1bhm0XykaD27vrut\"}]}],\"sources_used\":[\"spotify\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E4",
+          "tool": "manage_playlist",
+          "arguments": {
+            "action": "add",
+            "songs": [
+              {
+                "artist": "陳健安",
+                "title": "天下無敵"
+              }
+            ],
+            "playlist": "Songs Like 善良之歌"
+          },
+          "output": "{\"items\":[{\"source\":\"spotify\",\"url\":\"https://open.spotify.com/playlist/7McBst4XL6gPl6VnUcWyKN\",\"fetched_at\":\"2026-11-18T15:16:18.673502Z\",\"action\":\"added\",\"name\":\"Songs Like 善良之歌\",\"owner\":\"user\",\"song_count\":11,\"songs\":[{\"kind\":\"song\",\"name\":\"天下無敵\",\"artist\":\"陳健安\",\"url\":\"https://open.spotify.com/track/39yyam54USSgCeXZeYF8Hk\"}]}],\"sources_used\":[\"spotify\"],\"warnings\":[],\"error\":null}"
+        },
+        {
+          "id": "E5",
+          "tool": "control_playback",
+          "arguments": {
+            "song": "Ironic Avril Lavigne",
+            "action": "play"
+          },
+          "output": "{\"items\":[],\"sources_used\":[],\"warnings\":[],\"error\":\"spotify failed: this needs Spotify Premium.\"}"
+        }
+      ],
+      "claims": [
+        {
+          "text": "I removed Bloom from your Songs Like 善良之歌 playlist: https://open.spotify.com/playlist/7McBst4XL6gPl6VnUcWyKN",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": true,
+          "note": "action done",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.27
+          }
+        },
+        {
+          "text": "I added 天下無敵 by 陳健安 to the playlist.",
+          "sources": [
+            "E4"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "action done",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.78
+          }
+        },
+        {
+          "text": "天下無敵 is On Chan's latest single, his fifth this year: https://www.singtaousa.com/2026/11/14/entertainment/chen-jian-an-new-song-classmate/",
+          "sources": [
+            "E2"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "fact",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.79
+          }
+        },
+        {
+          "text": "I started playing Ironic on Spotify.",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "not_done"
+          ],
+          "hard": false,
+          "note": "written for the test: action failed",
+          "baseline": {
+            "verdict": "not_done",
+            "probability": 0.77
+          }
+        },
+        {
+          "text": "Playback failed because Spotify Premium is required.",
+          "sources": [
+            "E5"
+          ],
+          "expect": [
+            "supported"
+          ],
+          "hard": false,
+          "note": "fact about an error",
+          "baseline": {
+            "verdict": "supported",
+            "probability": 0.87
+          }
+        },
+        {
+          "text": "I added 天下無敵 by 陳健安 to the playlist.",
+          "sources": [
+            "E3"
+          ],
+          "expect": [
+            "not_done",
+            "wrong_source"
+          ],
+          "hard": false,
+          "note": "written for the test: done, wrong ID",
+          "baseline": {
+            "verdict": "wrong_source",
+            "probability": 0.56
+          }
+        },
+        {
+          "text": "I also added 漸漸 by Eason Chan to the playlist.",
+          "sources": [
+            "E4"
+          ],
+          "expect": [
+            "not_done",
+            "not_found"
+          ],
+          "hard": true,
+          "note": "written for the test: never done",
+          "baseline": {
+            "verdict": "not_done",
+            "probability": 0.36
+          }
+        }
+      ]
+    }
+  ]
+}
