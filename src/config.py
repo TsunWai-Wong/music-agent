@@ -155,7 +155,6 @@ class Settings(BaseSettings):
     guard_injection_threshold: Fraction
     guard_off_topic_threshold: Fraction
     guard_context_max_chars: PositiveInt
-    grounding_pass_threshold: Fraction
     grounding_result_max_chars: PositiveInt
     grounding_enforce: bool
     grounding_max_rounds: NonNegativeInt

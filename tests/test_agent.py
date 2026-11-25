@@ -211,7 +211,7 @@ def test_unfixed_save_claim_is_left_out() -> None:
     injected = state.list_events(INJECTED_MESSAGE)
     assert len(injected) == 2
     assert "I've saved Avril Lavigne" in injected[0].text
-    assert "no_source" in injected[0].text
+    assert "Find evidence with a tool and cite its ID" in injected[0].text
     unrecorded = state.event_store.list_unrecorded()
     assert [e.kind for e in unrecorded].count(USER_MESSAGE) == 1
     assert INJECTED_MESSAGE not in {e.kind for e in unrecorded}

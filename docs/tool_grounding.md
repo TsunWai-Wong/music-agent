@@ -192,11 +192,26 @@ The steps run in order. The first one that fails decides the verdict.
 1. A claim with `fact_included` false passes as `no_grounding_needed`.
    One with true and no sources is `no_source`.
 2. A source that is not an evidence ID in this session is `bad_source`.
-3. The decider rates each claim that passed steps 1 and 2 against its cited results.
+3. The decider picks one option for each claim that passed steps 1 and 2.
    All claims go in one request. The question is in `prompts/grounding.md`.
-   The levels are `contradicted`, `not supported` and `supported`.
-   A score at or above `grounding_pass_threshold` is `supported`.
-   A lower score gets the nearer level: `contradicted` or `not_supported`.
+   The options are in `prompts/grounding_options.md`, one `verdict: text` line each.
+   The gate asks a choice question with the options as its criteria.
+   The decider returns the most likely option, which is the verdict, and each option's probability.
+
+| Verdict | Passes | Means |
+|---|---|---|
+| `supported` | yes | Every fact is in a cited result. Opinion is ignored. |
+| `no_fact` | yes | Only opinion, advice, a question or chat. |
+| `not_found` | no | A fact is in no result. |
+| `wrong_source` | no | The fact is in a result, but not a cited one. Or it cites none, or the link is for something else. |
+| `contradicted` | no | A result says something else. |
+| `not_exact` | no | Quoted words are not in a result word for word. |
+| `not_done` | no | It says the agent did something, but no result shows it. |
+
+The decider reads this run's results and any older result a claim cites.
+It needs results that were not cited to spot `wrong_source`.
+Each result shows the tool call that made it, such as `manage_playlist {"action": "remove", ...}`.
+Without the call, the decider cannot tell that a playlist result means "added" or "removed".
 
 A claim that passes steps 1 and 2 is `code_passed`.
 It stays `code_passed` if `DECIDER_URL` is not set or the decider fails.
@@ -205,16 +220,20 @@ If the answer is not claims, the gate logs `grounding_skipped`.
 
 Each verdict is a `grounding_checked` event, keyed by the verdict.
 It is also an event on the `run_loop` span.
-Both carry `fact_included`, the step that decided it, the decider's score and the round.
-The score is empty when the decider did not rate the claim.
+Both carry `fact_included`, the step that decided it, the verdict's probability and the round.
+The probability is empty when the decider did not rate the claim.
+"History" at the bottom says how the gate judged claims before, and why it changed.
 
 ## Enforcement
 
 Set `grounding_enforce = true` in `config.toml` to turn it on.
 
-- A claim passes if it is `no_grounding_needed`, `code_passed` or `supported`. Every other verdict fails.
-- If a claim fails, the gate sends the failed claims back to the model with their verdicts.
-  The feedback is in `prompts/grounding_feedback.md`. It never mentions `fact_included`.
+- A claim passes if it is `no_grounding_needed`, `code_passed`, `supported` or `no_fact`.
+  Every other verdict fails.
+- If a claim fails, the gate sends the failed claims back to the model.
+  Each one carries only the fix for its verdict, from `prompts/grounding_fixes.md`.
+  Every failing verdict needs a fix there, or the gate does not start.
+  The feedback is in `prompts/grounding_feedback.md`. It never names a verdict or `fact_included`.
   Each send-back is a `grounding_sent_back` event.
 - The model gets `grounding_max_rounds` tries to fix them.
 - After the last round, the gate stops the run. The reply keeps only the passed claims
@@ -235,7 +254,12 @@ Limits:
 - No code step checks actions. Only the decider checks that a cited result shows the action was done.
   Without the decider, a claimed action passes if it cites any result in the session.
 - The decider reads only the first `grounding_result_max_chars` of each result.
-  A quote later on a long page reads as `not_supported`.
+  A quote later on a long page reads as `not_found`.
+- A wrong detail in a long claim can win `supported` with a low probability, such as a
+  year from memory among five correct facts. The gate does not use a minimum probability yet.
+- A `manage_playlist` remove result lists the removed song but does not say "removed".
+  The decider can read it as the song still being there, and pick `contradicted`.
+- The decider sees more results than before, so each request is larger.
 - The decider call runs before the answer is returned, so it adds latency.
 - Each round costs at least one model call. A run that searches for long gets fewer rounds.
 - Rejected drafts stay in the history. Later runs and the memory writer can still read a dropped claim.
@@ -251,3 +275,138 @@ Limits:
 - Suspect songs were looked up on the iTunes Search API.
   "Not found" is strong evidence, not proof.
 - Memory claims were checked in `memory.user_memories` in Postgres.
+
+---
+
+# History
+
+How the gate has judged claims, oldest first.
+Trace IDs are in Phoenix, in the `music-agent` project.
+The test scripts and raw decider answers were kept in a temporary folder, not in the repo.
+Each test's expected answers were set by hand against the cited tool results.
+
+## Version 1: four labels and a 0 to 2 score (2026-11-23)
+
+Commits `8de759c`, `66bdfb5` and `71a9d66`.
+
+- The model labelled each claim `chat`, `opinion`, `fact` or `action`.
+- `chat` and `opinion` skipped every check.
+- Code checked the sources. An `action` had to cite a result from this run that was not
+  an error. Otherwise it was `action_not_done`.
+- The decider rated each `fact` and `action` on three ordered levels:
+  `contradicted`, `not supported` and `supported`.
+  It returned the expected level, from 0 to 2.
+  A claim passed at 1.5 or more (`grounding_pass_threshold = 0.75`).
+- The question judged the whole claim, opinion included.
+
+Problems:
+
+- A fact with opinion in it failed. In `fcb9fadc`, "Criminal by Fiona Apple (1996) captures a
+  similar alternative rock energy" scored 1.08. Song, year and link were all on the cited page.
+- A fact labelled `opinion` was never checked. In `39ba6e99`, five songs and a link were one
+  `opinion` claim.
+
+## Version 2: judge only facts (2026-11-24)
+
+Commit `bf526d8`. The question said: judge only names, titles, dates, numbers, quotes and links.
+Ignore opinion.
+
+Evidence: all 125 claims the decider had rated (26 traces, all on 2026-11-24) were checked
+against their cited results.
+
+| Result | Version 1 question (32 claims) | Version 2 question (93 claims) |
+|---|---|---|
+| Passed, and right | 12 | 70 |
+| Passed, but wrong | 1 | 0 |
+| Rejected, and right | 4 | 8 |
+| Rejected only for opinion | 14 | 9 |
+| Rejected for an era word, such as "late 90s" | 0 | 3 |
+| Rejected, plainly wrong | 1 | 2 |
+| Borderline | 0 | 1 |
+
+What improved: rejections for opinion fell from 14 of 19 to 9 of 23. No bad claim passed.
+
+Problems left:
+
+- It still rejected opinion. In `b2ab95bd`, "Bitch by Meredith Brooks (1997): link – A 90s
+  alt-rock track featuring candid lyrics…" scored 1.42. The same line without the description
+  scored 1.76 in the next round.
+- Only 8 of 23 rejections were right. About 1 in 7 good claims was rejected.
+- It was not consistent. The MusicBrainz "Bitch (edit)" recording passed twice (1.76, 1.92)
+  and failed once (1.43, `de17fe14`). Under version 1, "時光之灰 by Pandora", with the same
+  source, scored 1.31 and then 1.58 in `fbcf07b5`.
+- No threshold split right from wrong. Right rejections scored 1.00 to 1.39. Wrong ones scored
+  1.02 to 1.48.
+- In both versions it never chose `contradicted`. The lowest score was 0.79.
+- A plain miss: in `1b392c91`, It's Ū, #2 on the KKBOX chart, scored 1.48. 已出之物, #5, passed at 1.60.
+- The one wrong pass, under version 1: in `f55dd017`, a paraphrase in 「」 passed at 1.88.
+- A fact labelled `opinion` or `chat` was still never checked.
+
+## Version 3: a true or false flag (2026-11-25)
+
+Commit `a99faee`. `fact_included` replaced the four labels. The `action_not_done` step was
+removed. The answer example gained a lead-in that names artists, and an action line.
+
+Evidence: the final step of 4 hard traces was replayed on gemini-3.5-flash-lite.
+Each ran 3 times with the old example and 3 times with the new one.
+
+| Line | Old example | New example |
+|---|---|---|
+| `4041a636`: "Based on your taste in … RubberBand and Terence Lam, here are … 2026 releases" | false, 3 of 3 | true, 3 of 3 |
+| `621e426d`: "I have noted that your favorite artist is Avril Lavigne." | false, 3 of 3 | true, 3 of 3 |
+
+The other 2 traces, `39ba6e99` and `aa2916bb`, were right in all 6 runs both ways.
+
+Problems left:
+
+- A description line with a name or a year was false 2 times out of 4.
+  An example is "It is a thoughtful 2026 single from the band."
+- A question that names a song, album or artist was false 6 times out of 6.
+- The model still sets the flag. A fact marked false is never checked.
+- The decider still used the 0 to 2 score.
+
+## Version 4: a multiple-choice decider (2026-11-25, current)
+
+The decider picks one of 7 options for each claim, with a choice question.
+A failed claim goes back with only the fix for its option.
+The decider reads this run's results and any older result a claim cites, each with its tool call.
+`grounding_pass_threshold` was removed.
+
+Evidence: 63 claims from 13 traces, in 15 decider calls.
+The options were written while looking at 45 of the claims. The other 18 were unseen.
+13 claims were written for the test from real results, such as a right fact that cites the wrong ID.
+
+| Method | Built on (45) | Unseen (18) |
+|---|---|---|
+| 0 to 2 score, pass or fail | 34 | 13 |
+| Each option as its own yes or no question | 39 | 13 |
+| One question, with the options as score levels | 44 | 14, or 16 with tool calls shown |
+
+A second test asked all 63 claims both as score levels and as a choice question, in the same
+requests. Each got 59 right. They disagreed on 4 claims, all with a top probability of 0.27 to 0.55.
+The gate uses choice, because the options have no order and the answer names the option.
+
+What improved:
+
+- All 11 chat and opinion lines got `no_fact`. The 0 to 2 score rejected all 11 (0.99 to 1.43).
+- All 9 facts mixed with opinion got `supported`.
+- It says what is wrong:
+  - `not_done` for "I have noted…" in `621e426d`
+  - `wrong_source` for Torn cited to the wrong result in `28b7295d`
+  - `not_found` for years from memory in `66aaecae`
+  - `contradicted` for "Avril Lavigne is an American singer"
+- Each failed claim gets its own fix, not a list of every rule.
+
+Problems left:
+
+- A wrong detail in a long claim can still win `supported`. "From the same album", in
+  `d0e68734`, passed in both tests.
+- The 富士山下 paraphrase in 「」 got `not_exact` (0.51) in the first test.
+  In the second test, after a small change to the question's wording, it passed
+  (0.70 as a choice, 0.50 as score levels).
+- A `manage_playlist` remove result does not say "removed". In a test of the new code,
+  "I removed Bloom…" from `48a0d511` got `contradicted` (0.33).
+- Many right answers have a low top probability, down to 0.31. So there is no minimum yet.
+- The model still sets `fact_included`. A claim marked false is not sent to the decider.
+- Each request carries more results, so it is larger.
+
