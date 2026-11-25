@@ -224,6 +224,14 @@ Both carry `fact_included`, the step that decided it, the verdict's probability 
 The probability is empty when the decider did not rate the claim.
 "History" at the bottom says how the gate judged claims before, and why it changed.
 
+## Test set
+
+`tests/data/grounding_cases.json` holds 13 sessions and 65 claims from the tests in "History".
+Each session has its tool calls and outputs, in order, so the gate can replay it.
+Each claim has the options it may get, a `hard` flag for close calls, and the 2026-11-25 baseline.
+Each session costs one decider call. The 4 sessions marked `quick` cover all 7 options.
+There is no test that runs it yet.
+
 ## Enforcement
 
 Set `grounding_enforce = true` in `config.toml` to turn it on.
@@ -257,8 +265,9 @@ Limits:
   A quote later on a long page reads as `not_found`.
 - A wrong detail in a long claim can win `supported` with a low probability, such as a
   year from memory among five correct facts. The gate does not use a minimum probability yet.
-- A `manage_playlist` remove result lists the removed song but does not say "removed".
-  The decider can read it as the song still being there, and pick `contradicted`.
+- A `manage_playlist` result now says what it did, such as `"action": "removed"`.
+  Before, a remove result read as if the song was still there. The fix is not yet checked
+  with the decider.
 - The decider sees more results than before, so each request is larger.
 - The decider call runs before the answer is returned, so it adds latency.
 - Each round costs at least one model call. A run that searches for long gets fewer rounds.
@@ -406,6 +415,7 @@ Problems left:
   (0.70 as a choice, 0.50 as score levels).
 - A `manage_playlist` remove result does not say "removed". In a test of the new code,
   "I removed Bloom…" from `48a0d511` got `contradicted` (0.33).
+  Later, playlist results gained an `action` field, such as `"action": "removed"`.
 - Many right answers have a low top probability, down to 0.31. So there is no minimum yet.
 - The model still sets `fact_included`. A claim marked false is not sent to the decider.
 - Each request carries more results, so it is larger.
