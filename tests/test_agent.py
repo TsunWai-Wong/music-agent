@@ -124,9 +124,10 @@ def test_last_step_offers_no_tools() -> None:
 
 
 _CLAIMS = (
-    '{"claims": [{"text": "It came out in 2026.", "fact_included": true,'
-    ' "sources": ["E1"]},'
-    ' {"text": "Want more?", "fact_included": false, "sources": []}]}'
+    '{"claims": [{"starts": "paragraph", "text": "It came out in 2026.",'
+    ' "fact_included": true, "sources": ["E1"]},'
+    ' {"starts": "paragraph", "text": "Want more?", "fact_included": false,'
+    ' "sources": []}]}'
 )
 
 
@@ -156,7 +157,7 @@ def test_claims_answer_returns_joined_text() -> None:
     """The user gets the claims' text, and the history keeps the claims."""
     answer, state, llm = _ask_once(_CLAIMS, answer_as_claims=True)
 
-    assert answer == "It came out in 2026.\nWant more?"
+    assert answer == "It came out in 2026.\n\nWant more?"
     assert llm.text_formats == [Answer]
     assert [e.text for e in state.list_events(AGENT_MESSAGE)] == [_CLAIMS]
     assert not state.has_event("answer_unparsed")
@@ -186,8 +187,9 @@ def test_unfixed_save_claim_is_left_out() -> None:
     )
     prompts = PromptRegistry(settings.prompts_dir)
     llm = FakeLLM(
-        '{"claims": [{"text": "Great pick!", "fact_included": false, "sources": []},'
-        ' {"text": "I\'ve saved Avril Lavigne as your favorite.",'
+        '{"claims": [{"starts": "paragraph", "text": "Great pick!",'
+        ' "fact_included": false, "sources": []},'
+        ' {"starts": "inline", "text": "I\'ve saved Avril Lavigne as your favorite.",'
         ' "fact_included": true, "sources": []}]}'
     )
     middleware = MiddlewareRegistry().register_middleware(
@@ -206,7 +208,7 @@ def test_unfixed_save_claim_is_left_out() -> None:
 
     answer = agent.run_loop(question, state=state)
 
-    assert answer == f"Great pick!\n{prompts.get_prompt('grounding_removed')}"
+    assert answer == f"Great pick!\n\n{prompts.get_prompt('grounding_removed')}"
     assert len(llm.calls) == 3
     injected = state.list_events(INJECTED_MESSAGE)
     assert len(injected) == 2

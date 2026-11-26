@@ -244,8 +244,11 @@ Set `grounding_enforce = true` in `config.toml` to turn it on.
   The feedback is in `prompts/grounding_feedback.md`. It never names a verdict or `fact_included`.
   Each send-back is a `grounding_sent_back` event.
 - The model gets `grounding_max_rounds` tries to fix them.
-- After the last round, the gate stops the run. The reply keeps only the passed claims
-  and adds the note in `prompts/grounding_removed.md`.
+- After the last round, the gate stops the run. The reply leaves out the failed claims,
+  and the `inline` claims right after them, such as a song's description.
+  Alone, a description would seem to be about the item before it.
+  The rest keeps its layout, and the note in `prompts/grounding_removed.md` goes last,
+  in its own paragraph. See `docs/answer_markdown.md`.
 - The last step of a run offers the model no tools, so it must answer.
   The agent logs it as a `last_step` event. On that step the gate leaves failed claims out
   at once, because no step is left to fix them.

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from opentelemetry import trace
 
-from ..answer import Claim, parse_answer
+from ..answer import Claim, drop_claims, join_claims, parse_answer
 from ..decider import (
     ChoiceAnswer,
     ChoiceQuestion,
@@ -164,7 +164,7 @@ class GroundingGate(Middleware):
         Returns:
             CONTINUE if enforcement is off or every claim passed. Inject with
             the failed claims while rounds and steps are left. Otherwise Stop,
-            with only the passed claims and a note.
+            with the claims that drop_claims keeps and a note.
         """
         parsed = parse_answer(answer)
         if parsed is None:
@@ -191,8 +191,14 @@ class GroundingGate(Middleware):
             )
             return Inject(self._prompts.get_prompt("grounding_feedback", claims=lines))
 
-        kept = [claim.text for claim, verdict in checked if verdict in self.PASSED]
-        return Stop("\n".join([*kept, self._prompts.get_prompt("grounding_removed")]))
+        kept = drop_claims(parsed.claims, [v not in self.PASSED for v in verdicts])
+        note = Claim(
+            starts="paragraph",
+            text=self._prompts.get_prompt("grounding_removed"),
+            fact_included=False,
+            sources=[],
+        )
+        return Stop(join_claims([*kept, note]))
 
     def _check_claims(
         self, state: RunState, claims: list[Claim], round_number: int

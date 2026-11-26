@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from agent.answer import ClaimStart
 from agent.decider import DeciderError, DeciderErrorKind
 from agent.event_store import AGENT_MESSAGE, TOOL_RESULT, RunState
 from agent.guardrails import GroundingGate
@@ -54,20 +55,24 @@ def _make_gate(settings: Settings, decider: FakeDecider | None = None) -> Ground
     return GroundingGate(settings, PromptRegistry(settings.prompts_dir), decider)
 
 
-def _write_answer(*claims: tuple[str, bool, list[str]]) -> str:
+def _write_answer(
+    *claims: tuple[str, bool, list[str]], starts: list[ClaimStart] | None = None
+) -> str:
     """Write an answer as claims.
 
     Args:
         *claims: Each claim's text, fact_included and sources.
+        starts: Each claim's starts. None puts each claim on its own line.
 
     Returns:
         The answer as JSON.
     """
+    breaks = starts or ["line"] * len(claims)
     return json.dumps(
         {
             "claims": [
-                {"text": text, "fact_included": fact, "sources": sources}
-                for text, fact, sources in claims
+                {"starts": start, "text": text, "fact_included": fact, "sources": s}
+                for start, (text, fact, s) in zip(breaks, claims, strict=True)
             ]
         }
     )
@@ -300,7 +305,7 @@ def test_failed_claims_go_back_then_are_left_out(settings: Settings) -> None:
     assert "Hi!" not in first.message
     assert "no_source" not in first.message
     note = PromptRegistry(settings.prompts_dir).get_prompt("grounding_removed")
-    assert second == Stop(f"Hi!\n{note}")
+    assert second == Stop(f"Hi!\n\n{note}")
     rounds = [e.data["round"] for e in state.list_events("grounding_checked")]
     assert rounds == [1, 1, 2, 2]
 
@@ -317,8 +322,28 @@ def test_last_step_leaves_failed_claims_out(settings: Settings) -> None:
     decision = _make_gate(settings).on_model_stop(state, answer)
 
     note = PromptRegistry(settings.prompts_dir).get_prompt("grounding_removed")
-    assert decision == Stop(f"Hi!\n{note}")
+    assert decision == Stop(f"Hi!\n\n{note}")
     assert not state.has_event("grounding_sent_back")
+
+
+def test_left_out_item_takes_its_description(settings: Settings) -> None:
+    """A failed list item's description goes too, and the layout stays."""
+    settings = settings.model_copy(update={"grounding_enforce": True})
+    state = RunState.begin_run("hi")
+    state.append_event("before_model", "last_step")
+    answer = _write_answer(
+        ("Here are two:", False, []),
+        ("1. Artist A", True, []),
+        ("– dreamy shoegaze.", False, []),
+        ("2. Artist B", False, []),
+        ("Want more?", False, []),
+        starts=["paragraph", "paragraph", "inline", "line", "paragraph"],
+    )
+
+    decision = _make_gate(settings).on_model_stop(state, answer)
+
+    note = PromptRegistry(settings.prompts_dir).get_prompt("grounding_removed")
+    assert decision == Stop(f"Here are two:\n\n2. Artist B\n\nWant more?\n\n{note}")
 
 
 def test_older_results_are_shown_only_when_cited(settings: Settings) -> None:
